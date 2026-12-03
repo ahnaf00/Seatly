@@ -118,6 +118,59 @@ services:
       payment-service:
         condition: service_started
 
+  redis:
+    image: redis:7-alpine
+    command: ["sh", "/etc/seatly/start.sh"]
+    mem_limit: 512m
+    environment:
+      REDIS_BOOKING_PRODUCER_PASSWORD: ${REDIS_BOOKING_PRODUCER_PASSWORD:?Set REDIS_BOOKING_PRODUCER_PASSWORD}
+      REDIS_TICKET_WORKER_PASSWORD: ${REDIS_TICKET_WORKER_PASSWORD:?Set REDIS_TICKET_WORKER_PASSWORD}
+      STREAM: ${TICKET_STREAM:-seatly:booking.confirmed}
+    tmpfs:
+      - /run/seatly
+    volumes:
+      - redis-data:/data
+      - ./deploy/local/redis:/etc/seatly:ro
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning --user probe --pass '' ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  ticket-worker:
+    build:
+      context: ./services/ticket-worker
+      dockerfile: docker/dev/Dockerfile
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USERNAME: ticket_worker
+      REDIS_PASSWORD: ${REDIS_TICKET_WORKER_PASSWORD:?Set REDIS_TICKET_WORKER_PASSWORD}
+      TICKET_HMAC_KEY: ${TICKET_HMAC_KEY:?Set TICKET_HMAC_KEY}
+      STREAM: ${TICKET_STREAM:-seatly:booking.confirmed}
+      GROUP: ${TICKET_GROUP:-tickets}
+      CONSUMER_NAME: ${TICKET_CONSUMER_NAME:-}
+      MANAGEMENT_PORT: 8081
+      SERVICE_NAME: ticket-worker
+      APP_ENV: ${APP_ENV:-local}
+      APP_REVISION: ${APP_REVISION:-dev}
+      LOG_LEVEL: ${TICKET_LOG_LEVEL:-info}
+    volumes:
+      - ./services/ticket-worker:/app:ro
+    ports:
+      - "127.0.0.1:8094:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
 volumes:
+  redis-data:
   postgres-data:
   payments-node-modules:

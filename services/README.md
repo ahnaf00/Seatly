@@ -8,7 +8,7 @@
 
 **Tech:** PHP 8.3, Node.js 22, Python 3.12, PostgreSQL 16, and Redis 7.
 
-**Status:** Event, payment, and Checkpoint 1 booking services run locally. The booking relay and ticket worker are planned.
+Event, payment, booking, and ticket issuance are implemented locally through Checkpoint 1. Publishing booking confirmations to Redis is manual until the booking relay is added.
 
 **Requirements:** C-01, FR-CMN-01 through FR-CMN-07.
 
