@@ -2,7 +2,7 @@
 
 Seatly is an event-ticketing system where customers browse events, reserve a seat, pay with a mock card, and download a ticket. Confirmed bookings feed a daily sales report by event.
 
-Status: the event-service runs locally with PostgreSQL. The remaining services are planned.
+Status: event-service and payment-service run locally with PostgreSQL. Booking and ticket services are planned.
 
 ## Repository map
 

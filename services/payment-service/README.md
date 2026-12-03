@@ -6,8 +6,61 @@
 
 **Talks to:** Handles internal requests from booking and its relay.
 
-**Tech:** Node.js 22 with Express (Express version TBD).
+**Tech:** Node.js 22, Express 5.3.0, PostgreSQL 16, prom-client, and Pino.
 
-**Status:** Not started — planned for Week 1 local booking demonstration.
+**Status:** Implemented — local (Step 3).
 
 **Requirements:** FR-PAY-01 through FR-PAY-05, FR-CMN-01 through FR-CMN-07.
+
+## HTTP contract
+
+| ID | Method and path | Result |
+| --- | --- | --- |
+| IR-11 | `POST /internal/charges` | 201 APPROVED, 402 DECLINED, 200 replay |
+| IR-12 | `POST /internal/charges/{id}/void` | 200 VOIDED on first call and retries, 409 if DECLINED, 404 if missing |
+| IR-13 | `GET /internal/charges/{id}` | Payment or 404 |
+| IR-13 | `GET /internal/charges/by-booking/{booking_id}` | Payment or 404 |
+| IR-15 | `GET /health` | 200 process liveness |
+| IR-15 | `GET /ready` | 200 if PostgreSQL responds within one second, otherwise 503 |
+| IR-15 | `GET /metrics` | Prometheus request, process, and payment metrics |
+
+Send `booking_id` (UUID), `amount_minor` (integer from 1 through 100000000), `currency` (three uppercase letters), and `card_token` (a mock token matching `^tok_[a-z0-9_]{1,60}$`). Set `Idempotency-Key` to `charge:{booking_id}`. A missing key returns 400. A mismatched key, invalid value, or replay with changed charge details returns 422.
+
+A recorded outcome returns `payment_id`, `booking_id`, `status`, `amount_minor`, `currency`, `created_at`, and `updated_at`. A replay also includes `Idempotent-Replayed: true`. Request and service errors use `application/problem+json`. Each response echoes a valid incoming `X-Correlation-Id` or supplies a generated UUID.
+
+## Run, migrate and test
+
+Set `PAYMENTS_DB_PASSWORD` to a local random value in the ignored root `.env`. On first PostgreSQL initialization, Compose creates `payments_db` and `payments_test`. For an existing PostgreSQL volume that predates payment-service, recreate only the PostgreSQL container to pick up the new environment and run the initializer:
+
+```powershell
+docker compose up -d --no-deps --force-recreate --wait postgres
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/02-payments-db.sh
+```
+
+Start the service from the repository root:
+
+```powershell
+docker compose up -d --build payment-service
+curl.exe -i http://127.0.0.1:8091/ready
+docker compose exec -T -e DB_DATABASE=payments_test payment-service npm run migrate
+docker compose exec -T -e DB_DATABASE=payments_test payment-service npm test
+```
+
+Compose publishes the management listener at `127.0.0.1:8091`. The dev container installs locked dependencies in a named volume, applies migrations on startup, and watches the source for changes. The test suite uses `payments_test` and creates unique bookings on each run.
+
+| Service environment | Root Compose variable | Local value or purpose |
+| --- | --- | --- |
+| `DB_HOST`, `DB_PORT` | `PAYMENTS_DB_HOST`, `PAYMENTS_DB_PORT` | `postgres`, `5432` |
+| `DB_DATABASE`, `DB_USERNAME` | `PAYMENTS_DATABASE`, `PAYMENTS_DB_USER` | `payments_db`, `payments_app` |
+| `DB_PASSWORD` | `PAYMENTS_DB_PASSWORD` | Password for the payment database role |
+| `MANAGEMENT_PORT` | `PAYMENTS_MANAGEMENT_PORT` | `8081` inside the container |
+| `APP_ENV`, `APP_REVISION` | `PAYMENTS_APP_ENV`, `PAYMENTS_APP_REVISION` | `local`, `dev` |
+| `SERVICE_NAME`, `LOG_LEVEL` | `PAYMENTS_SERVICE_NAME`, `PAYMENTS_LOG_LEVEL` | `payment-service`, `info` |
+
+## Design notes
+
+A unique booking and idempotency key guard charge creation. The service inserts with `ON CONFLICT DO NOTHING` and reads the committed payment after a conflict to compare the charge details. `tok_decline` deterministically records a decline. Other valid mock tokens record an approval.
+
+An approval commits its positive CHARGE entry with the payment. A void locks the payment row and commits the negative VOID entry with the status change. The ledger trigger rejects updates, deletes, and truncation. A unique constraint allows one entry of each type per payment. Migrations run in filename order under a PostgreSQL advisory lock.
+
+Pino emits one structured record per request using the route template. Request bodies and headers stay out of logs. Metrics count committed outcomes and use route templates for HTTP labels.
