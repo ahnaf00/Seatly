@@ -1,0 +1,88 @@
+# Seatly
+
+Seatly is an event-ticketing system where customers browse events, reserve a seat, pay with a mock card, and download a ticket. Confirmed bookings feed a daily sales report by event.
+
+Status: skeleton only — services not yet implemented.
+
+## Repository map
+
+```text
+seatly/
+├── README.md                          # Project overview and conventions
+├── .gitignore                         # Files excluded from Git
+├── .gitattributes                     # Line endings and binary formats
+├── .editorconfig                      # Editor settings
+├── apps/                              # Customer applications
+│   ├── README.md                      # Application index
+│   └── seatly-web/README.md           # Customer booking UI
+├── services/                          # Business services
+│   ├── README.md                      # Service index
+│   ├── event-service/README.md        # Events, seat availability, and holds
+│   ├── booking-service/README.md      # Reservations, checkout, and relay
+│   ├── payment-service/README.md      # Mock charges and voids
+│   └── ticket-worker/README.md        # Ticket issuance and lookup
+├── infra/                             # Machine and cloud provisioning
+│   ├── README.md                      # Infrastructure index
+│   ├── vagrant/README.md              # Local DEV machine
+│   └── terraform/                     # AWS infrastructure
+│       ├── README.md                  # Terraform roots
+│       ├── bootstrap/README.md        # Remote state bucket
+│       └── prod/README.md             # Production resources
+├── deploy/                            # Workload deployment
+│   ├── README.md                      # Deployment index
+│   └── kubernetes/                    # K3s workload definitions
+│       ├── base/README.md             # Shared workload settings
+│       └── overlays/                  # Environment-specific settings
+│           ├── dev/README.md          # Local DEV settings
+│           └── prod/README.md         # AWS PROD settings
+├── ops/                               # Platform operations
+│   ├── README.md                      # Operations index
+│   ├── monitoring/README.md           # Availability, dashboards, and alerts
+│   ├── recovery/README.md             # Backup, restore, and drills
+│   └── node/README.md                 # Host timers and boot-time tasks
+├── data/                              # Business reporting pipeline
+│   ├── README.md                      # Data pipeline index
+│   ├── generator/README.md            # Synthetic bookings and control totals
+│   ├── export/README.md               # Incremental batches and handoff
+│   └── databricks/README.md           # Quality checks and daily sales
+└── docs/                              # Project documentation
+    ├── README.md                      # Documentation index
+    └── decisions/README.md            # Decision Records
+```
+
+## Service overview
+
+| Service | Language | Data store | Responsibility |
+| --- | --- | --- | --- |
+| seatly-web | Vue 3 with Vite | Stateless UI | Browse events, reserve a seat, check out, and download a ticket. |
+| event-service | PHP 8.3 with Laravel | PostgreSQL 16, `events_db` | Manage the catalogue, seat inventory, and time-limited holds. |
+| booking-service | PHP 8.3 with Laravel | PostgreSQL 16, `bookings_db` | Coordinate reservations and checkout. The same image runs the booking relay, which publishes confirmations to Redis. |
+| payment-service | Node.js 22 with Express | PostgreSQL 16, `payments_db` | Record mock charges and voids, including outcomes for retries. |
+| ticket-worker | Python 3.12 | Redis 7 ticket records | Consume confirmations from Redis Streams, issue one ticket per booking, and serve private lookups. |
+
+## Conventions
+
+- Use GitHub Flow with branches named `feature/RM-<id>-<short-name>`, `fix/RM-<id>-<short-name>`, or `hotfix/RM-<id>-<short-name>`.
+- Use `refs #<ticket_id> <summary>` for commit messages. Never rewrite pushed history.
+- Tag releases `v1.0.x` and the final freeze `v1.0-final`.
+- Never commit secrets. Store them in SSM Parameter Store under `/trainee-30248/seatly/...`.
+
+## Required local tools
+
+Version commands checked on 2026-12-03. The results describe the active workstation shell.
+
+| Tool | Required | Found | OK? |
+| --- | --- | --- | --- |
+| Git | Recent | 2.55.0.windows.5 | Yes |
+| PHP | 8.3.x | Missing from PATH | No |
+| Composer | Recent 2.x | Missing from PATH | No |
+| Node.js | 22.x | No active version configured | No |
+| npm | Available, version TBD | 11.19.0 | Yes |
+| Python | 3.12.x | 3.14.7 | No |
+| Docker CLI | Recent | 29.7.2 | Yes |
+| Vagrant | Recent | 2.4.9 | Yes |
+| Terraform | 1.x | 1.17.0 | Yes |
+| kubectl | Recent | 1.36.1 | Yes |
+| AWS CLI | 2.x | 2.38.1 | Yes |
+
+See the [project documentation index](docs/).

@@ -1,0 +1,41 @@
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+*.tfvars
+!*.tfvars.example
+
+# Terraform
+.terraform/
+*.tfstate*
+crash.log
+
+# PHP
+vendor/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+
+# Vagrant
+.vagrant/
+
+# Logs
+*.log
+
+# OS and IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
