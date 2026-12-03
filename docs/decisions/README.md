@@ -8,6 +8,8 @@
 
 **Tech:** Markdown.
 
-**Status:** Not started — planned for Week 4 handover pack.
+**Status:** In progress — the event-service production image decision is recorded.
 
 **Requirements:** PLT-MH10-01.
+
+- [0001 — PHP service production image](0001-php-service-image.md)

@@ -1,0 +1,55 @@
+FROM php:8.3-fpm-alpine AS php-base
+
+# Use the latest patched Alpine packages from the base image's release branch.
+# PHPIZE_DEPS is a space-separated list supplied by the PHP base image.
+# hadolint ignore=DL3018,SC2086
+RUN apk add --no-cache libpq \
+    && apk add --no-cache --virtual .php-build-deps $PHPIZE_DEPS libpq-dev \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache \
+    && pecl install apcu \
+    && docker-php-ext-enable apcu \
+    && apk del .php-build-deps \
+    && rm -rf /tmp/pear
+
+FROM php-base AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --no-autoloader
+
+COPY . .
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-dev --classmap-authoritative --no-interaction --no-scripts \
+    && php artisan package:discover --no-interaction \
+    && php artisan route:cache --no-interaction \
+    && php artisan event:cache --no-interaction \
+    && rm -r docker \
+    && chmod -R a-w /app
+
+FROM php-base AS runtime
+
+# hadolint ignore=DL3018
+RUN apk add --no-cache nginx supervisor \
+    && addgroup -S -g 10001 seatly \
+    && adduser -S -D -H -u 10001 -G seatly seatly \
+    && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+WORKDIR /app
+COPY --from=vendor /app /app
+COPY docker/prod/php.ini /usr/local/etc/php/conf.d/zz-seatly.ini
+COPY docker/prod/php-fpm.conf /usr/local/etc/php-fpm-seatly.conf
+COPY docker/prod/nginx.conf docker/prod/fastcgi.conf /etc/nginx/
+COPY docker/prod/supervisord.conf docker/prod/stop-on-failure.sh /etc/supervisor/
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    SESSION_DRIVER=array \
+    CACHE_STORE=array \
+    QUEUE_CONNECTION=sync \
+    METRICS_STORAGE=apcu \
+    PHP_FPM_MAX_CHILDREN=4
+
+USER 10001:10001
+EXPOSE 8080 8081
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

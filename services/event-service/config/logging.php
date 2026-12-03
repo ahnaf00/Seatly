@@ -15,5 +15,12 @@ return [
             'tap' => [ConfigureJsonLogging::class],
             'level' => env('LOG_LEVEL', 'info'),
         ],
+        'stderr' => [
+            'driver' => 'monolog',
+            'handler' => StreamHandler::class,
+            'with' => ['stream' => 'php://stderr'],
+            'tap' => [ConfigureJsonLogging::class],
+            'level' => env('LOG_LEVEL', 'info'),
+        ],
     ],
 ];
