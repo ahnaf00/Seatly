@@ -8,7 +8,7 @@
 
 **Tech:** PHP 8.3, Node.js 22, Python 3.12, PostgreSQL 16, and Redis 7.
 
-**Status:** Event and payment services run locally. Booking and ticket services are planned.
+**Status:** Event, payment, and Checkpoint 1 booking services run locally. The booking relay and ticket worker are planned.
 
 **Requirements:** C-01, FR-CMN-01 through FR-CMN-07.
 
