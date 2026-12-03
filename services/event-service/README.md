@@ -8,7 +8,7 @@
 
 **Tech:** PHP 8.3 with Laravel 13.45 and promphp.
 
-**Status:** Implemented — local (Step 2a)
+**Status:** Implemented — local runtime (Step 2a) and production image (Step 2b)
 
 **Requirements:** FR-EVT-01 through FR-EVT-07, FR-CMN-01 through FR-CMN-07.
 
@@ -66,10 +66,38 @@ curl.exe http://localhost:8080/api/events
 
 Run `bash services/event-service/scripts/claim-race.sh` from Git Bash. It sends 20 simultaneous claims for event 1, seat 2, checks for one 201 and nineteen 409s, then releases its winning hold. Use `EVENT_ID` and `SEAT_ID` to select another available seat.
 
+## Production image
+
+Build from the repository root for Linux AMD64:
+
+```powershell
+docker build --platform linux/amd64 -t trainee-30248-seatly-event-service:local services/event-service
+```
+
+With Compose PostgreSQL running and the catalogue migrated, run alongside the dev service:
+
+```powershell
+$dbContainer = docker compose ps -q postgres
+$network = docker inspect --format '{{range $name, $config := .NetworkSettings.Networks}}{{$name}}{{end}}' $dbContainer
+docker run --rm --name seatly-event-prod --network $network `
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges `
+  -p 18080:8080 -p 127.0.0.1:18081:8081 `
+  -e APP_KEY -e DB_PASSWORD -e DB_CONNECTION=pgsql -e DB_HOST=postgres `
+  -e DB_PORT=5432 -e DB_DATABASE=events_db -e DB_USERNAME=events_app `
+  trainee-30248-seatly-event-service:local
+```
+
+Set `APP_KEY` and `DB_PASSWORD` in the calling environment before running Docker. For local Compose, use `EVENT_SERVICE_APP_KEY` and `EVENTS_DB_PASSWORD` from the root `.env` respectively. Supply secrets at runtime.
+
+- Public port `8080` serves `/api/*`. Management port `8081` serves `/internal/*`, `/health`, `/ready`, and `/metrics`. Probe `/health` for liveness and `/ready` for PostgreSQL readiness.
+- `/tmp` is the writable mount for process and nginx temporary files. The image runs as UID and GID `10001`.
+- `PHP_FPM_MAX_CHILDREN` defaults to four static workers. Set it to a positive integer to adjust the pool for the container's memory budget.
+- The image defaults to `APP_ENV=production`, `APP_DEBUG=false`, `LOG_CHANNEL=stderr`, and `METRICS_STORAGE=apcu`. Set `APP_REVISION`, `LOG_LEVEL`, or `HOLD_TTL_SECONDS` at runtime as needed. Both ports share the same PHP-FPM pool and APCu metrics. Leave `DEV_METRICS_SPOOL` unset.
+
 ## Design notes
 
 The claim transaction checks booking identity, validates the event and venue, expires a lapsed claim and inserts the new hold. PostgreSQL's partial unique index covers HELD and SOLD rows. On a uniqueness violation the transaction rolls back before looking up the winner by booking ID. Confirm and release lock the hold row. Dates are UTC and prices use integer minor units.
 
 Availability projects every seat in one query. A lapsed HELD row reads as AVAILABLE immediately. The optional `docker compose exec event-service php artisan holds:expire` command persists outstanding expirations.
 
-The public listener is on 8080. Management routes check the actual server port, so a forged Host header cannot grant access. The local management listener runs multiple PHP workers for contention tests. The two Artisan servers have separate APCu segments. On scrape, the management server drains public request observations from a locked container-local file into its registry.
+The public listener is on 8080. Management routes check the actual server port, so a forged Host header cannot grant access. The local management listener runs multiple PHP workers for contention tests. The two Artisan servers have separate APCu segments. In the dev runtime, the management server drains public request observations from a locked container-local file into its registry on scrape.
