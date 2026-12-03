@@ -6,6 +6,9 @@ services:
       EVENTS_DB_PASSWORD: ${EVENTS_DB_PASSWORD:?Set EVENTS_DB_PASSWORD}
       EVENTS_DB_USER: ${DB_USERNAME}
       EVENTS_DATABASE: ${DB_DATABASE}
+      BOOKINGS_DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-}
+      BOOKINGS_DB_USER: ${BOOKINGS_DB_USER:-bookings_app}
+      BOOKINGS_DATABASE: ${BOOKINGS_DATABASE:-bookings_db}
       PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:-}
       PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:-payments_app}
       PAYMENTS_DATABASE: ${PAYMENTS_DATABASE:-payments_db}
@@ -73,6 +76,47 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  booking-service:
+    build:
+      context: ./services/booking-service/docker/dev
+    environment:
+      APP_KEY: ${BOOKINGS_APP_KEY:-}
+      APP_ENV: ${APP_ENV:-local}
+      APP_REVISION: ${APP_REVISION:-dev}
+      APP_DEBUG: "false"
+      SERVICE_NAME: booking-service
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${BOOKINGS_DATABASE:-bookings_db}
+      DB_USERNAME: ${BOOKINGS_DB_USER:-bookings_app}
+      DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-}
+      MANAGEMENT_PORT: 8081
+      LOG_CHANNEL: stderr
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      BOOKINGS_HOLD_TTL_SECONDS: ${BOOKINGS_HOLD_TTL_SECONDS:-600}
+      EVENT_SERVICE_URL: ${BOOKINGS_EVENT_URL:-http://event-service:8081}
+      PAYMENT_SERVICE_URL: ${BOOKINGS_PAYMENT_URL:-http://payment-service:8081}
+      TICKET_WORKER_URL: ${BOOKINGS_TICKET_URL:-http://ticket-worker:8081}
+      DOWNSTREAM_CONNECT_TIMEOUT: ${BOOKINGS_CONNECT_TIMEOUT:-1}
+      DOWNSTREAM_TIMEOUT: ${BOOKINGS_TIMEOUT:-3}
+      DOWNSTREAM_RETRIES: ${BOOKINGS_RETRIES:-2}
+      DOWNSTREAM_BACKOFF_MS: ${BOOKINGS_BACKOFF_MS:-200}
+    volumes:
+      - ./services/booking-service:/app
+    ports:
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8083:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      event-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
 
 volumes:
   postgres-data:
