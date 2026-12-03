@@ -2,7 +2,7 @@
 
 Seatly is an event-ticketing system where customers browse events, reserve a seat, pay with a mock card, and download a ticket. Confirmed bookings feed a daily sales report by event.
 
-Status: skeleton only — services not yet implemented.
+Status: the event-service runs locally with PostgreSQL. The remaining services are planned.
 
 ## Repository map
 
@@ -74,15 +74,25 @@ Version commands checked on 2026-12-03. The results describe the active workstat
 | Tool | Required | Found | OK? |
 | --- | --- | --- | --- |
 | Git | Recent | 2.55.0.windows.5 | Yes |
-| PHP | 8.3.x | Missing from PATH | No |
-| Composer | Recent 2.x | Missing from PATH | No |
-| Node.js | 22.x | No active version configured | No |
-| npm | Available, version TBD | 11.19.0 | Yes |
-| Python | 3.12.x | 3.14.7 | No |
+| PHP and Composer | 8.3.x and 2.x | Docker dev image | Host installation optional |
+| Node.js and npm | Node 22.x | Docker image for Node workloads | Host installation optional |
+| Python | 3.12.x | Docker image for Python workloads | Host installation optional |
 | Docker CLI | Recent | 29.7.2 | Yes |
 | Vagrant | Recent | 2.4.9 | Yes |
 | Terraform | 1.x | 1.17.0 | Yes |
 | kubectl | Recent | 1.36.1 | Yes |
 | AWS CLI | 2.x | 2.38.1 | Yes |
+
+## Run locally
+
+Use Docker Desktop with Linux containers and Compose. From the repository root, follow the [event-service first-run instructions](services/event-service/README.md#run-seed-and-test) to set local credentials and generate the Laravel key. Then start and seed the catalogue.
+
+```powershell
+docker compose up -d --build
+docker compose exec event-service php artisan migrate --seed --force
+curl.exe http://localhost:8080/api/events
+```
+
+The management listener is available at `http://127.0.0.1:8081/health`. PostgreSQL data persists in a named volume.
 
 See the [project documentation index](docs/).
