@@ -2,7 +2,7 @@
 
 Seatly is an event-ticketing system where customers browse events, reserve a seat, pay with a mock card, and download a ticket. Confirmed bookings feed a daily sales report by event.
 
-Status: event-service, payment-service, and the Checkpoint 1 booking API run locally with PostgreSQL. The booking relay and ticket worker are planned.
+The local stack includes event, payment, booking, and ticket issuance. Checkout writes a confirmation to the booking outbox. At Checkpoint 1, publish the confirmation to Redis manually to issue the ticket. The booking relay will automate that step.
 
 ## Repository map
 
@@ -85,7 +85,7 @@ Version commands checked on 2026-12-03. The results describe the active workstat
 
 ## Run locally
 
-Use Docker Desktop with Linux containers and Compose. From the repository root, follow the [event-service first-run instructions](services/event-service/README.md#run-seed-and-test) to set local credentials and generate the Laravel key. Then start and seed the catalogue.
+Use Docker Desktop with Linux containers and Compose. Set the database credentials, Laravel keys, two Redis passwords, and a persistent ticket signing key in the ignored root `.env`. Follow the [event-service first-run instructions](services/event-service/README.md#run-seed-and-test) and [ticket-worker setup](services/ticket-worker/README.md#local-setup).
 
 ```powershell
 docker compose up -d --build

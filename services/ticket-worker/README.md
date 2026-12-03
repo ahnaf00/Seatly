@@ -1,13 +1,59 @@
-# ticket-worker
+# Ticket worker
 
-**Purpose:** Issue one stable ticket per confirmed booking and render its QR code on lookup.
+The Python 3.12 worker consumes confirmed bookings from Redis 7 and issues one ticket per booking. Booking-service calls its private lookup for the customer-facing ticket endpoint. This implements Checkpoint 1 of FR-TKT and IR-14.
 
-**Owns:** Ticket records in Redis 7.
+## Local setup
 
-**Talks to:** Consumes booking confirmations from Redis Streams and serves private ticket lookups to booking.
+Set `REDIS_BOOKING_PRODUCER_PASSWORD`, `REDIS_TICKET_WORKER_PASSWORD`, and `TICKET_HMAC_KEY` in the ignored root `.env`. Generate an independent random value for each, for example with `python -c "import secrets; print(secrets.token_hex(32))"`. The signing key requires at least 32 UTF-8 bytes. Keep it across restarts and restores so replay produces the same reference.
 
-**Tech:** Python 3.12 and Redis 7 Streams.
+```powershell
+docker compose up -d --build --wait redis ticket-worker
+docker compose exec -T ticket-worker python -m pytest -q -p no:cacheprovider
+curl.exe http://127.0.0.1:8094/ready
+curl.exe http://127.0.0.1:8094/metrics
+```
 
-**Status:** Not started — planned for Week 1 local booking demonstration.
+| Worker environment | Default or source |
+| --- | --- |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME` | `redis`, `6379`, `ticket_worker` |
+| `REDIS_PASSWORD` | Compose supplies `REDIS_TICKET_WORKER_PASSWORD` |
+| `STREAM`, `GROUP` | `seatly:booking.confirmed`, `tickets`. Override with `TICKET_STREAM` and `TICKET_GROUP` |
+| `CONSUMER_NAME` | `ticket-worker-<hostname>`. Set `TICKET_CONSUMER_NAME` to reuse a unique consumer identity across container replacements |
+| `MANAGEMENT_PORT` | `8081` inside Compose, published at `127.0.0.1:8094` |
+| `SERVICE_NAME`, `APP_ENV`, `APP_REVISION`, `LOG_LEVEL` | `ticket-worker`, `local`, `dev`, `info`. Compose reads `TICKET_LOG_LEVEL` |
 
-**Requirements:** FR-TKT-01 through FR-TKT-07, FR-CMN-01 through FR-CMN-07.
+## Publish a confirmation
+
+Create a booking and check it out with the booking API. Its ticket endpoint returns `202 ISSUING` until the worker processes the outbox payload. Read the `payload` for that booking from `bookings_db.outbox_events`. With the worker ready, publish the payload as **flat field/value pairs**, using `booking_producer`, the following command shape, and the actual values from the row.
+
+```text
+XADD seatly:booking.confirmed MAXLEN ~ 10000 * message_id <uuid> type booking.confirmed schema_version 1 booking_id <uuid> event_id <id> seat_id <id> amount_minor <integer> currency <currency> confirmed_at <UTC-timestamp> correlation_id <id>
+```
+
+The group starts at the stream tail on first creation. The worker drains its own pending deliveries before requesting new entries in batches of ten. Unsupported message types and versions, and messages without a valid booking UUID, are counted, logged, and acknowledged.
+
+For a valid message, the reference is `TKT-` followed by the first 20 uppercase Base32 characters of HMAC-SHA256 over the canonical booking UUID. The worker writes the reference and sets the UTC issue time only if absent, then acknowledges the stream entry. A retry after an interruption finishes the same ticket. Tickets have no TTL. The first issuance emits a JSON confirmation record with booking and correlation IDs. Reclaiming entries held by a different consumer is scheduled for Checkpoint 2.
+
+## Management API
+
+| GET route | Response |
+| --- | --- |
+| `/internal/tickets/{booking_id}` | `200` with `ticket_ref`, `issued_at`, and a freshly rendered `qr_svg`. Invalid UUIDs return `400`, unissued tickets return `404`, and store failures return `503` |
+| `/health` | `200` while the process is alive |
+| `/ready` | `200` when Redis answers PING and the configured group exists, otherwise `503` |
+| `/metrics` | Prometheus request counts by route/status, acknowledged messages by outcome, new tickets, confirmation-to-issue latency, group lag and pending count |
+
+Booking-service uses `http://ticket-worker:8081` on the Compose network. On the public booking endpoint a worker `404` becomes `202` with `Retry-After: 2`. After publishing, repeat the authenticated ticket request and expect `200`. Publish the same payload again and check that the reference and timestamp match. Restarting the worker preserves both values. Counters measure the current worker process and restart at zero.
+
+## Redis storage and access
+
+The `redis-data` volume holds the stream, group state and ticket hashes. Redis uses a 256 MiB dataset cap, `noeviction`, AOF with one-second fsync, and RDB snapshots. The host port binds to `127.0.0.1:6379`.
+
+| User | Access |
+| --- | --- |
+| `booking_producer` | Publish to the configured confirmation stream and ping |
+| `ticket_worker` | Create and inspect the group, consume and acknowledge confirmations, access ticket hashes, and ping |
+| `probe` | Passwordless PING for the container health check |
+| `default` | Disabled |
+
+Redis startup writes password hashes into a mode-600 ACL file on tmpfs. Service accounts have no configuration privileges.
