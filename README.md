@@ -2,7 +2,7 @@
 
 Seatly is an event-ticketing system where customers browse events, reserve a seat, pay with a mock card, and download a ticket. Confirmed bookings feed a daily sales report by event.
 
-The local stack includes event, payment, booking, and ticket issuance. Checkout writes a confirmation to the booking outbox. At Checkpoint 1, publish the confirmation to Redis manually to issue the ticket. The booking relay will automate that step.
+The local stack includes event, payment, booking, and ticket issuance. Checkout saves the confirmation in the booking outbox. A separate booking relay publishes it to Redis, where the ticket worker picks it up and issues the ticket.
 
 ## Repository map
 

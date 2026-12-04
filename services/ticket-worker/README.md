@@ -22,9 +22,9 @@ curl.exe http://127.0.0.1:8094/metrics
 | `MANAGEMENT_PORT` | `8081` inside Compose, published at `127.0.0.1:8094` |
 | `SERVICE_NAME`, `APP_ENV`, `APP_REVISION`, `LOG_LEVEL` | `ticket-worker`, `local`, `dev`, `info`. Compose reads `TICKET_LOG_LEVEL` |
 
-## Publish a confirmation
+## Receive a confirmation
 
-Create a booking and check it out with the booking API. Its ticket endpoint returns `202 ISSUING` until the worker processes the outbox payload. Read the `payload` for that booking from `bookings_db.outbox_events`. With the worker ready, publish the payload as **flat field/value pairs**, using `booking_producer`, the following command shape, and the actual values from the row.
+Create a booking and check it out with the booking API. The booking relay publishes the stored outbox payload as flat field/value pairs using `booking_producer`. Its Redis command has the following shape.
 
 ```text
 XADD seatly:booking.confirmed MAXLEN ~ 10000 * message_id <uuid> type booking.confirmed schema_version 1 booking_id <uuid> event_id <id> seat_id <id> amount_minor <integer> currency <currency> confirmed_at <UTC-timestamp> correlation_id <id>
@@ -43,7 +43,7 @@ For a valid message, the reference is `TKT-` followed by the first 20 uppercase 
 | `/ready` | `200` when Redis answers PING and the configured group exists, otherwise `503` |
 | `/metrics` | Prometheus request counts by route/status, acknowledged messages by outcome, new tickets, confirmation-to-issue latency, group lag and pending count |
 
-Booking-service uses `http://ticket-worker:8081` on the Compose network. On the public booking endpoint a worker `404` becomes `202` with `Retry-After: 2`. After publishing, repeat the authenticated ticket request and expect `200`. Publish the same payload again and check that the reference and timestamp match. Restarting the worker preserves both values. Counters measure the current worker process and restart at zero.
+Booking-service uses `http://ticket-worker:8081` on the Compose network. On the public booking endpoint a worker `404` becomes `202` with `Retry-After: 2`. Repeat the authenticated ticket request after that delay. Once issued, it returns `200`. Replaying the payload or restarting the worker preserves the reference and timestamp. Counters measure the current worker process and restart at zero.
 
 ## Redis storage and access
 

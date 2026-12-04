@@ -9,6 +9,7 @@
         "php": "^8.3",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
+        "predis/predis": "^3.2",
         "promphp/prometheus_client_php": "^2.15"
     },
     "require-dev": {

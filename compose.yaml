@@ -78,6 +78,7 @@ services:
         condition: service_healthy
 
   booking-service:
+    image: ${COMPOSE_PROJECT_NAME:-seatly}-booking-service
     build:
       context: ./services/booking-service/docker/dev
     environment:
@@ -117,6 +118,48 @@ services:
         condition: service_started
       payment-service:
         condition: service_started
+
+  booking-relay:
+    image: ${COMPOSE_PROJECT_NAME:-seatly}-booking-service
+    pull_policy: never
+    command: ["bash", "docker/dev/start-relay.sh"]
+    restart: unless-stopped
+    environment:
+      APP_KEY: ${BOOKINGS_APP_KEY:-}
+      APP_ENV: ${APP_ENV:-local}
+      APP_REVISION: ${APP_REVISION:-dev}
+      APP_DEBUG: "false"
+      SERVICE_NAME: booking-relay
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      PGCONNECT_TIMEOUT: 2
+      DB_DATABASE: ${BOOKINGS_DATABASE:-bookings_db}
+      DB_USERNAME: ${BOOKINGS_DB_USER:-bookings_app}
+      DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USERNAME: booking_producer
+      REDIS_PASSWORD: ${REDIS_BOOKING_PRODUCER_PASSWORD:?Set REDIS_BOOKING_PRODUCER_PASSWORD}
+      STREAM: ${TICKET_STREAM:-seatly:booking.confirmed}
+      TICKET_WORKER_URL: ${BOOKINGS_TICKET_URL:-http://ticket-worker:8081}
+      MANAGEMENT_PORT: 8081
+      LOG_CHANNEL: stdout
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+    volumes:
+      - ./services/booking-service:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ticket-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/ready') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 15s
 
   redis:
     image: redis:7-alpine
