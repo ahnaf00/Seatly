@@ -4,7 +4,7 @@
 
 **Owns:** `bookings_db` in PostgreSQL 16, including reservations and the confirmation outbox.
 
-**Talks to:** Serves the UI and generator. Calls event, payment, and ticket lookup. Confirmation writes a local outbox event for a future relay.
+**Talks to:** Serves the UI and generator. Calls event, payment, and ticket lookup. A separate relay publishes committed outbox events to Redis.
 
 **Tech:** PHP 8.3 with Laravel 13 and PostgreSQL 16.
 
@@ -48,6 +48,25 @@ A PostgreSQL session advisory lock serializes checkout per booking. A matching k
 | VOIDED on a pending booking | Release the hold best-effort, mark EXPIRED, and return 409. |
 
 All downstream requests forward the correlation ID. A confirmed booking whose ticket is still issuing returns HTTP 202 with `booking_id`, `status=ISSUING`, and `Retry-After: 2`. An issued ticket contains only `booking_id`, `ticket_ref`, `qr_svg`, and `issued_at`.
+
+## Automatic ticket delivery
+
+From a running demo stack, install the locked dependencies and start the relay. Both booking processes use the same development image. Build `booking-service` first on a fresh checkout.
+
+```powershell
+docker compose exec -T booking-service composer install --no-interaction
+docker compose up -d --wait booking-relay
+```
+
+The relay runs `php artisan bookings:relay`. The `--once` option processes at most one pending row and returns a nonzero exit code on failure. Checkout remains independent of Redis. The relay picks up earlier unpublished rows as well as new confirmations.
+
+Each transaction claims one row using `FOR UPDATE SKIP LOCKED`, sends its stored fields with the `booking_producer` account, then sets `published_at` after Redis returns a stream ID. If a publish fails, the row stays pending and its attempt count increases. The loop backs off for up to eight seconds outside the transaction. A crash after Redis accepts the event can redeliver the original message ID. The worker preserves the reference and first issue time. On a new Redis connection the relay checks worker readiness before publishing so a newly created consumer group sees the first confirmation.
+
+The relay serves `/health`, `/ready`, and `/metrics` on its internal port 8081. Readiness tracks a recent successful polling cycle. Metrics expose the pending row count, age of the oldest pending row in seconds, and failed publication attempts recorded in the outbox. For example, inspect them inside the Compose network:
+
+```powershell
+docker compose exec -T ticket-worker python -c "from urllib.request import urlopen; print(urlopen('http://booking-relay:8081/metrics').read().decode())"
+```
 
 ## Manual expiry sweep
 
