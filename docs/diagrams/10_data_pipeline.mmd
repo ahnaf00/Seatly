@@ -1,0 +1,76 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 26,
+    "rankSpacing": 46,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  subgraph platform["1 · Seatly PROD · daily, during service hours"]
+    direction LR
+    gen["data/generator CronJob<br/>synthetic customers<br/>known outcome mix<br/>records expected count + sum"]
+    api["Public booking API<br/>ingress HTTPS 443"]
+    bdb[("bookings_db")]
+    exp["data/export CronJob<br/>export_ro login · rows up to now() − 5 min<br/>watermark: updated_at + booking_id<br/>writes extract to node-local path"]
+    up["Host systemd timer · export role<br/>no AWS credentials in pods<br/>S3 upload + Files API push<br/>watermark saved after verify"]
+    gen -->|"reserve + checkout<br/>like a customer"| api --> bdb -->|"rows changed<br/>since watermark"| exp --> up
+  end
+  raw[("S3 trainee-30248-seatly-s3-data-raw<br/>orders/date=YYYY-MM-DD/<br/>immutable batch + manifest<br/>rows · sum · schema · sha256")]
+  subgraph dbx["2 · Databricks Free Edition · one scheduled job, after the upload window"]
+    direction LR
+    vol[("UC Volume<br/>/Volumes/…/raw/orders")]
+    brz["Bronze<br/>as-is + lineage"]
+    slv["Silver<br/>typed · deduplicated<br/>PII masked<br/>MERGE on booking_id"]
+    chk{{"5 quality checks<br/>non-empty · unique<br/>required · sensible<br/>totals match"}}
+    gold["Gold<br/>daily sales by event"]
+    dash["AI/BI dashboard"]
+    mail["Failure email<br/>date · step · reason · run id<br/>last good report kept"]
+    vol --> brz --> slv --> chk
+    chk -->|pass| gold --> dash
+    chk -->|fail| mail
+  end
+  up -->|"keep raw copy"| raw
+  up -->|"Files API PUT · token from SSM"| vol
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class gen,exp,api service;
+  class up ops;
+  class bdb,raw,vol,brz,slv store;
+  class chk gate;
+  class mail alert;
+  class gold,dash success;

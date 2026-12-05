@@ -1,0 +1,84 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 40,
+    "rankSpacing": 66,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  user["Customer browser"]
+  subgraph k3s["K3s cluster · namespace seatly-dev / seatly-prod"]
+    ing["Ingress (Traefik) · TLS 443 · private CA<br/>routes: /  ·  /api/events  ·  /api/bookings"]
+    web["seatly-web<br/>Vue 3 + Vite · static · non-root"]
+    evt["event-service<br/>Laravel REST API<br/>events · seats · holds"]
+    bkg["booking-service<br/>Laravel REST API<br/>reserve · checkout · ticket read"]
+    relay["booking-relay · same image · 1 replica<br/>outbox relay · reconciler · expiry sweep<br/>FOR UPDATE SKIP LOCKED"]
+    pay["payment-service<br/>Node.js / Express<br/>mock charges"]
+    tkt["ticket-worker<br/>Python · stream consumer<br/>+ private ticket lookup"]
+    subgraph pg["PostgreSQL StatefulSet (1 instance, 3 logical DBs)"]
+      edb[("events_db<br/>login event_svc")]
+      bdb[("bookings_db<br/>login booking_svc")]
+      pdb[("payments_db<br/>login payment_svc")]
+    end
+    redis[("Redis · maxmemory 256mb<br/>noeviction · AOF<br/>stream seatly:booking.confirmed<br/>hash ticket:{booking_id} · ref only")]
+  end
+  priv["Management port 8081 · never routed by the ingress:<br/>/internal/* · /health · /ready · /metrics"]
+  user -->|"HTTPS 443"| ing
+  ing -->|"/"| web
+  ing -->|"/api/events"| evt
+  ing -->|"/api/bookings"| bkg
+  bkg -->|"REST :8081 hold / confirm / release"| evt
+  bkg -->|"REST :8081 charge<br/>key charge:{booking_id}"| pay
+  bkg -->|"GET /internal/tickets/{id}"| tkt
+  evt --> edb
+  bkg --> bdb
+  pay --> pdb
+  relay --> bdb
+  relay -->|"XADD (outbox relay)<br/>ACL booking_producer"| redis
+  relay -->|"reconcile: confirm / release"| evt
+  relay -->|"reconcile: lookup / void"| pay
+  redis -->|"XREADGROUP tickets<br/>ACL ticket_worker"| tkt
+  tkt -->|"write ticket, then XACK"| redis
+  ing ~~~ priv
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class user person;
+  class ing ops;
+  class web,evt,bkg,relay,pay,tkt service;
+  class edb,bdb,pdb,redis store;
+  class priv note;

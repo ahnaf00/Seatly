@@ -1,0 +1,89 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 30,
+    "rankSpacing": 56,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  subgraph ws["Developer workstation · Windows 11"]
+    br["Browser<br/>trusts project private CA"]
+    vg["Vagrant + VirtualBox<br/>rebuilt by destroy / up"]
+    subgraph vm["DEV VM · Ubuntu LTS · ~4 vCPU / 8 GiB"]
+      subgraph k3sdev["K3s single node · servicelb disabled"]
+        nsdev["namespace seatly-dev<br/>web · event · booking · payment · worker<br/>PostgreSQL · Redis"]
+      end
+      subgraph cicd["Delivery · not internet-facing"]
+        jen["Jenkins<br/>SCM polling"]
+        reg[("Private DEV registry<br/>OCI images by digest")]
+      end
+      subgraph mon["Monitoring"]
+        bb["Blackbox exporter<br/>1-min synthetic probe"]
+        prom["Prometheus"]
+        graf["Grafana"]
+        am["Alertmanager"]
+      end
+    end
+  end
+  gh["GitHub<br/>private repo"]
+  ecr[("Amazon ECR<br/>one repo per service")]
+  prod["PROD EC2 · K3s seatly-prod<br/>admin path: SSM only"]
+  mail["Email"]
+  vg -->|"provisions"| vm
+  br -->|"HTTPS 443<br/>host-only network"| nsdev
+  jen -->|"poll"| gh
+  jen -->|"push once,<br/>record digest"| reg
+  reg -->|"deploy by digest"| nsdev
+  jen -->|"copy image by digest<br/>after DEV passes"| ecr
+  jen -->|"approved release<br/>via SSM tunnel"| prod
+  ecr -->|"pull by digest"| prod
+  prom -->|"scrape /metrics"| nsdev
+  prom -->|"scrape via SSM tunnel"| prod
+  prom -->|"scrape"| bb
+  bb -->|"probe HTTPS 443"| prod
+  graf -->|"query"| prom
+  prom -->|"alert rules"| am
+  am -->|"firing + resolved"| mail
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class br person;
+  class vg,jen,prom,graf,bb ops;
+  class reg,ecr store;
+  class nsdev,prod service;
+  class am,mail alert;
+  class gh ext;

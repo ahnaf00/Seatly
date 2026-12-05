@@ -45,9 +45,12 @@ seatly/
 │   ├── generator/README.md            # Synthetic bookings and control totals
 │   ├── export/README.md               # Incremental batches and handoff
 │   └── databricks/README.md           # Quality checks and daily sales
-└── docs/                              # Project documentation
+└── docs/                              # Project documentation (Documentation Guideline)
     ├── README.md                      # Documentation index
-    └── decisions/README.md            # Decision Records
+    ├── 01-brd.md … 04-technical-specification.md  # Planning documents
+    ├── adr/README.md                  # Decision Records
+    ├── diagrams/                      # Diagram sources (.mmd) and images (.svg)
+    └── srs/SRS.md                     # Requirements specification and change log
 ```
 
 ## Service overview

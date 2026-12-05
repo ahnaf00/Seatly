@@ -1,0 +1,51 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF",
+    "attributeBackgroundColorEven": "#EEF8F5",
+    "attributeBackgroundColorOdd": "#FFFFFF"
+  },
+  "er": {
+    "fontSize": 17,
+    "entityPadding": 12,
+    "nodeSpacing": 40,
+    "rankSpacing": 70,
+    "layoutDirection": "LR"
+  },
+  "themeCSS": ".relationshipLine{stroke:#36596A;stroke-width:1.8px;} .er.entityLabel{font-weight:600;}"
+}}%%
+erDiagram
+  PAYMENTS ||--o{ LEDGER_ENTRIES : records
+  PAYMENTS {
+    uuid id PK
+    uuid booking_id UK "ref bookings_db, no FK"
+    string idempotency_key UK "charge:{booking_id}"
+    int amount_minor "integer minor units"
+    string currency "ISO 4217"
+    string card_token "mock token only"
+    string status "APPROVED, DECLINED, VOIDED"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  LEDGER_ENTRIES {
+    bigint id PK
+    uuid payment_id FK
+    string entry_type "CHARGE, VOID"
+    int amount_minor "integer minor units"
+    string currency "ISO 4217"
+    timestamptz created_at
+    timestamptz updated_at
+  }

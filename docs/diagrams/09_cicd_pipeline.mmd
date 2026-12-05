@@ -1,0 +1,72 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 40,
+    "rankSpacing": 40,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  dev["Developer · branch feature/RM-id-name"] -->|"PR + merge · refs #id"| gh["GitHub main"]
+  gh -->|"Jenkins SCM poll"| s1["1 · Checkout<br/>detect changed services"]
+  s1 --> s2{{"2 · Unit + integration tests"}}
+  s2 -->|pass| s3["3 · Build once<br/>multi-stage · non-root · linux/amd64"]
+  s3 --> s4{{"4 · Trivy gate<br/>any Critical / High?"}}
+  s4 -->|"none, or approved exception"| s5["5 · Push to DEV registry<br/>record digest"]
+  s5 --> s6{{"6 · Deploy DEV by digest<br/>rollout + smoke checkout"}}
+  s6 -->|pass| s7["7 · Copy same image to ECR<br/>verify digest equality"]
+  s7 --> s8{{"8 · Tag v1.0.x<br/>engineering-lead approval"}}
+  s8 -->|approved| s9["9 · Deploy changed workloads to PROD<br/>by digest · via SSM tunnel"]
+  s9 --> s10{{"10 · PROD verify<br/>running image IDs + business smoke"}}
+  s10 -->|pass| ok["Release recorded<br/>digest becomes last-good"]
+  s10 -->|"fail: automatic"| rb["Roll back to previous good digest<br/>re-verify"]
+  rb --> rec["Alert + failed release recorded"]
+  man["Manual rollback job<br/>operator picks a recorded good digest"] -.->|"manual trigger"| rb
+  s2 -->|fail| stop["Pipeline stops<br/>nothing is promoted"]
+  s4 -->|"found"| tri["Stop + triage table<br/>owner · fixed version · due date"]
+  s6 -->|fail| stop
+  s8 -->|rejected| hold["Not released<br/>PROD unchanged"]
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class dev person;
+  class gh ext;
+  class s1,s3,s9 ops;
+  class s5,s7 store;
+  class s2,s4,s6,s8,s10 gate;
+  class rb,rec,stop,tri alert;
+  class hold,man ops;
+  class ok success;

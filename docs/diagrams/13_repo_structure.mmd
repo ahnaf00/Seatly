@@ -1,0 +1,71 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 26,
+    "rankSpacing": 50,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  root["seatly/ · private GitHub repository"]
+  subgraph top["Root files"]
+    direction TB
+    rd["README.md"] ~~~ gi[".gitignore"] ~~~ jf["Jenkinsfile"] ~~~ dc["docs/"]
+  end
+  subgraph code["Application code"]
+    direction TB
+    web["apps/seatly-web/<br/>Vue 3 + Vite"] ~~~ e["services/event-service/<br/>Laravel"] ~~~ b["services/booking-service/<br/>Laravel"] ~~~ p["services/payment-service/<br/>Node / Express"] ~~~ t["services/ticket-worker/<br/>Python"]
+  end
+  subgraph platformc["Platform as code"]
+    direction TB
+    vag["infra/vagrant/"] ~~~ tf["infra/terraform/<br/>bootstrap/ · prod/"] ~~~ kb["deploy/kubernetes/base/"] ~~~ ko["deploy/kubernetes/<br/>overlays/dev · overlays/prod"] ~~~ mon["ops/monitoring/"] ~~~ rec["ops/recovery/"]
+  end
+  subgraph datac["Data"]
+    direction TB
+    dg["data/generator/"] ~~~ de["data/export/"] ~~~ dd["data/databricks/"]
+  end
+  root --> top
+  root --> code
+  root --> platformc
+  root --> datac
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class root ext;
+  class rd,gi,jf,dc gate;
+  class web,e,b,p,t service;
+  class vag,tf,kb,ko,mon,rec ops;
+  class dg,de,dd store;

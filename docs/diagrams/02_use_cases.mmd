@@ -1,0 +1,80 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 22,
+    "rankSpacing": 46,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart LR
+  C(["Customer"])
+  O(["Ticketing<br/>operations"])
+  subgraph app["Seatly application"]
+    UC1(["UC-01 Browse events and seat map"])
+    UC2(["UC-02 Reserve a seat (time-limited hold)"])
+    UC3(["UC-03 Check out with mock payment"])
+    UC4(["UC-04 View / download digital ticket"])
+    UC5(["UC-05 Track booking status"])
+    UC6(["UC-06 Inspect pending vs confirmed,<br/>ticket backlog"])
+  end
+  P(["Platform<br/>operator"])
+  S(["Scheduler /<br/>generator"])
+  BR(["Business<br/>reviewer"])
+  subgraph plat["Seatly platform"]
+    UC7(["UC-07 Release a version (approve tag)"])
+    UC8(["UC-08 Roll back a release"])
+    UC9(["UC-09 Observe health, SLO, alerts"])
+    UC10(["UC-10 Back up and restore"])
+    UC11(["UC-11 Start / stop / rebuild environment"])
+    UC12(["UC-12 Generate daily synthetic activity"])
+    UC13(["UC-13 Export and push daily data"])
+    UC14(["UC-14 View daily sales dashboard"])
+  end
+  C --- UC1 & UC2 & UC3 & UC4 & UC5
+  O --- UC5 & UC6
+  UC3 ~~~ P
+  UC4 ~~~ S
+  UC5 ~~~ BR
+  P --- UC7 & UC8 & UC9 & UC10 & UC11
+  S --- UC11 & UC12 & UC13
+  BR --- UC14
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class C,O,P,S,BR person;
+  class UC1,UC2,UC3,UC4,UC5,UC6 service;
+  class UC7,UC8,UC9,UC10,UC11 ops;
+  class UC12,UC13,UC14 store;
