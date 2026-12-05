@@ -1,0 +1,36 @@
+/* Collapse the page to the issued ticket, keeping the QR and reference sharp on paper. */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  body:has(.ticket-card) {
+    background: white !important;
+    color: black;
+  }
+  body:has(.ticket-card) :is(header, footer, nav, .ticket-actions) {
+    display: none !important;
+  }
+  :where(body, body *):has(.ticket-card) > :not(.ticket-card):not(:has(.ticket-card)) {
+    display: none !important;
+  }
+  :where(body, body *):has(.ticket-card) {
+    display: block !important;
+    position: static !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  .ticket-card {
+    --color-surface: white;
+    width: 100%;
+    break-inside: avoid;
+    border: 1px solid #514635;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
