@@ -57,3 +57,17 @@ The `redis-data` volume holds the stream, group state and ticket hashes. Redis u
 | `default` | Disabled |
 
 Redis startup writes password hashes into a mode-600 ACL file on tmpfs. Service accounts have no configuration privileges.
+
+## Production image
+
+Build from the repository root for Linux AMD64:
+
+```powershell
+docker build --platform linux/amd64 -t trainee-30248-seatly-ticket-worker:local services/ticket-worker
+```
+
+- Two stages: the build stage installs `requirements.txt` (runtime dependencies only, no pytest or fakeredis) into a virtual environment at `/opt/venv`; the runtime stage copies it with `main.py`, `management.py` and `worker.py` onto `python:3.12-slim`.
+- pip is removed from both the virtual environment and the base Python, because the worker never installs packages at runtime.
+- The image runs as UID and GID `10001` and works with a read-only root filesystem (`PYTHONDONTWRITEBYTECODE=1`). It listens only on management port `8081`.
+- `python` runs as PID 1. `main.py` handles SIGTERM and SIGINT and stops consuming cleanly.
+- Supply `REDIS_*`, `TICKET_HMAC_KEY`, `STREAM` and `GROUP` at runtime. The compose dev image (`docker/dev/Dockerfile`) shares this build context, which is why `.dockerignore` also allows its files.

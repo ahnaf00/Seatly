@@ -98,4 +98,24 @@ curl.exe http://localhost:8080/api/events
 
 The management listener is available at `http://127.0.0.1:8081/health`. PostgreSQL data persists in a named volume.
 
+Open the app at http://localhost:8088. The `ingress` container routes `/api/events` and `/api/bookings` to the services and everything else to `seatly-web`, as the Kubernetes ingress will. For UI work with hot reload, run `npm run dev` in `apps/seatly-web` instead (http://localhost:5173).
+
+## Run from production images
+
+`compose.prod.yaml` swaps every application service for its production image: multi-stage builds, UID `10001`, read-only root filesystem, private `/tmp` and no Linux capabilities. Ports, databases and Redis stay the same.
+
+```powershell
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+```
+
+| Image | Base | Listens on |
+| --- | --- | --- |
+| `trainee-30248-seatly-event-service` | `php:8.3-fpm-alpine`, nginx, supervisord | `8080` API, `8081` management |
+| `trainee-30248-seatly-booking-service` | `php:8.3-fpm-alpine`, nginx, supervisord | API mode `8080` and `8081`; relay mode `8081` |
+| `trainee-30248-seatly-payment-service` | `node:22-alpine` without npm | `8081` |
+| `trainee-30248-seatly-ticket-worker` | `python:3.12-slim` without pip | `8081` |
+| `trainee-30248-seatly-seatly-web` | `nginxinc/nginx-unprivileged:1.30-alpine` | `8080` app, `8081` management |
+
+Production images do not run migrations on start-up. Run them as a separate step, as described in each service's "Production image" section. Return to the dev images with `docker compose up -d --build`.
+
 See the [project documentation index](docs/).

@@ -1,0 +1,51 @@
+# Run every application service from its production image instead of the bind-mounted dev image:
+#
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+#
+# Same ports, databases, Redis and ingress as the dev stack. Each container runs as UID 10001 with a
+# read-only root filesystem, a private /tmp and no Linux capabilities, as it will on Kubernetes.
+# Migrations are not run on start-up; see each service README ("Production image").
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  event-service:
+    <<: *hardening
+    image: trainee-30248-seatly-event-service:local
+    build: !override
+      context: ./services/event-service
+    volumes: !reset []
+
+  booking-service:
+    <<: *hardening
+    image: trainee-30248-seatly-booking-service:local
+    build: !override
+      context: ./services/booking-service
+    volumes: !reset []
+
+  booking-relay:
+    <<: *hardening
+    image: trainee-30248-seatly-booking-service:local
+    command: !override ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord-relay.conf"]
+    volumes: !reset []
+
+  payment-service:
+    <<: *hardening
+    image: trainee-30248-seatly-payment-service:local
+    build: !override
+      context: ./services/payment-service
+    volumes: !reset []
+
+  ticket-worker:
+    <<: *hardening
+    image: trainee-30248-seatly-ticket-worker:local
+    build: !override
+      context: ./services/ticket-worker
+    volumes: !reset []
