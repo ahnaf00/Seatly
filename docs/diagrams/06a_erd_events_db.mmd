@@ -1,0 +1,71 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF",
+    "attributeBackgroundColorEven": "#EEF8F5",
+    "attributeBackgroundColorOdd": "#FFFFFF"
+  },
+  "er": {
+    "fontSize": 17,
+    "entityPadding": 12,
+    "nodeSpacing": 40,
+    "rankSpacing": 70,
+    "layoutDirection": "LR"
+  },
+  "themeCSS": ".relationshipLine{stroke:#36596A;stroke-width:1.8px;} .er.entityLabel{font-weight:600;}"
+}}%%
+erDiagram
+  VENUES ||--o{ EVENTS : hosts
+  VENUES ||--o{ SEATS : contains
+  EVENTS ||--o{ SEAT_HOLDS : "has holds"
+  SEATS ||--o{ SEAT_HOLDS : "claimed by"
+  VENUES {
+    bigint id PK
+    string name
+    string city
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  EVENTS {
+    bigint id PK
+    bigint venue_id FK
+    string title
+    timestamptz starts_at
+    int price_minor "integer minor units"
+    string currency "ISO 4217"
+    string status "DRAFT, ON_SALE, CLOSED"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  SEATS {
+    bigint id PK
+    bigint venue_id FK
+    string section
+    string row_label
+    string seat_number "UK with venue, section, row"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  SEAT_HOLDS {
+    uuid id PK
+    bigint event_id FK "partial UK with seat_id"
+    bigint seat_id FK "WHERE status IN HELD, SOLD"
+    uuid booking_id UK "same booking returns same hold"
+    string status "HELD, SOLD, RELEASED, EXPIRED"
+    timestamptz expires_at "lapsed HELD expired in claim txn"
+    timestamptz created_at
+    timestamptz updated_at
+  }

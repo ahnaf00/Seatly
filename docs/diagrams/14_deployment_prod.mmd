@@ -1,0 +1,76 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#45677A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 24,
+    "rankSpacing": 30,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  subgraph ec2["EC2 t3a.medium · 2 vCPU · 4 GiB RAM · gp3 ≤ 30 GB · K3s single node"]
+    direction TB
+    subgraph sysr["System reserve · ~1.0 GiB"]
+      direction LR
+      os["Ubuntu + K3s server<br/>Traefik ingress · CoreDNS · metrics-server"] ~~~ agents["SSM agent · CloudWatch agent<br/>host timers: ECR auth · secrets sync<br/>TLS re-issue · S3 / Files API uploads"]
+    end
+    subgraph ns["namespace seatly-prod · planned limits Σ ≈ 2.4 GiB (target ≤ 2.6 GiB, measured on D9)"]
+      direction LR
+      subgraph col1[" "]
+        direction TB
+        web["seatly-web ×2<br/>~64 Mi each"] ~~~ evt["event-service ×2<br/>~192 Mi each"] ~~~ bkg["booking-service ×2<br/>~192 Mi each"]
+      end
+      subgraph col2[" "]
+        direction TB
+        pay["payment-service ×2<br/>~128 Mi each"] ~~~ tkt["ticket-worker ×1<br/>~128 Mi"] ~~~ relay["booking-relay ×1<br/>~128 Mi"] ~~~ jobs["CronJobs, one at a time<br/>~128 Mi slot<br/>generator · export · backup dump"]
+      end
+      subgraph col3[" "]
+        direction TB
+        pg[("postgres-0 StatefulSet<br/>~512 Mi · PVC local-path<br/>max_connections 40 · shared_buffers 128MB")] ~~~ rd[("redis-0 StatefulSet<br/>maxmemory 256mb<br/>limit ~384 Mi · PVC")]
+      end
+    end
+    surge["Headroom ~0.6 GiB: one rolling-update surge pod + page cache"]
+    sysr ~~~ ns ~~~ surge
+  end
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class os,agents,jobs ops;
+  class web,evt,bkg,pay,tkt,relay service;
+  class pg,rd store;
+  class surge gate;
+  style col1 fill:none,stroke:none
+  style col2 fill:none,stroke:none
+  style col3 fill:none,stroke:none

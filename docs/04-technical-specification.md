@@ -1,0 +1,145 @@
+# Seatly technical specification
+
+**Version 1.1 (v1, design) · 5 December 2026** · v1.0 (2 December) was the Checkpoint 1 design. v1.1 adds the architecture, deployment and network diagrams, a tool-choice table and links to the decision records. The final version (v2, as built) is due at Checkpoint 4.
+
+**Design for review · 2 December 2026 · aligned with SRS v1.2.** <span class="cr">CR-22</span> The production constraint is one 2-vCPU, 4 GiB `t3a.medium` in `ap-southeast-1`. DEV carries the build and monitoring load. All capacities, SLOs and timings below are proposals to validate. Record measured values in v2.
+
+## Architecture v1
+
+![Container architecture: services, synchronous REST calls, the Redis stream and data ownership](diagrams/03_container_architecture.svg)
+
+*Containers, synchronous REST calls, the asynchronous Redis stream and data ownership. Source: [`diagrams/03_container_architecture.mmd`](diagrams/03_container_architecture.mmd).*
+
+| Boundary | Flow across the boundary | Responsibility |
+| --- | --- | --- |
+| Customer → Seatly | Approved client browser → HTTPS ingress → Vue web UI and booking/event HTTP routes | Serve the booking journey. Allow only agreed client sources. Keep service administration, health and metrics routes private. |
+| Inside each cluster | Booking → event and payment APIs. Booking confirmation → Redis stream → ticket worker. Booking API → worker to retrieve issued ticket. | Each service owns its writes. Retries use a stable booking ID. |
+| Workstation → DEV | Vagrant Ubuntu VM → single-node K3s → `seatly-dev` | Host-local browser reaches DEV. Jenkins, Prometheus, Grafana and alerting run in the VM outside PROD. |
+| Delivery → PROD | Private GitHub → Jenkins → tests/build/scan → DEV verification → ECR → approved release → PROD K3s | Preserve the tested image digest. Jenkins reaches a restricted deploy identity through SSM. |
+| AWS production | Assigned account → VPC `10.15.0.0/16` → public subnet `10.15.1.0/24` → one EC2 node → `seatly-prod` | Internet gateway and route provide outbound access. The node has one encrypted gp3 allocation up to 30 GB total for OS, images and persistent data. |
+| Operations | DEV collector → authenticated SSM tunnel → private PROD scrape endpoint. EC2 → CloudWatch → SNS. Backup job → private S3. | Keep monitoring available when PROD fails. Alert separately on missing monitoring data. |
+| Business data | Booking database → dated incremental file → private S3 raw object → same bytes via Files API → private Unity Catalog Volume → Bronze → Silver → Gold → AI/BI dashboard | The platform initiates the upload. Source totals and a run identifier travel with the batch. |
+
+## Application contracts
+
+| Deployable | Owner and interface | Persistence and checks |
+| --- | --- | --- |
+| `seatly-web` | Vue 3/Vite client served by a non-root static web server. Browse events, reserve, checkout and retrieve tickets through the application ingress. | Stateless. Browser smoke test verifies a complete booking and ticket download. |
+| `event-service` | Laravel/PHP. Own events, venues, seat inventory and time-limited holds. Accept hold, confirm and release requests from booking. | PostgreSQL `events_db`, event-only login. Transactional seat claim and uniqueness enforce one active claim per event/seat. Test concurrent claims and hold expiry. |
+| `booking-service` | Laravel/PHP. Own reservations, checkout and the order lifecycle. Coordinate the event and mock payment APIs and publish confirmations. | PostgreSQL `bookings_db`, booking-only login. Store status and outbox event atomically. Retry outstanding confirmations and reconcile paid bookings after a timeout. These background loops run in a separate `booking-relay` Deployment from the same image (1 replica). <span class="cr">CR-22</span> Test duplicate checkout and service downtime. |
+| `payment-service` | Node.js/Express. Accept one mock charge per booking/idempotency key and return the stored outcome on retry. | PostgreSQL `payments_db`, payment-only login. Test approval, decline and repeated requests. Store synthetic amounts in integer minor currency units. |
+| `ticket-worker` | Python consumer. Read confirmed events, generate a stable ticket reference/QR and log confirmation. Serve private ticket lookups to booking. | Own Redis ticket keys with a worker ACL. Record the issued ticket before acknowledging the stream event. Reclaim abandoned messages. Test crash between write and acknowledgement and prove one ticket per booking. |
+
+One PostgreSQL StatefulSet per environment hosts the three logical databases. Revoke default cross-database access and test each login against another database. One persistent Redis instance per environment supplies Streams and ticket records. Separate producer, worker and administrative ACLs by keys and commands. Use a 256 MB Redis `maxmemory` setting, an explicit no-eviction policy, disk persistence and a memory limit above the Redis dataset cap. Retain booking confirmations long enough to regenerate missing tickets after a restore.
+
+After payment approval, retry the seat confirmation using the original hold. If it expired and cannot be confirmed, void the mock charge and record the outcome before releasing the reservation. A booking becomes `CONFIRMED` only after the seat and payment agree. A client retry reads the recorded outcome. The same booking ID links tests, logs, worker messages and the business report.
+
+Every application deployable, including the web runtime and worker, exposes private `/health`, `/ready` and Prometheus `/metrics` on a management port (`8081`) that no ingress references, together with its `/internal/*` routes, <span class="cr">CR-22</span> and writes structured JSON logs to stdout. Liveness checks the process. Readiness checks ability to serve or consume, including local dependencies where required. Include environment, service, revision and correlation ID. Exclude tokens and customer details. Each service has unit and integration tests. A repository-owned daily generator exercises the public journey with synthetic bookings and known totals.
+
+## Planned repository layout
+
+| Path | Responsibility |
+| --- | --- |
+| `apps/seatly-web/` | Browser source, tests and production serving configuration. |
+| `services/event-service/`, `services/booking-service/`, `services/payment-service/`, `services/ticket-worker/` | Owned API/worker code, schema changes where applicable, tests and each component's image definition. |
+| `infra/vagrant/`, `infra/terraform/bootstrap/`, `infra/terraform/prod/` | Rebuild the DEV VM, establish the remote state bucket, provision PROD and schedules. |
+| `deploy/kubernetes/base/`, `deploy/kubernetes/overlays/dev/`, `deploy/kubernetes/overlays/prod/` | Shared workload contracts and environment-specific settings. Keep real secret values out of all overlays. |
+| `Jenkinsfile`, `ops/monitoring/`, `ops/recovery/` | Pipeline entry point, dashboards/alerts as code, backup and restore procedures. |
+| `data/generator/`, `data/export/`, `data/databricks/` | Daily synthetic traffic, incremental extraction and upload, Asset Bundle jobs, tables, checks and dashboard. |
+| `docs/` | The nine documents named by the Documentation Guideline (`01-brd.md` … `09-release-declaration.md`), decision records in `adr/`, diagrams as source and image in `diagrams/`, and the SRS in `srs/`. |
+
+## Deployment, access and resource budget
+
+![DEV deployment: Vagrant VM with K3s, Jenkins and monitoring on the workstation](diagrams/07_deployment_dev.svg)
+
+![PROD deployment: one t3a.medium with K3s in seatly-prod](diagrams/14_deployment_prod.svg)
+
+![AWS network: VPC 10.15.0.0/16, public subnet, security group rules and entry points](diagrams/08_aws_network.svg)
+
+*DEV deployment, PROD deployment and AWS network. Sources: [`07_deployment_dev.mmd`](diagrams/07_deployment_dev.mmd), [`14_deployment_prod.mmd`](diagrams/14_deployment_prod.mmd), [`08_aws_network.mmd`](diagrams/08_aws_network.mmd).*
+
+Rebuild the Ubuntu VM with Vagrant destroy/up and automated provisioning. Start DEV sizing at 4 vCPU and 8 GiB, then measure Jenkins and monitoring together on the available workstation. Use single-node K3s and isolated credentials in each environment. Disable the K3s service load balancer and expose the ingress listener directly on the host. Use private ClusterIP services for application backends, PostgreSQL and Redis.
+
+Allow TCP 443 to the customer ingress from approved evaluator/client addresses. Distribute trust for a project-owned private CA to approved browsers for the demo and verify the current hostname or IP matches the certificate after a stop/start. Use Session Manager for administration and node-targeted tunnels for deployment and scraping. Keep 22, 6443, 5432, 6379, Jenkins, Grafana and metrics closed at the public boundary. Use a namespace-scoped Kubernetes deploy identity, restrict node management separately, and re-establish tunnels by instance ID when the public IP changes. A public IP change also triggers entry-point and certificate verification before marking the system ready.
+
+Set `ap-southeast-1` as the validated Terraform region variable. Use private, encrypted, versioned S3 state at `trainee-30248-seatly-s3-iac-state` with locking. Bootstrap the backend through a separate Terraform root and migrate its state securely. Provision each resource from code. Use one EC2, gp3 up to 30 GB total, an auto-assigned public address, and no EKS, RDS or other managed database, NAT gateway, Elastic IP or AWS load balancer.
+
+Name resources `trainee-30248-seatly-<type>-<role>[-<nn>]`, lowercase, hyphenated, shorter than 63 characters. Examples include `trainee-30248-seatly-ec2-app-01`, `trainee-30248-seatly-ecr-booking-service` and `trainee-30248-seatly-s3-backup`. For log groups and SSM parameters use the guideline's path convention `/trainee-30248/seatly/...` and the conventional Name tag. Apply and verify all five tags at creation, including propagated resources such as the root volume.
+
+| Tag | Value |
+| --- | --- |
+| Name | Full compliant resource name, specific to the resource |
+| Owner | trainee-30248 |
+| Project | seatly |
+| Environment | prod |
+| CostCenter | bjit-academy-ysd6-devops-cloud-final-project |
+
+Tag every custom IAM role and attach `BJIT-ACADEMY-YSD6-DEVOPS-CLOUD-TRAINEES-BOUNDARY`. Use MFA for the trainee identity. Separate node image-pull/logging, pipeline publishing/deployment, export, backup/restore and scheduling permissions. Store runtime secrets as SSM SecureStrings under the project path, inject them at runtime and restrict Kubernetes Secret access. Do not place secret values in Terraform state, Git, image layers, manifests, Jenkins output or evidence. Isolate host credential access from pods: pods hold no AWS credentials, and AWS-facing steps (S3 uploads, Files API push, SSM reads) run as host timers under the export or backup role. <span class="cr">CR-22</span> Test the AWS principal used by each job and its denied paths.
+
+For the first pressure test, use bounded PHP process counts, one worker, one `booking-relay`, <span class="cr">CR-22</span> two small web replicas and two replicas for stateless APIs subject to measurement. Allocate resource requests/limits from measured usage. Reserve room for the OS, K3s, PostgreSQL, Redis overhead and one surge pod. Use readiness-gated rolling updates, zero unavailable and at most one extra replica for the service being rolled. Serialize deployments, backups and exports. Record RSS, available memory, CPU throttling, disk space and OOM/restart counts during a checkout and rollback. The CP3 release test requires headroom and continuous successful probes on the actual instance.
+
+## Build, promote and observe
+
+![Release flow: commit, tests, image build, Trivy gate, DEV, ECR by digest, approval, PROD, rollback](diagrams/09_cicd_pipeline.svg)
+
+![Monitoring topology: Prometheus and Grafana on DEV scraping DEV and PROD, CloudWatch and SNS](diagrams/11_monitoring.svg)
+
+Jenkins polls Git from DEV. A merge identifies affected services and shared dependencies, runs their tests, builds minimal non-root linux/amd64 OCI images once, and archives their manifests. Trivy scans those images. Fail on a Critical or High finding until it is fixed or an explicitly approved, time-limited exception identifies the owner, exposure and compensating control. Archive finding, package, fixed version, decision, owner, due date and evidence in the triage table. Never continue past a failed gate.
+
+Preserve the OCI manifest in a private DEV registry. Deploy by digest and verify rollout, readiness and synthetic checkout. Copy that manifest and its layers to one ECR repository per service after DEV passes, verify digest equality and retain the previous good digest. A `v1.0.x` tag looks up its passing commit and digest record. The lead's approval permits Jenkins to update only the changed workloads through the restricted PROD path. Verify actual running image IDs and business smoke tests. On failure, restore the previous digest and verify again. Use backward-compatible schema changes so the prior revision still serves. Archive continuous probe results through release and rollback.
+
+Prometheus scrapes DEV and, through the private monitored tunnel, PROD. Label targets by service, environment and owner. Grafana shows HTTP success/latency, readiness, pod restarts, PostgreSQL/Redis health, worker backlog and ticket age. Define availability as successful one-minute synthetic browse probes divided by scheduled probes in the agreed window. Count missing scheduled samples as failures or explicitly document an instrumentation incident. Proposed SLO is 99%. Alert on repeated probe failures and separately on collector/tunnel loss. Use an external CloudWatch system status-check recovery alarm with SNS for host failure, CPU monitoring and seven-day retention for the application log group. Capture both firing and resolved events.
+
+## Daily reporting and recovery
+
+![Data flow: export, raw S3, Files API, Volume, Bronze, Silver, Gold, dashboard](diagrams/10_data_pipeline.svg)
+
+![Backup and recovery flow](diagrams/12_backup_recovery.svg)
+
+1. During the working window, generate activity and export changed bookings from a consistent snapshot using the `export_ro` identity, which can read bookings and write only its watermark table, <span class="cr">CR-22</span> and a durable watermark with a booking-ID tie-breaker. Capture the business date, source row count, amount sum, schema version and file checksum. Retain a committed upper bound and cover changes after it in the next extract.
+2. Store the unchanged file under `trainee-30248-seatly-s3-data-raw/orders/date=YYYY-MM-DD/` with an immutable batch key. Reuse the same batch on retry. A dedicated exporter role can write its raw prefix and read `/trainee-30248/seatly/databricks-token` with only necessary decryption permissions. Keep a protected retry spool until the upload is verified. Use a separately authorized recovery identity to read historical raw files.
+3. Push identical bytes to the trainee's private Unity Catalog Volume using the Databricks Files API, verify upload and run the date-parameterized downstream job. Advance the export watermark only after durable handoff, recording outstanding job status for retry. Bronze retains lineage. Silver types fields, drops or masks names, email and phone, and merges the latest version by business ID. Retain dated batch lineage to reconstruct earlier daily results.
+4. Gate publication on **all five checks**. Verify a nonempty day or a recorded empty-day reason, unique business IDs, required ID/date/amount, sensible values including nonnegative amounts and valid statuses/dates, and counts and sums reconciled at the same grain against source controls. Define daily sales by confirmed booking and business date. Recompute affected dates when a booking changes. Publish Gold and refresh the dashboard only after checks pass.
+5. Email the client the affected date, failed step, reason and run reference on export/upload errors as well as job or quality failures. Preserve the previous approved report. Run a duplicate-date replay, a past-date backfill and a controlled Silver/Gold drop and rebuild from retained raw. Compare counts, sums and report results.
+6. Define jobs, tables and AI/BI dashboard in a Databricks Asset Bundle, deploy by CLI, use a personal Free Edition account, one small warehouse and at most five simultaneous job tasks. Schedule one small daily run after upload. Test export → S3 → Volume → job in Week 1. Preserve several working days of history by CP4 and account for scheduled closures explicitly.
+
+Back up the logical databases, role definitions and Redis recovery data to the private encrypted backup bucket after the service window closes and before the daily stop. With no traffic and the generator off, this gives a consistent cross-service restore point without a write freeze; tickets missing after a restore are regenerated with `republish`. <span class="cr">CR-22</span> Record UTC time, booking IDs, counts, sums, replay boundary and checksums. Restore first into isolated databases, verify tickets/holds/payments agree, and record the newest recovered committed transaction. RPO is the interval between failure and the latest verified recoverable transaction. RTO runs from service loss until a successful end-to-end probe. Time pod kill, DB restart, EC2 reboot and a sequential rebuild on the assigned node allocation. Preserve off-node backups and state through the drill. Record full node outages separately from rolling release results.
+
+Automate start/stop from outside the instance with holiday-aware EventBridge scheduling. Separate authority to start/stop the named node from deploy access. On boot verify K3s, storage mounts, credentials, workloads, tunnels and a synthetic booking without operator intervention. On the final day retain evidence outside AWS, remove project resources and verify billable inventory including snapshots, retained disks, bucket versions, images and logs.
+
+## Tool choices
+
+| Area | Choice | Alternatives | Why |
+| --- | --- | --- | --- |
+| Web UI | Vue 3 + Vite, served by `nginx-unprivileged` | React, Angular | Trainee fluency. Small static bundle with a tiny memory footprint. |
+| Event and booking APIs | Laravel (PHP 8.3) | Symfony, Django | Migrations, validation and tests built in, so time goes to the platform. |
+| Payment service | Node.js 22 / Express | Go, Spring Boot | Adds a second runtime language with a small footprint. |
+| Ticket worker | Python 3.12 | PHP or Node worker | Third language. Mature Redis and QR libraries. Separates asynchronous work. |
+| Relational store | PostgreSQL 16, one StatefulSet with three logical databases | MySQL, three instances, RDS | Strong transactions and partial unique indexes for seat claims. One instance fits 4 GiB. RDS is not allowed. |
+| Stream and second store | Redis 7 Streams (`maxmemory 256mb`, noeviction, AOF) | RabbitMQ, Kafka | Consumer groups, acknowledgement and reclaim at far lower memory. Also stores tickets. |
+| Kubernetes | K3s in DEV and PROD | kind, minikube, kubeadm, EKS | Single binary, low memory, survives reboot, identical in both environments. EKS is not allowed. |
+| Infrastructure as code | Terraform with an S3 backend | CloudFormation, Pulumi | `default_tags` enforces the five tags. Readable plans for review. |
+| DEV VM | Vagrant + VirtualBox | Multipass, WSL2 | `vagrant destroy && vagrant up` rebuilds DEV from code. |
+| CI/CD | Jenkins inside DEV | GitHub Actions, GitLab CI | Private, no inbound exposure, approval step and credential store. |
+| Image scan | Trivy | Grype, ECR basic scan | Free, fast, CI-friendly exit codes, OS and language packages. |
+| Registry | DEV registry, then ECR | Docker Hub | ECR is allowed and private. Copying by manifest preserves the digest. |
+| Monitoring | Prometheus, Grafana, Alertmanager, Blackbox, plus CloudWatch | CloudWatch only, Datadog | Free and Kubernetes-native, runs outside PROD. CloudWatch is an independent host-level signal. |
+| Secrets | SSM Parameter Store SecureString | Secrets Manager, Vault | Mandated path convention, no extra server. |
+| Data platform | Databricks Free Edition with Asset Bundles and the Files API | Spark on EC2, Athena | Required by the Data Engineering Guideline. Bundles make jobs reviewable code. |
+| Ingress and TLS | Traefik (built into K3s) with a private CA | nginx-ingress with Let's Encrypt | No extra memory. Paid domains are not allowed. |
+
+The full comparison is in [SRS §10.2](srs/SRS.md#102-technology-choices-and-alternatives).
+
+## Proposed decision records and validation
+
+Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, options, decision, why and consequences. [0001 — PHP service production image](adr/0001-php-service-image.md) is accepted. The records below are written as each decision is made, all by Checkpoint 4.
+
+| Record | Options and proposed choice | Evidence required |
+| --- | --- | --- |
+| DR-1 · Kubernetes | K3s on both nodes simplifies reboot and parity. Kind adds a container-host layer. | Rebuild time, idle and loaded memory, restart behavior. |
+| DR-2 · Images and scan | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
+| DR-3 · Deployment access | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
+| DR-4 · Monitoring | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
+| DR-5 · Recovery | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
+
+**Design authorities.** Final Project Handbook (December 2026 update), §§3–6 · AWS Guideline · Data Engineering Guideline · Documentation Guideline, §1.

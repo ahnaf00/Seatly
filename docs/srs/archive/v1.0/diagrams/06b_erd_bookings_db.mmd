@@ -1,0 +1,68 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF",
+    "attributeBackgroundColorEven": "#EEF8F5",
+    "attributeBackgroundColorOdd": "#FFFFFF"
+  },
+  "er": {
+    "fontSize": 17,
+    "entityPadding": 12,
+    "nodeSpacing": 40,
+    "rankSpacing": 70,
+    "layoutDirection": "LR"
+  },
+  "themeCSS": ".relationshipLine{stroke:#36596A;stroke-width:1.8px;} .er.entityLabel{font-weight:600;}"
+}}%%
+erDiagram
+  BOOKINGS ||--o{ OUTBOX_EVENTS : emits
+  BOOKINGS {
+    uuid id PK
+    bigint event_id "ref events_db, no FK"
+    bigint seat_id "ref events_db, no FK"
+    uuid hold_id "ref events_db, no FK"
+    timestamptz hold_expires_at
+    string customer_name "synthetic PII"
+    string customer_email "synthetic PII"
+    string access_token_hash "hash only"
+    int amount_minor "integer minor units"
+    string currency "ISO 4217"
+    string status "PENDING, CONFIRMED, FAILED, EXPIRED"
+    string checkout_idempotency_key UK
+    uuid payment_id "ref payments_db, no FK"
+    timestamptz created_at
+    timestamptz updated_at "indexed, export watermark"
+  }
+  OUTBOX_EVENTS {
+    bigint id PK
+    uuid message_id UK "stream message_id"
+    uuid booking_id FK
+    string type "booking.confirmed"
+    int schema_version "1"
+    jsonb payload
+    int attempts
+    timestamptz created_at
+    timestamptz published_at "null until XADD succeeds"
+    timestamptz updated_at
+  }
+  EXPORT_WATERMARKS {
+    string job PK
+    timestamptz last_updated_at
+    uuid last_booking_id "tie-breaker"
+    timestamptz committed_at
+    timestamptz created_at
+    timestamptz updated_at
+  }

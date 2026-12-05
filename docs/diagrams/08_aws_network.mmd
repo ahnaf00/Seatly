@@ -1,0 +1,91 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 30,
+    "rankSpacing": 58,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart TB
+  inet(("Internet<br/>approved client IPs"))
+  devvm["DEV VM: Jenkins · Prometheus<br/>AWS CLI + Session Manager plugin"]
+  subgraph aws["AWS account · region ap-southeast-1"]
+    subgraph vpc["VPC trainee-30248-seatly-vpc-main · 10.15.0.0/16"]
+      igw["Internet gateway<br/>trainee-30248-seatly-igw-main"]
+      rt["Route table trainee-30248-seatly-rt-public<br/>10.15.0.0/16 → local · 0.0.0.0/0 → IGW"]
+      subgraph sn["Public subnet trainee-30248-seatly-subnet-public-01 · 10.15.1.0/24"]
+        direction LR
+        sgn["SG trainee-30248-seatly-sg-app<br/>IN 443/tcp from approved CIDRs only<br/>OUT 443 · no 22 / 6443 / 5432 / 6379"]
+        ec2["EC2 trainee-30248-seatly-ec2-app-01<br/>t3a.medium · auto-assigned public IP, no EIP<br/>gp3 ≤ 30 GB encrypted · IMDSv2<br/>K3s · namespace seatly-prod"]
+        sgn -.-|"attached"| ec2
+      end
+    end
+    subgraph managed["Regional managed services · reached over HTTPS 443"]
+      ssm["SSM Session Manager<br/>Parameter Store /trainee-30248/seatly/*"]
+      ecr[("ECR trainee-30248-seatly-ecr-&lt;service&gt;")]
+      s3s[("S3 trainee-30248-seatly-s3-backup<br/>s3-data-raw · s3-iac-state<br/>private · encrypted · versioned")]
+      cw["CloudWatch<br/>logs 7 d · CPU · status-check recovery alarm"]
+      sns["SNS trainee-30248-seatly-sns-alerts"]
+      eb["EventBridge Scheduler<br/>stop after hours · start on working days"]
+    end
+    iam["IAM roles per duty + boundary<br/>BJIT-ACADEMY-YSD6-DEVOPS-CLOUD-TRAINEES-BOUNDARY"]
+  end
+  dbx["Databricks Free Edition<br/>UC Volume (Files API)"]
+  mail["Email"]
+  inet -->|"HTTPS 443"| igw
+  igw -->|"public IP → instance"| ec2
+  rt -.-|"associated"| sn
+  ec2 -->|"SSM agent, outbound 443"| ssm
+  devvm -->|"start-session port forwarding<br/>deploy · scrape"| ssm
+  ssm -.->|"tunnel to node"| ec2
+  ec2 -->|"pull by digest"| ecr
+  ec2 -->|"backups · raw exports"| s3s
+  ec2 -->|"logs · metrics"| cw
+  cw -->|"alarm"| sns
+  sns -->|"notify"| mail
+  eb -->|"stop / start"| ec2
+  iam -.->|"instance profile"| ec2
+  ec2 -->|"Files API push"| dbx
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class inet person;
+  class igw,rt,cw,eb,devvm ops;
+  class iam,ssm,sgn gate;
+  class ec2 service;
+  class ecr,s3s store;
+  class sns,mail alert;
+  class dbx ext;

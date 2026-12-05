@@ -1,0 +1,63 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 34,
+    "rankSpacing": 110,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}.edgeLabel text{font-size:16px;}"
+}}%%
+flowchart LR
+  start(( )) -->|"POST /api/bookings<br/>seat hold created"| PENDING(["PENDING<br/>seat held · hold_expires_at"])
+  PENDING -->|"APPROVED<br/>seat SOLD"| CONFIRMED(["CONFIRMED"])
+  PENDING -->|"DECLINED<br/>hold released"| FAILED(["FAILED"])
+  PENDING -->|"hold expired<br/>before checkout<br/>(no charge)"| EXPIRED(["EXPIRED"])
+  PENDING -->|"APPROVED but<br/>confirm 409<br/>(charge voided)"| EXPIRED
+  CONFIRMED --> fin((( )))
+  FAILED --> fin
+  EXPIRED --> fin
+  n1["Outbox row written in the<br/>same DB transaction; ticket<br/>issued asynchronously by<br/>ticket-worker via Redis Stream"]
+  n2["Terminal states never change.<br/>Retries return the stored<br/>outcome, with no new charge."]
+  CONFIRMED -.- n1
+  EXPIRED -.- n2
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  classDef dot fill:#36596A,stroke:#36596A,color:#36596A;
+  class start,fin dot;
+  class PENDING gate;
+  class CONFIRMED success;
+  class FAILED,EXPIRED alert;
+  class n1,n2 note;

@@ -1,0 +1,76 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF"
+  },
+  "flowchart": {
+    "nodeSpacing": 40,
+    "rankSpacing": 70,
+    "padding": 12,
+    "diagramPadding": 14,
+    "htmlLabels": false,
+    "wrappingWidth": 340,
+    "subGraphTitleMargin": {
+      "top": 8,
+      "bottom": 12
+    },
+    "curve": "basis"
+  },
+  "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
+}}%%
+flowchart LR
+  subgraph people["People"]
+    direction TB
+    cust["Customer<br/>synthetic, web browser"]
+    tops["Ticketing operations"]
+    lead["Platform operator /<br/>Engineering lead"]
+    biz["Business reviewer"]
+  end
+  sys["SEATLY<br/>event ticketing platform<br/>DEV: Vagrant VM · K3s · Jenkins · monitoring<br/>PROD: AWS EC2 · K3s"]
+  subgraph external["External systems"]
+    direction TB
+    gh["GitHub<br/>private repository"]
+    aws["AWS ap-southeast-1<br/>EC2 · ECR · S3 · SSM · CloudWatch<br/>SNS · EventBridge"]
+    dbx["Databricks Free Edition<br/>UC Volume · Jobs · AI/BI dashboard"]
+    mail["Email inbox<br/>alerts and job failures"]
+    rm["Redmine<br/>plan · time · evidence"]
+  end
+  cust -->|"HTTPS 443: browse, reserve,<br/>pay, view ticket"| sys
+  tops -->|"Grafana: pending vs confirmed,<br/>ticket backlog"| sys
+  lead -->|"approve releases,<br/>SSM sessions and tunnels"| sys
+  sys -->|"Jenkins polls for changes"| gh
+  sys -->|"images, backups, logs, metrics"| aws
+  sys -->|"daily Files API push"| dbx
+  sys -->|"Alertmanager email"| mail
+  aws -->|"SNS alarm email"| mail
+  dbx -->|"job-failure email"| mail
+  biz -->|"reads daily sales dashboard"| dbx
+  lead -.->|"tickets and evidence"| rm
+
+  classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
+  classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
+  classDef store fill:#EDE4FF,stroke:#7354A4,color:#132F3B,stroke-width:2px;
+  classDef ops fill:#E3EEF9,stroke:#336792,color:#132F3B,stroke-width:2px;
+  classDef gate fill:#FFF0C2,stroke:#946415,color:#132F3B,stroke-width:2px;
+  classDef alert fill:#FFE2DD,stroke:#A3473D,color:#132F3B,stroke-width:2px;
+  classDef success fill:#DBF3D8,stroke:#347346,color:#132F3B,stroke-width:2px;
+  classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
+  classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
+
+  class cust,tops,lead,biz person;
+  class sys service;
+  class gh,aws,dbx,rm ext;
+  class mail alert;

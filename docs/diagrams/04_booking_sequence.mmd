@@ -1,0 +1,115 @@
+%%{init: {
+  "theme": "base",
+  "fontFamily": "Segoe UI",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Arial, sans-serif",
+    "fontSize": "18px",
+    "background": "#ffffff",
+    "primaryColor": "#D6F3EE",
+    "primaryTextColor": "#132F3B",
+    "primaryBorderColor": "#18786D",
+    "secondaryColor": "#E1EBFC",
+    "tertiaryColor": "#FFF1CF",
+    "textColor": "#132F3B",
+    "lineColor": "#36596A",
+    "clusterBkg": "#F4F8FB",
+    "clusterBorder": "#9AB0C0",
+    "edgeLabelBackground": "#FFFFFF",
+    "actorBkg": "#D6EAFB",
+    "actorBorder": "#326C9D",
+    "actorTextColor": "#132F3B",
+    "actorLineColor": "#9AAEB8",
+    "signalColor": "#304F60",
+    "signalTextColor": "#142F3C",
+    "noteBkgColor": "#FFF4D1",
+    "noteBorderColor": "#B08A35",
+    "noteTextColor": "#412F0B",
+    "labelBoxBkgColor": "#DBF4EA",
+    "labelBoxBorderColor": "#408476",
+    "labelTextColor": "#155F56",
+    "loopTextColor": "#155F56",
+    "sequenceNumberColor": "#FFFFFF"
+  },
+  "sequence": {
+    "actorFontSize": 18,
+    "messageFontSize": 17,
+    "noteFontSize": 16,
+    "actorMargin": 34,
+    "diagramMarginX": 14,
+    "diagramMarginY": 12,
+    "messageMargin": 24,
+    "boxMargin": 8,
+    "boxTextMargin": 6,
+    "noteMargin": 8,
+    "width": 150,
+    "height": 50,
+    "mirrorActors": false,
+    "wrap": false
+  },
+  "themeCSS": ".messageLine0,.messageLine1{stroke-width:1.9px !important;} .loopText,.labelText{font-weight:600;}"
+}}%%
+sequenceDiagram
+  autonumber
+  actor U as Customer (seatly-web)
+  participant B as booking-service
+  participant E as event-service
+  participant P as payment-service
+  participant R as Redis Stream
+  participant W as ticket-worker
+  rect rgb(240, 247, 255)
+  Note over U,E: 1 · Reserve (synchronous)
+  U->>B: POST /api/bookings {event_id, seat_id, customer}
+  B->>E: POST /internal/holds {event_id, seat_id, booking_id, ttl_s}
+  alt seat free
+    E-->>B: 201 hold_id, expires_at, price_minor, currency, event_title
+    Note over B: store PENDING + price/event snapshot (never from client)
+    B-->>U: 201 {id, PENDING, hold_expires_at, access_token}
+  else seat already claimed
+    E-->>B: 409 conflict (one active claim per seat)
+    B-->>U: 409 seat unavailable
+  end
+  end
+  rect rgb(240, 250, 246)
+  Note over U,P: 2 · Checkout (synchronous)
+  U->>B: POST /api/bookings/{id}/checkout + Bearer token + Idempotency-Key
+  Note over B: store client key + request hash
+  B->>P: POST /internal/charges, key charge:{booking_id} {booking_id, amount_minor, currency}
+  alt payment approved
+    P-->>B: 201 APPROVED (outcome stored)
+    Note over B: save payment_id + APPROVED before confirm (reconciler resumes from here)
+    B->>E: POST /internal/holds/{hold_id}/confirm
+    alt seat confirmed
+      E-->>B: 200 SOLD
+      Note over B: one DB transaction: CONFIRMED + confirmed_at + outbox row
+      B-->>U: 200 CONFIRMED
+    else hold expired or lost
+      E-->>B: 409 conflict
+      B->>P: POST /internal/charges/{charge_id}/void
+      P-->>B: 200 VOIDED
+      Note over B: record status=EXPIRED, then release hold
+      B->>E: POST /internal/holds/{hold_id}/release
+      B-->>U: 409 EXPIRED (no ticket)
+    end
+  else payment declined
+    P-->>B: 402 DECLINED (outcome stored)
+    B->>E: POST /internal/holds/{hold_id}/release
+    Note over B: status=FAILED (no ticket)
+    B-->>U: 402 FAILED
+  end
+  end
+  rect rgb(250, 246, 238)
+  Note over B,W: 3 · Ticket issuance (asynchronous, after commit, CONFIRMED only)
+  B->>R: booking-relay: XADD seatly:booking.confirmed
+  Note over B: booking-relay marks outbox row published (retry until XADD succeeds)
+  R->>W: XREADGROUP group tickets
+  Note over W: write ticket:{booking_id} ref (idempotent), then XACK
+  U->>B: GET /api/bookings/{id}/ticket + Bearer token
+  B->>W: GET /internal/tickets/{booking_id}
+  alt ticket issued
+    W-->>B: 200 {ticket_ref, qr_svg rendered on read, issued_at}
+    B-->>U: 200 ticket
+  else not issued yet
+    W-->>B: 404
+    B-->>U: 202 Accepted (poll again)
+  end
+  end
