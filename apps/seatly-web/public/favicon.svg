@@ -1,8 +1,0 @@
-<!-- A spotlight-yellow ticket with a perforated stub, drawn for small tab sizes. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#201d28"/>
-  <g transform="rotate(-14 32 32)">
-    <path d="M12 18h40a2 2 0 0 1 2 2v8a4 4 0 0 0 0 8v8a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2v-8a4 4 0 0 0 0-8v-8a2 2 0 0 1 2-2Z" fill="#f5c45f"/>
-    <path d="M40 21v22" stroke="#201d28" stroke-width="3" stroke-dasharray="3 3"/>
-  </g>
-</svg>

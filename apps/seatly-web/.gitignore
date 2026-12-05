@@ -1,9 +1,0 @@
-node_modules
-dist
-coverage
-*.local
-.env
-.eslintcache
-*.log
-test-results/
-playwright-report/
