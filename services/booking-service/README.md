@@ -73,3 +73,26 @@ docker compose exec -T ticket-worker python -c "from urllib.request import urlop
 Run `docker compose exec -T booking-service php artisan bookings:expire-pending` to expire lapsed unpaid bookings. The command processes up to 100 candidates per transaction, skips bookings locked by another sweep or checkout, and releases holds best-effort after commit. It prints the number expired. Run it again to revisit skipped bookings.
 
 Set `BOOKINGS_HOLD_TTL_SECONDS` for the hold lifetime. The Compose variables `BOOKINGS_EVENT_URL`, `BOOKINGS_PAYMENT_URL` and `BOOKINGS_TICKET_URL` select downstream listeners. `BOOKINGS_CONNECT_TIMEOUT` and `BOOKINGS_TIMEOUT` are seconds. `BOOKINGS_RETRIES` is capped at two and `BOOKINGS_BACKOFF_MS` sets the first delay, doubled for the second retry. Tests use `bookings_test`.
+
+## Production image
+
+Build from the repository root for Linux AMD64:
+
+```powershell
+docker build --platform linux/amd64 -t trainee-30248-seatly-booking-service:local services/booking-service
+```
+
+One image runs both workloads, chosen by the command:
+
+| Mode | Command | Ports |
+| --- | --- | --- |
+| API (default) | `/usr/bin/supervisord -c /etc/supervisor/supervisord.conf` | `8080` serves `/api/*`. `8081` serves `/health`, `/ready` and `/metrics`. |
+| Relay | `/usr/bin/supervisord -c /etc/supervisor/supervisord-relay.conf` | `8081` only. Runs `php artisan bookings:relay` beside a management listener and pins `SERVICE_NAME=booking-relay`. |
+
+- The image runs as UID and GID `10001`. Mount `/tmp` as the only writable path; the root filesystem can be read-only. The relay keeps its readiness heartbeat in `/tmp`.
+- Supply `APP_KEY`, `DB_*`, the downstream URLs and, for the relay, `REDIS_*` at runtime. Never bake secrets into the image.
+- Routes are not cached at build time: `routes/internal.php` chooses the `/ready` and `/metrics` handlers from `SERVICE_NAME`, so the API and relay modes need different routes from the same image.
+- A stopped child process stops the container, so the orchestrator restarts it.
+- Run migrations as a separate step before rolling out: `php artisan migrate --force`.
+
+To run the whole stack from production images, see [Run from production images](../../README.md#run-from-production-images).

@@ -64,3 +64,17 @@ A unique booking and idempotency key guard charge creation. The service inserts 
 An approval commits its positive CHARGE entry with the payment. A void locks the payment row and commits the negative VOID entry with the status change. The ledger trigger rejects updates, deletes, and truncation. A unique constraint allows one entry of each type per payment. Migrations run in filename order under a PostgreSQL advisory lock.
 
 Pino emits one structured record per request using the route template. Request bodies and headers stay out of logs. Metrics count committed outcomes and use route templates for HTTP labels.
+
+## Production image
+
+Build from the repository root for Linux AMD64:
+
+```powershell
+docker build --platform linux/amd64 -t trainee-30248-seatly-payment-service:local services/payment-service
+```
+
+- Two stages: `npm ci --omit=dev` installs production dependencies only, then the runtime stage copies `node_modules`, `src/` and `migrations/` onto `node:22-alpine`.
+- npm, npx, corepack and yarn are deleted in the runtime stage. The service needs only `node`; the deleted tools cannot run in the container and do not appear in the Trivy scan. (They still occupy the base layer, so the image is not smaller.)
+- The image runs as UID and GID `10001` with `NODE_ENV=production`, and works with a read-only root filesystem. It listens only on management port `8081` (`/internal/*`, `/health`, `/ready`, `/metrics`).
+- `node` runs as PID 1. `src/server.js` handles SIGTERM by closing the listener, then the database pool.
+- Run migrations as a separate step before rolling out: `node src/migrate.js` with the same `DB_*` environment.

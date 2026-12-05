@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!main.py
+!management.py
+!worker.py
+
+# The Compose dev image (docker/dev/Dockerfile) shares this build context.
+!requirements-dev.txt
+!docker/
+!docker/dev/
+!docker/dev/**
