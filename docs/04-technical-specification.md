@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.2 (v1, design) · 6 December 2026** · v1.2 adds the admin API contract and runtime web configuration (SRS CR-25).
+
 **Version 1.1 (v1, design) · 5 December 2026** · v1.0 (2 December) was the Checkpoint 1 design. v1.1 adds the architecture, deployment and network diagrams, a tool-choice table and links to the decision records. The final version (v2, as built) is due at Checkpoint 4.
 
 **Design for review · 2 December 2026 · aligned with SRS v1.2.** <span class="cr">CR-22</span> The production constraint is one 2-vCPU, 4 GiB `t3a.medium` in `ap-southeast-1`. DEV carries the build and monitoring load. All capacities, SLOs and timings below are proposals to validate. Record measured values in v2.
@@ -29,6 +31,8 @@
 | `booking-service` | Laravel/PHP. Own reservations, checkout and the order lifecycle. Coordinate the event and mock payment APIs and publish confirmations. | PostgreSQL `bookings_db`, booking-only login. Store status and outbox event atomically. Retry outstanding confirmations and reconcile paid bookings after a timeout. These background loops run in a separate `booking-relay` Deployment from the same image (1 replica). <span class="cr">CR-22</span> Test duplicate checkout and service downtime. |
 | `payment-service` | Node.js/Express. Accept one mock charge per booking/idempotency key and return the stored outcome on retry. | PostgreSQL `payments_db`, payment-only login. Test approval, decline and repeated requests. Store synthetic amounts in integer minor currency units. |
 | `ticket-worker` | Python consumer. Read confirmed events, generate a stable ticket reference/QR and log confirmation. Serve private ticket lookups to booking. | Own Redis ticket keys with a worker ACL. Record the issued ticket before acknowledging the stream event. Reclaim abandoned messages. Test crash between write and acknowledgement and prove one ticket per booking. |
+
+**Admin control center** <span class="cr">CR-25</span>. event-service and booking-service add `/api/admin/*` on the public port only, protected by a separate `ADMIN_API_TOKEN` (constant-time comparison; 401 when missing or wrong; 503 when unset, so the API fails closed). Admin responses mask customer email and never include secrets. The ingress routes `/api/admin/events` and `/api/admin/venues` to event-service and `/api/admin/bookings` to booking-service. `seatly-web` reads its environment badge from `/config.json`, written at container start from `SEATLY_ENVIRONMENT`, so one image serves DEV and PROD. In Kubernetes the admin token is a Secret sourced from SSM `/trainee-30248/seatly/admin-api-token`.
 
 One PostgreSQL StatefulSet per environment hosts the three logical databases. Revoke default cross-database access and test each login against another database. One persistent Redis instance per environment supplies Streams and ticket records. Separate producer, worker and administrative ACLs by keys and commands. Use a 256 MB Redis `maxmemory` setting, an explicit no-eviction policy, disk persistence and a memory limit above the Redis dataset cap. Retain booking confirmations long enough to regenerate missing tickets after a restore.
 

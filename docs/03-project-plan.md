@@ -1,5 +1,7 @@
 # Seatly project plan
 
+**Version 1.2 · 6 December 2026** · v1.2 records the risk of the admin control center scope (SRS CR-25).
+
 **Version 1.1 · 5 December 2026** · v1.0 (2 December) was the Checkpoint 1 baseline. v1.1 applies the revised schedule, adds risk impact and an engagement cost estimate, and replaces the PDF guides with the official document set.
 
 **Planning baseline · 2 December 2026 · owner Ahnaf Anan.** Deliver a reproducible event-ticketing platform within 19 working days, from 1–29 December. The review boundary for Phase 1 is the four planning documents. The live demonstrations below are future checkpoint work.
@@ -43,6 +45,7 @@ Maintain one private GitHub repository. Use short-lived `feature/RM-<id>-<short-
 | Node loss, backup corruption or duplicate ticket delivery | High: lost bookings or failed CP4 recovery | D9 persistence test, D14–D16 drills | Keep private off-node backups, replay confirmations idempotently and verify restored IDs and amounts. Include single-node downtime in results. |
 | Thursday 24 December is overloaded: CP4 evidence, final tag, release declaration, slides and documents all fall due by 17:00 | High: an incomplete freeze cannot be fixed afterwards | Throughout W2–W4 | Write each document as its evidence appears (WBS tasks name the section). Draft the declaration and slides on D16. Keep D17 for verification and submission only, and submit before 17:00. |
 | The live demo must show a change reaching PROD after the freeze | Medium: the demo conflicts with "no more changes" | Agree with the lead before 24 Dec | Demonstrate the delivery path with the frozen, already-approved digest and show the recorded change and approval. Record the agreed demonstration in the release declaration. |
+| The admin control center (Story #660660, CR-25) adds about 16 hours to Week 2, which is already planned at 39 hours, while Checkpoint 1 still needs the D3-02 data path | Medium: CP2 tasks slip | 6–8 Dec | Do the work on 6–7 Dec. Close D3-02 before starting Week 2 platform tasks. Keep the admin work additive so no existing test changes. If Week 2 slips, move the Jenkins work (D6-02) to the start of Week 3, before D10-01, and record the re-plan in the ticket history. |
 | Presentation slot date is unknown until after CP4, and the platform must be running after the holiday | Medium: a cold start fails during the slot | D17 stop, D18 restart | Stop servers before 25 Dec. On the slot day, start DEV and PROD early, check health, frozen digests and a synthetic booking before the slot. Re-date the D18 Tasks once the order is shared. |
 
 ## Cost control
