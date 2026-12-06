@@ -126,6 +126,11 @@
     color var(--motion),
     box-shadow var(--motion);
 }
+/* Icons keep their own size inside shrink-to-fit buttons (base.css caps svg at 100%). */
+.btn svg {
+  flex: none;
+  max-width: none;
+}
 .btn:hover:not(:disabled) {
   background: var(--plate-hover);
   box-shadow: var(--chamfer-lime);
@@ -257,6 +262,8 @@
   font-size: 0.75rem;
 }
 .input {
+  /* Inputs sit on dark wells in both themes, so native pickers and dropdowns use dark UI. */
+  color-scheme: dark;
   width: 100%;
   min-height: 2.75rem;
   padding: 0.625rem 0.75rem;
@@ -434,6 +441,8 @@ select.input {
 
 /* Data tables (admin) ---------------------------------------------------------------------- */
 .table-wrap {
+  /* Contain absolutely positioned screen-reader text inside the horizontal scroller. */
+  position: relative;
   overflow-x: auto;
   border-radius: var(--radius);
 }
@@ -469,4 +478,49 @@ select.input {
   padding: 1.75rem;
   color: var(--cream-muted);
   text-align: center;
+}
+
+/* Admin pages ------------------------------------------------------------------------------ */
+.admin-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.125rem;
+}
+.admin-page__head h1 {
+  font-size: 1.5rem;
+}
+.admin-page__head .btn {
+  --focus: var(--ink);
+}
+.admin-page__lede {
+  margin-top: 0.25rem;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.admin-page__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+.search {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 22.5rem;
+}
+.search > svg {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  color: var(--lime);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.search .input {
+  padding-left: 2.375rem;
 }

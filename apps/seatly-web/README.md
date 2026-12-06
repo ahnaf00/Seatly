@@ -4,11 +4,11 @@
 
 **Owns:** nothing. All data belongs to `event-service` and `booking-service`.
 
-**Talks to:** the public event and booking APIs only, through same-origin `/api/*` paths.
+**Talks to:** the public event and booking APIs, and the token-protected admin APIs (`/api/admin/*`), only through same-origin paths.
 
 **Tech:** Vue 3 (`<script setup>`), Vite, Vue Router, Pinia, JavaScript with JSDoc types.
 
-**Requirements covered:** FR-WEB-01 to FR-WEB-09. FR-WEB-07 and FR-WEB-08 are met by the production image (see [Production image](#production-image)); the `/metrics` exporter sidecar is added with the Kubernetes manifests.
+**Requirements covered:** FR-WEB-01 to FR-WEB-09 and the admin UI, FR-ADM-07. FR-WEB-07 and FR-WEB-08 are met by the production image (see [Production image](#production-image)); the `/metrics` exporter sidecar is added with the Kubernetes manifests.
 
 | Requirement | Where |
 | --- | --- |
@@ -21,6 +21,7 @@
 | FR-WEB-07 Non-root static server, same-origin `/api` | `Dockerfile`, `docker/nginx.conf` |
 | FR-WEB-08 Private management port | `docker/nginx.conf` (port 8081) |
 | FR-WEB-09 Top navigation, API indicator, runtime environment badge, My Tickets | `components/layout/AppHeader.vue`, `composables/useApiStatus.js`, `composables/useRuntimeConfig.js`, `views/MyTicketsView.vue` |
+| FR-ADM-07 Admin Control Center behind a token gate | `views/admin/`, `components/admin/`, `api/admin.api.js`, `stores/adminSession.store.js` |
 
 ## Run it locally
 
@@ -77,6 +78,31 @@ Run the browser journeys against the containers instead of the dev server:
 $env:E2E_BASE_URL = "http://localhost:8088"; npm run test:e2e; Remove-Item Env:E2E_BASE_URL
 ```
 
+The admin journeys (`e2e/admin.spec.js`) need the stack's admin token in `E2E_ADMIN_TOKEN`; without it they fail with a message saying so. Load it from the root `.env` without printing it:
+
+```powershell
+$env:E2E_ADMIN_TOKEN = (Select-String -Path ..\..\.env -Pattern '^ADMIN_API_TOKEN=(.+)$').Matches[0].Groups[1].Value
+npm run test:e2e
+Remove-Item Env:E2E_ADMIN_TOKEN
+```
+
+The admin journey creates one draft event per run (titled `E2E draft …`) in the local database. Drafts never appear in the public catalogue.
+
+## Admin Control Center
+
+Open http://localhost:5173/admin (dev server) or http://localhost:8088/admin (containers) and sign in with `ADMIN_API_TOKEN` from the root `.env`. The gate checks the token against both admin APIs.
+
+| Route | Module |
+| --- | --- |
+| `/admin` | Overview: total events, seat occupancy (sold ÷ seats across all events), bookings by status, confirmed mock sales per currency, per-event occupancy bars |
+| `/admin/events` | Events and inventory: searchable, sortable table of every event in any status; read-only seat-map inspector; Create event (existing venue, or a new venue with a section builder, at most 10 sections and 500 seats) |
+| `/admin/bookings` | Bookings monitor: status and event filters, 20 per page, masked emails, copy booking ID; a row opens the order inspector (lifecycle, payment, outbox, correlation ID) |
+| `/admin/system` | Live public API and authenticated admin API checks with measured latency, the runtime environment, and Grafana, Prometheus and Databricks marked "Planned · Week 3" |
+
+- **Token handling:** the token lives only in this tab's `sessionStorage` under `seatly.admin` (separate from customer booking tokens), is sent only as `Authorization: Bearer` to `/api/admin/*`, and never appears in a URL or a log. A 401 clears it and shows "Token rejected"; a 503 "Admin API is disabled" means the services have no token configured. Sign out removes it.
+- **No invented data:** every number comes from an admin API response. A booking whose confirmation was never recorded says "No correlation ID recorded. Search logs by booking ID." Planned tools carry no status.
+- **Privacy:** the bookings monitor shows the masked email returned by booking-service; customer names are never sent to the browser.
+
 ## Folder guide
 
 ```
@@ -84,13 +110,13 @@ src/
 ├── main.js            Entry: fonts, global styles, Pinia, router, mount
 ├── App.vue            Shell: skip link, header, routed page, footer, toasts
 ├── router/            Customer screens, My Tickets and 404; lazy-loaded views
-├── api/               The only code that calls fetch()
+├── api/               The only code that calls fetch() (admin.api.js for /api/admin/*)
 │   ├── http.js        Headers, timeout, problem+json → ApiError, Retry-After
 │   ├── errors.js      ApiError and plain-language messages
 │   ├── events.api.js  Catalogue, event, seats
 │   └── bookings.api.js Create, read, checkout, ticket
 ├── types/             JSDoc @typedef modules (no runtime code)
-├── stores/            Pinia: per-tab booking secrets, theme and toast (no API data)
+├── stores/            Pinia: per-tab booking secrets, the admin token, theme and toast (no API data)
 ├── composables/       Data and behaviour for views (requests, polling, checkout, countdown)
 ├── utils/             Pure helpers: money, dates, seat labels, SVG URLs
 ├── components/
@@ -99,11 +125,12 @@ src/
 │   ├── events/        Event card with availability bar, grid, header
 │   ├── seats/         Seat map, sections, seats, legend, stage, selection summary
 │   ├── booking/       Hold form, countdown, card selector, summary, timeline, badge
-│   └── ticket/        Pass card, QR image, download and print actions
-├── views/             One file per route
+│   ├── ticket/        Pass card, QR image, download and print actions
+│   └── admin/         Token gate, slide-over drawer, create-event form, order inspector
+├── views/             One file per route; views/admin/ holds the admin shell and its modules
 ├── styles/            Design tokens, base, utilities, print
 └── __tests__/         Unit and component tests (one folder, *.spec.js)
-e2e/                   Playwright journeys (approve, decline, My Tickets)
+e2e/                   Playwright journeys (approve, decline, My Tickets, admin)
 ```
 
 Rule of thumb: views compose components; components only display and emit; composables own state and API calls; `api/` owns HTTP.

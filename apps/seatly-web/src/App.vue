@@ -15,6 +15,16 @@ function focusHeading() {
   const target = document.querySelector('main h1') ?? document.querySelector('main')
   if (target instanceof HTMLElement) target.focus({ preventScroll: true })
 }
+
+/**
+ * One key per page. The admin area keeps its shell (sidebar and session) across its modules,
+ * and moves focus itself; every other route is a fresh page.
+ * @param {import('vue-router').RouteLocationNormalizedLoaded} route
+ * @returns {string} Transition key.
+ */
+function pageKey(route) {
+  return route.path === '/admin' || route.path.startsWith('/admin/') ? '/admin' : route.fullPath
+}
 </script>
 
 <template>
@@ -23,7 +33,7 @@ function focusHeading() {
   <main id="main" tabindex="-1">
     <RouterView v-slot="{ Component, route }">
       <Transition name="page" mode="out-in" @after-enter="focusHeading">
-        <component :is="Component" :key="route.fullPath" />
+        <component :is="Component" :key="pageKey(route)" />
       </Transition>
     </RouterView>
   </main>
