@@ -1,14 +1,14 @@
-# Seatly — SRS Change Log (v1.0 → v1.3)
+# Seatly — SRS Change Log (v1.0 → v1.4)
 
 | Field | Value |
 | --- | --- |
 | Document ID | SEATLY-SRS-CL-001 |
 | Applies to | SEATLY-SRS-001 *Software Requirements Specification & Requirements Justification* |
-| Baseline → revision | v1.0 (2 Dec 2026) → v1.1 (2 Dec 2026, D2) → v1.2 (5 Dec 2026) → **v1.3** (6 Dec 2026) |
-| Trigger | v1.1: architecture and design review of SRS v1.0 before any application code is written. v1.2: the trainer's December 2026 schedule update and the new Documentation Guideline. v1.3: the admin control center scope added by the owner (Redmine Story #660660). |
+| Baseline → revision | v1.0 (2 Dec 2026) → v1.1 (2 Dec 2026, D2) → v1.2 (5 Dec 2026) → v1.3 (6 Dec 2026) → **v1.4** (6 Dec 2026) |
+| Trigger | v1.1: architecture and design review of SRS v1.0 before any application code is written. v1.2: the trainer's December 2026 schedule update and the new Documentation Guideline. v1.3: the admin control center scope added by the owner (Redmine Story #660660). v1.4: a missing export grant found while implementing the Week 1 data path (Redmine Task #659613). |
 | Owner / author | Ahnaf Anan (`trainee-30248`) |
 | Approver | Engineering lead (client representative), at Checkpoint 1 (Fri 4 Dec 2026) |
-| Status | **CR-01…CR-23 applied in SRS v1.1; CR-24 applied in SRS v1.2; CR-25 applied in SRS v1.3 — pending lead approval** |
+| Status | **CR-01…CR-23 applied in SRS v1.1; CR-24 applied in SRS v1.2; CR-25 applied in SRS v1.3; CR-26 applied in SRS v1.4 — pending lead approval** |
 
 ### Revision history
 
@@ -18,6 +18,7 @@
 | 1.1 | 2 Dec 2026 | trainee-30248 | Adds CR-22 (Technical Specification v1 aligned with SRS v1.1) and CR-23 (change-control rules in `AGENTS.md` and `instructions.md`). Corrects the earlier note that Technical Specification v1 would stay unedited: `instructions.md` requires the SRS and the Phase 1 baseline not to contradict each other. |
 | 1.2 | 5 Dec 2026 | trainee-30248 | Adds CR-24 (revised schedule and Documentation Guideline), which takes the SRS to v1.2. Moves the SRS, this log and the archives into the repository under `docs/srs/`, and updates the file register paths. |
 | 1.3 | 6 Dec 2026 | trainee-30248 | Adds CR-25 (admin control center and runtime environment badge), which takes the SRS to v1.3. Replaces file copies with Git tags from v1.2 onward (`srs-v1.2` on commit `cb8a29d`). |
+| 1.4 | 6 Dec 2026 | trainee-30248 | Adds CR-26 (export login reads its watermark), which takes the SRS to v1.4. |
 
 ---
 
@@ -63,6 +64,7 @@
 | CR-23 | Change-control rules in `AGENTS.md` and `instructions.md` | Related document | Low | Follow-up | Applied |
 | CR-24 | Revised schedule and the Documentation Guideline | Requirement change | High | Trainer update | Applied |
 | CR-25 | Admin control center and runtime environment badge | Requirement change | Medium | Owner scope | Applied |
+| CR-26 | Export login reads its watermark | Requirement correction | Medium | Follow-up | Applied |
 
 **Severity:** *High* — would break a checkpoint acceptance test or create a security hole if coded as written in v1.0. *Medium* — would cause wrong data, wasted resources or a failed drill under some conditions. *Low* — a decision is needed, no design defect.
 
@@ -348,6 +350,18 @@
 | Documents | `docs/02-wbs.md`, `docs/03-project-plan.md`, `docs/04-technical-specification.md`, `docs/README.md` |
 | Verification | **T**: admin endpoints return 401 without the token and 503 when it is unset; responses contain masked emails and no secret fields; admin seat counts equal the public seat endpoint; every existing service and web test passes unchanged; Playwright covers the admin gate, overview, event creation and bookings monitor on the dev and production images. **I**: `/config.json` changes with `SEATLY_ENVIRONMENT` without a rebuild. |
 | WBS | D5-03, D5-04, D5-05 (Story #660660; Tasks #660661, #660662, #660663) |
+
+### CR-26 — Export login reads its watermark
+
+| Item | Detail |
+| --- | --- |
+| Finding | DR-DATA-01 gave `export_ro` only `INSERT`/`UPDATE` on `export_watermarks`. The incremental export (PLT-MH8-01) must read the saved watermark to know where the next batch starts, and PostgreSQL also needs `SELECT` for an `UPDATE … WHERE` on that table. Under the v1.3 grant the first export would fail. Found while implementing D3-02. |
+| Change | **SRS v1.4.** DR-DATA-01: the `export_ro` grant becomes `SELECT` on `bookings` and `SELECT`/`INSERT`/`UPDATE` on `export_watermarks` only. The login still has no write access to `bookings` and no access to other databases. Before: "`export_ro` has `SELECT` on `bookings` and `INSERT`/`UPDATE` on `export_watermarks` only." |
+| SRS items | Header, revision history, DR-DATA-01 |
+| Diagrams | None changed. |
+| Documents | None. The technical specification already describes an export identity that "can read bookings and write only its watermark table". |
+| Verification | **T**: exporter tests in `data/export/tests` prove `export_ro` cannot write `bookings` or connect to another database, and the watermark moves only after a verified upload. **D**: the D3-02 smoke run of 6 Dec 2026 read and advanced the watermark (Redmine #659613). |
+| WBS | D3-02, D4-01 (Tasks #659613, #659614) |
 ---
 
 ## 4. Requirement ID index
@@ -487,11 +501,17 @@ SHA-256 checksums, shortened to the first 16 and last 8 hex digits. Recompute wi
 | --- | --- | --- |
 | SRS source v1.2 | `docs/srs/SRS.md` at commit `cb8a29d` (tag `srs-v1.2`) | `8d69e656fdec93a3…d93206b0` |
 
-**v1.3 (current)**
+**v1.3 (in Git history, tag `srs-v1.3`)**
 
 | File | Path | SHA-256 |
 | --- | --- | --- |
-| SRS source v1.3 | `docs/srs/SRS.md` | `1f16464d5be3a959…01cb8251` |
+| SRS source v1.3 | `docs/srs/SRS.md` at commit `bb8dc83` (tag `srs-v1.3`) | `1f16464d5be3a959…01cb8251` |
+
+**v1.4 (current)**
+
+| File | Path | SHA-256 |
+| --- | --- | --- |
+| SRS source v1.4 | `docs/srs/SRS.md` | `0f145b917fd2c6da…8488d9a3` |
 
 **Related documents changed by CR-25**
 
@@ -525,4 +545,5 @@ The `.svg` images are generated from the `.mmd` sources, so the sources are the 
 | Author | Ahnaf Anan (trainee-30248) | Submitted with SRS v1.1 | 2 Dec 2026 | |
 | Author | Ahnaf Anan (trainee-30248) | Submitted CR-24 with SRS v1.2 | 5 Dec 2026 | |
 | Author | Ahnaf Anan (trainee-30248) | Submitted CR-25 with SRS v1.3 | 6 Dec 2026 | |
+| Author | Ahnaf Anan (trainee-30248) | Submitted CR-26 with SRS v1.4 | 6 Dec 2026 | |
 | Reviewer / Approver | Engineering lead | ☐ Approved ☐ Approved with changes ☐ Rejected | | |
