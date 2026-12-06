@@ -1,0 +1,2 @@
+region                = "ap-southeast-1"
+trainee_principal_arn = "arn:aws:iam::000000000000:user/replace-with-your-iam-user"

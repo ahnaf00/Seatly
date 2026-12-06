@@ -1,0 +1,36 @@
+bundle:
+  name: seatly-w1-smoke
+
+sync:
+  exclude:
+    - tests/**
+
+variables:
+  volume_root:
+    description: Root path of the orders folder in the private UC Volume.
+    default: /Volumes/workspace/seatly/raw/orders
+
+resources:
+  jobs:
+    seatly_w1_smoke:
+      name: seatly_w1_smoke
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      parameters:
+        - name: business_date
+          default: ""
+        - name: batch_id
+          default: ""
+        - name: volume_root
+          default: ${var.volume_root}
+        - name: job_run_id
+          default: "{{job.run_id}}"
+      tasks:
+        - task_key: verify_batch
+          notebook_task:
+            notebook_path: ./smoke.py
+          max_retries: 0
+
+targets:
+  smoke:
+    default: true

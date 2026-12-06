@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SEATLY-SRS-001 |
-| Version | 1.3 — Admin control center and runtime environment badge <span class="cr">CR-25</span> |
-| Date | Sunday 6 December 2026 (v1.2: 5 December; v1.1: 2 December) <span class="cr">CR-25</span> |
+| Version | 1.4 — Booking export watermark read permission |
+| Date | Sunday 6 December 2026 (v1.3: 6 December; v1.2: 5 December; v1.1: 2 December) |
 | Project | Seatly (`seatly`) — Category 9 Event Ticketing — BJIT Academy YSD Batch 6 DevOps Final Project |
 | Owner / author | Ahnaf Anan (`trainee-30248`) |
 | Approver | Engineering lead (client representative) |
@@ -21,6 +21,7 @@
 | 1.1 | 2 Dec 2026 | trainee-30248 | Architecture and design review before coding: change requests CR-01…CR-21 (booking-flow correctness, data model, service shape, platform decisions). Each change is tagged `CR-nn` in the text and registered in the SRS Change Log. |
 | 1.2 | 5 Dec 2026 | trainee-30248 | CR-24: revised official schedule (19 working days; Checkpoint 4 and final freeze Thu 24 Dec 17:00; presentation Mon 28 or Tue 29 Dec; no feature freeze) and the new Documentation Guideline (Markdown documents 01–09 under `docs/`, replacing the self-imposed PDF guides). SRS moved to `docs/srs/` in the repository. |
 | 1.3 | 6 Dec 2026 | trainee-30248 | CR-25: adds the admin control center (FR-ADM-01…08: token-protected admin APIs in event-service and booking-service, admin UI) and FR-WEB-09 (navigation with a runtime environment badge, and My Tickets). Interface rows IR-16…IR-22. Redmine Story #660660. |
+| 1.4 | 6 Dec 2026 | trainee-30248 | D3-02 specifies the watermark table read grant required by PLT-MH8-01. Redmine Task #659613. |
 
 ---
 
@@ -446,7 +447,7 @@ All APIs use JSON over HTTP inside the cluster. TLS terminates at the ingress. E
 
 | ID | Requirement | Pri | Verify | CP |
 | --- | --- | --- | --- | --- |
-| DR-DATA-01 | Each logical DB shall have its own login with privileges on its own DB only. A cross-DB login attempt shall fail (tested). The export login `export_ro` has `SELECT` on `bookings` and `INSERT`/`UPDATE` on `export_watermarks` only. <span class="cr">CR-07</span> | M | T | CP2 |
+| DR-DATA-01 | Each logical DB shall have its own login with privileges on its own DB only. A cross-DB login attempt shall fail (tested). The export login `export_ro` has `SELECT` on `bookings` and `SELECT`/`INSERT`/`UPDATE` on `export_watermarks` only. The watermark read supplies the next incremental bound. <span class="cr">CR-07</span> | M | T | CP2 |
 | DR-DATA-02 | Money shall be stored as integer minor units plus currency. Floats are forbidden for money. | M | I | CP1 |
 | DR-DATA-03 | All tables shall carry `created_at`/`updated_at` (UTC, `timestamptz` with microsecond precision, e.g. Laravel `timestampsTz(6)`). `bookings.updated_at` is indexed for the incremental export. <span class="cr">CR-07</span> | M | I | CP1 |
 | DR-DATA-04 | Schema changes shall be versioned migrations and backward-compatible for one release (expand → migrate → contract), so rollback is safe. | M | I, T | CP3 |

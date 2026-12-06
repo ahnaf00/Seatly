@@ -1,0 +1,9 @@
+terraform {
+  backend "s3" {
+    bucket       = "trainee-30248-seatly-s3-iac-state"
+    key          = "bootstrap/terraform.tfstate"
+    region       = "ap-southeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

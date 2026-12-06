@@ -9,6 +9,7 @@ services:
       BOOKINGS_DB_PASSWORD: ${BOOKINGS_DB_PASSWORD:-}
       BOOKINGS_DB_USER: ${BOOKINGS_DB_USER:-bookings_app}
       BOOKINGS_DATABASE: ${BOOKINGS_DATABASE:-bookings_db}
+      EXPORT_DB_PASSWORD: ${EXPORT_DB_PASSWORD:-}
       PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:-}
       PAYMENTS_DB_USER: ${PAYMENTS_DB_USER:-payments_app}
       PAYMENTS_DATABASE: ${PAYMENTS_DATABASE:-payments_db}
@@ -263,6 +264,20 @@ services:
         condition: service_started
       booking-service:
         condition: service_started
+
+  booking-export:
+    profiles: [data]
+    build: ./data/export
+    environment:
+      EXPORT_DB_HOST: postgres
+      EXPORT_DB_NAME: ${BOOKINGS_DATABASE:-bookings_db}
+      EXPORT_DB_PASSWORD: ${EXPORT_DB_PASSWORD:-}
+      SOURCE_GIT_COMMIT: ${SOURCE_GIT_COMMIT:-}
+    volumes:
+      - ./data/out:/out
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   redis-data:

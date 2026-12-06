@@ -106,6 +106,10 @@ The admin panel at http://localhost:8088/admin needs `ADMIN_API_TOKEN` in the ro
 
 The ingress routes `/api/admin/events` and `/api/admin/venues` to event-service and `/api/admin/bookings` to booking-service (`deploy/local/ingress/nginx.conf`). The Kubernetes ingress must carry the same three rules (FR-ADM-08); without them the admin panel receives 404. The web container's environment badge comes from `SEATLY_ENVIRONMENT` (`local`, `dev` or `prod`) at start-up, so the same image runs everywhere.
 
+### Week 1 data-path smoke test
+
+Use a synthetic booking in the running stack. Set up the [Terraform state bucket](infra/terraform/bootstrap/), [raw bucket and export role](infra/terraform/prod/) and [Databricks workspace](data/databricks/). The [export runbook](data/export/) sets up the local database role and runs the D3-02 smoke test. It saves dated controls, checksums, remote locations and the Databricks result under `data/out/evidence/`.
+
 ## Run from production images
 
 `compose.prod.yaml` swaps every application service for its production image: multi-stage builds, UID `10001`, read-only root filesystem, private `/tmp` and no Linux capabilities. Ports, databases and Redis stay the same.

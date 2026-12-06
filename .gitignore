@@ -6,12 +6,18 @@
 *.key
 kubeconfig*
 *.tfvars
+*.tfvars.json
 !*.tfvars.example
 
 # Terraform
 .terraform/
 *.tfstate*
 crash.log
+/infra/terraform/bootstrap/backend.tf
+
+# Booking export spool and bundle deployment metadata
+/data/out/
+/data/databricks/.databricks/
 
 # PHP
 vendor/
