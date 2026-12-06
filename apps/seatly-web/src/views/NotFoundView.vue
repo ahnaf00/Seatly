@@ -4,19 +4,26 @@ import BaseEmptyState from '@/components/base/BaseEmptyState.vue'
 </script>
 
 <template>
-  <div class="container not-found">
-    <BaseEmptyState
-      :heading-level="1"
-      title="This page has left the stage"
-      message="The address may be mistyped, or the page no longer exists."
-    >
-      <RouterLink to="/" class="button">Back to events</RouterLink>
-    </BaseEmptyState>
-  </div>
+  <section class="band band--alt band--fill">
+    <div class="container band__inner not-found">
+      <BaseEmptyState
+        :heading-level="1"
+        tag="Error 404"
+        tone="signal"
+        title="Page not found"
+        message="The address may be mistyped, or the page no longer exists."
+      >
+        <RouterLink to="/" class="btn">Back to events</RouterLink>
+        <RouterLink to="/my-tickets" class="btn btn--secondary">My Tickets</RouterLink>
+      </BaseEmptyState>
+    </div>
+  </section>
 </template>
 
 <style scoped>
 .not-found {
-  padding-block: clamp(2.5rem, 7vw, 6rem);
+  display: grid;
+  justify-items: center;
+  padding-block: clamp(2rem, 6vw, 4rem);
 }
 </style>

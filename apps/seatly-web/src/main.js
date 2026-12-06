@@ -1,6 +1,8 @@
 // Entry point: self-hosted fonts, global styles, Pinia, the router, then mount.
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/manrope'
+import '@fontsource/anton/latin-400.css'
+import '@fontsource-variable/ibm-plex-sans/wght.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource/ibm-plex-mono/latin-700.css'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/utilities.css'

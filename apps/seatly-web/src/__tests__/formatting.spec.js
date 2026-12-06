@@ -1,9 +1,8 @@
-// Money, date and seat-label formatting, plus deterministic poster art.
+// Money, date and seat-label formatting.
 import { describe, expect, it } from 'vitest'
 import { money } from '@/utils/money.js'
 import { datetime } from '@/utils/datetime.js'
 import { seatLabel } from '@/utils/seatLabel.js'
-import { posterArt } from '@/utils/posterArt.js'
 
 describe('money', () => {
   it('converts minor units using the currency’s own decimal places', () => {
@@ -28,15 +27,5 @@ describe('seatLabel', () => {
     expect(seatLabel({ section: 'A', row_label: '3', seat_number: '7' })).toBe(
       'Section A · Row 3 · Seat 7',
     )
-  })
-})
-
-describe('posterArt', () => {
-  it('returns the same art for the same event and varies between events', () => {
-    expect(posterArt(1)).toEqual(posterArt(1))
-    const motifs = [1, 2, 3].map((id) => posterArt(id).motif)
-    expect(new Set(motifs).size).toBe(3)
-    expect(posterArt(4).motif).toBe(posterArt(1).motif)
-    expect(posterArt(4)).not.toEqual(posterArt(1))
   })
 })

@@ -1,4 +1,5 @@
-<!-- Coordinate seat selection, keyboard focus, and the shared seat-detail tooltip. -->
+<!-- Coordinate seat selection, keyboard focus, and the shared seat-detail tooltip.
+     In read-only mode (admin inspector) seats can be explored with the keyboard but not selected. -->
 <script setup>
 import { computed, ref } from 'vue'
 import { seatLabel } from '@/utils/seatLabel.js'
@@ -15,10 +16,13 @@ const props = defineProps({
     required: true,
   },
   price: { type: String, required: true },
+  readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits({
   select: /** @param {number} id */ (id) => Number.isSafeInteger(id),
 })
+const STATE_NAMES = { AVAILABLE: 'Available', HELD: 'Held', SOLD: 'Sold' }
+
 /** @type {import('vue').Ref<HTMLElement | null>} */
 const frame = ref(null)
 /** @type {import('vue').Ref<number | null>} */
@@ -35,6 +39,12 @@ const focusId = computed(() => {
   return ordered.find((seat) => seat.availability === 'AVAILABLE')?.id ?? ordered[0]?.id ?? null
 })
 const tipSeat = computed(() => tip.value && byId.value.get(tip.value.id))
+const tipText = computed(() => {
+  const seat = tipSeat.value
+  if (!seat) return ''
+  const state = seat.availability === 'AVAILABLE' ? '' : ` · ${STATE_NAMES[seat.availability]}`
+  return `${seatLabel(seat)}${state} · ${props.price}`
+})
 
 /** @param {Event} event */
 function buttonOf(event) {
@@ -57,7 +67,7 @@ function inspect(event) {
 
 /** @param {Seat | undefined} seat */
 function select(seat) {
-  if (seat?.availability === 'AVAILABLE') emit('select', seat.id)
+  if (!props.readonly && seat?.availability === 'AVAILABLE') emit('select', seat.id)
 }
 
 /** @param {MouseEvent} event */
@@ -96,7 +106,8 @@ function navigate(event) {
       <div
         class="seat-map__grid"
         role="grid"
-        aria-label="Seat map"
+        :aria-label="readonly ? 'Seat map, read only' : 'Seat map'"
+        :aria-readonly="readonly ? 'true' : undefined"
         @keydown="navigate"
         @click="click"
         @focusin="inspect"
@@ -110,60 +121,73 @@ function navigate(event) {
           :section="section"
           :focus-id="focusId"
           :selected-id="selectedId"
+          :readonly="readonly"
           :price="price"
         />
       </div>
     </div>
-    <SeatLegend />
+    <SeatLegend :selectable="!readonly" />
+    <p class="seat-map__hint mono">
+      {{
+        readonly
+          ? 'Hover or focus a seat to inspect it. Arrow keys move between seats.'
+          : 'Arrow keys move between seats · Enter or Space selects'
+      }}
+    </p>
     <div
       v-if="tip && tipSeat"
       role="tooltip"
       class="seat-map__tooltip"
       :style="{ '--x': tip.left + 'px', top: tip.top + 'px' }"
     >
-      {{ seatLabel(tipSeat) }} · {{ price }}
+      {{ tipText }}
     </div>
   </div>
 </template>
 
 <style scoped>
 .seat-map {
-  --seat-size: clamp(1.875rem, 4vw, 2.35rem);
-  --seat-gap: clamp(0.28rem, 0.7vw, 0.58rem);
+  --seat-size: 2.125rem;
+  --seat-gap: 0.375rem;
   position: relative;
   min-width: 0;
-  padding: 1rem 0.6rem 0.65rem;
-  border: 1px solid var(--color-border);
-  border-radius: 1rem;
-  background: var(--color-surface);
 }
 .seat-map__scroll {
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  padding-bottom: 0.5rem;
 }
 .seat-map__grid {
   display: grid;
-  gap: 1.4rem;
+  gap: 1.25rem;
   width: max-content;
   min-width: 100%;
-  padding: 1.75rem 0.65rem 0.75rem;
-  box-sizing: border-box;
+}
+.seat-map__hint {
+  margin-top: 0.75rem;
+  padding: 0.5625rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--plate-well);
+  box-shadow: var(--chamfer);
+  color: var(--cream-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
 }
 .seat-map__tooltip {
   position: absolute;
-  z-index: 2;
-  left: clamp(6.75rem, var(--x), calc(100% - 6.75rem));
-  width: 13rem;
-  max-width: 90%;
-  padding: 0.45rem 0.65rem;
-  transform: translate(-50%, calc(-100% - 0.35rem));
-  border-radius: 0.4rem;
-  background: var(--color-text);
-  color: var(--color-surface);
+  z-index: 5;
+  left: clamp(8.5rem, var(--x), calc(100% - 8.5rem));
+  white-space: nowrap;
+  padding: 0.3125rem 0.625rem;
+  transform: translate(-50%, calc(-100% - 0.5rem));
+  border-radius: var(--radius);
+  background: #111111;
+  color: var(--lime);
+  box-shadow: var(--chamfer-lime);
+  font: 700 0.75rem/1.4 var(--font-mono);
   text-align: center;
-  font-size: 0.8rem;
-  line-height: 1.4;
+  text-transform: uppercase;
   pointer-events: none;
 }
 </style>

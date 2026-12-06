@@ -2,34 +2,46 @@
 <script setup>
 import { CircleAlert } from '@lucide/vue'
 
-defineProps({ message: { type: String, required: true } })
+defineProps({
+  message: { type: String, required: true },
+  title: { type: String, default: 'Something went wrong' },
+  action: { type: String, default: 'Try again' },
+})
 const emit = defineEmits({ retry: () => true })
 </script>
 
 <template>
-  <div class="error-state panel" role="alert">
-    <p class="error-state__message">
-      <CircleAlert :size="20" aria-hidden="true" />
-      {{ message }}
-    </p>
-    <button type="button" class="button button--secondary" @click="emit('retry')">Try again</button>
+  <div class="error-state plate plate-pad cut-signal" role="alert">
+    <h2 class="error-state__title">
+      <CircleAlert :size="18" aria-hidden="true" />
+      {{ title }}
+    </h2>
+    <p class="muted">{{ message }}</p>
+    <button type="button" class="btn btn--signal" @click="emit('retry')">{{ action }}</button>
   </div>
 </template>
 
 <style scoped>
 .error-state {
   display: grid;
-  gap: var(--space-3);
+  gap: 0.625rem;
   justify-items: start;
+  max-width: 34rem;
 }
-.error-state__message {
+.error-state__title {
   display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--signal);
+  font-size: 1.25rem;
 }
-.error-state__message svg {
+.error-state__title svg {
   flex: none;
-  color: var(--color-danger);
-  margin-top: 0.15rem;
+}
+.error-state p {
+  font-size: 0.875rem;
+}
+.error-state .btn {
+  margin-top: 0.375rem;
 }
 </style>

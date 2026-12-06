@@ -7,12 +7,12 @@ const UNIQUE = Date.now().toString(36)
  * Open the first event, hold the last available seat, and arrive at checkout.
  * @param {import('@playwright/test').Page} page
  * @param {string} name Synthetic customer name.
- * @returns {Promise<{ eventPath: string, seatId: string }>} Where the seat was held.
+ * @returns {Promise<{ eventPath: string, seatId: string, bookingId: string }>} Where the seat was held.
  */
 async function holdSeat(page, name) {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await page.getByRole('link', { name: 'Choose seats' }).first().click()
+  await page.getByRole('link', { name: 'Select seats' }).first().click()
   await expect(page).toHaveURL(/\/events\/\d+$/)
   const eventPath = new URL(page.url()).pathname
 
@@ -33,12 +33,13 @@ async function holdSeat(page, name) {
   await page.getByRole('button', { name: 'Hold this seat' }).click()
   await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]{36}\/checkout$/)
   await expect(page.getByRole('timer', { name: 'Hold time remaining' })).toBeVisible()
-  return { eventPath, seatId }
+  const bookingId = new URL(page.url()).pathname.split('/')[2] ?? ''
+  return { eventPath, seatId, bookingId }
 }
 
 test('a customer pays with the approving test card and receives a ticket', async ({ page }) => {
   await holdSeat(page, 'Ada Example')
-  await page.getByLabel('Test card · approves').check()
+  await page.getByLabel('Approve · tok_visa').check()
   await page.getByRole('button', { name: /^Pay / }).click()
 
   await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]{36}$/)
@@ -57,7 +58,7 @@ test('a customer pays with the approving test card and receives a ticket', async
 
 test('a declined test card releases the seat for someone else', async ({ page }) => {
   const { eventPath, seatId } = await holdSeat(page, 'Grace Example')
-  await page.getByLabel('Test card · declines').check()
+  await page.getByLabel('Decline · tok_decline').check()
   await page.getByRole('button', { name: /^Pay / }).click()
 
   await expect(page.getByText('Payment was declined. Your seat has been released.')).toBeVisible()
@@ -67,4 +68,20 @@ test('a declined test card releases the seat for someone else', async ({ page })
     'data-state',
     'Available',
   )
+})
+
+test('My Tickets lists the bookings made in this tab with their live status', async ({ page }) => {
+  const { bookingId } = await holdSeat(page, 'Linus Example')
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'My Tickets' })
+    .click()
+
+  await expect(page).toHaveURL(/\/my-tickets$/)
+  const row = page.getByRole('listitem').filter({ hasText: bookingId })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('Pending', { exact: true })).toBeVisible()
+  await expect(row.getByText(/^Section .+ · Row .+ · Seat .+$/)).toBeVisible()
+  await row.getByRole('link', { name: /Complete checkout/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/bookings/${bookingId}/checkout$`))
 })

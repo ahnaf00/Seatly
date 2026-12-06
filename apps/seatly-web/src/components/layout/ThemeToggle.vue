@@ -12,27 +12,25 @@ const ui = useUiStore()
     :title="ui.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
     @click="ui.toggleTheme()"
   >
-    <Moon v-if="ui.theme === 'light'" :size="18" aria-hidden="true" />
-    <Sun v-else :size="18" aria-hidden="true" />
+    <Moon v-if="ui.theme === 'light'" :size="16" aria-hidden="true" />
+    <Sun v-else :size="16" aria-hidden="true" />
   </button>
 </template>
 <style scoped>
 .theme-toggle {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
-  border: 1px solid #736b78;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-ink-text);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--plate-well);
+  color: var(--cream);
+  box-shadow: var(--chamfer);
 }
 .theme-toggle:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-.theme-toggle:focus-visible {
-  outline-color: var(--color-accent);
+  color: var(--lime);
+  box-shadow: var(--chamfer-lime);
 }
 </style>

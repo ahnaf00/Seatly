@@ -1,4 +1,4 @@
-/* Collapse the page to the issued ticket, keeping the QR and reference sharp on paper. */
+/* Collapse the page to the issued pass, keeping the QR and reference sharp on paper. */
 @media print {
   @page {
     margin: 15mm;
@@ -7,7 +7,7 @@
     background: white !important;
     color: black;
   }
-  body:has(.ticket-card) :is(header, footer, nav, .ticket-actions) {
+  body:has(.ticket-card) :is(header, footer, nav, .ticket-actions, .back-link, .toast-host) {
     display: none !important;
   }
   :where(body, body *):has(.ticket-card) > :not(.ticket-card):not(:has(.ticket-card)) {
@@ -24,12 +24,22 @@
     box-shadow: none !important;
     background: white !important;
   }
+  /* Print the plate as black ink on white paper instead of a solid black card. */
   .ticket-card {
-    --color-surface: white;
+    --plate: #ffffff;
+    --plate-well: #ffffff;
+    --cream: #111111;
+    --cream-muted: #444444;
+    --line: #999999;
+    --lime: #111111;
+    --chamfer: none;
+    --chamfer-lime: none;
+    background: #ffffff !important;
+    color: #111111;
     width: 100%;
+    max-width: 32.5rem;
     break-inside: avoid;
-    border: 1px solid #514635;
-    box-shadow: none;
+    border: 1px solid #111111;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

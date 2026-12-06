@@ -1,4 +1,4 @@
-// Routes for the four customer screens. Views are lazy-loaded so the first page stays small.
+// Routes for the customer screens. Views are lazy-loaded so the first page stays small.
 import { createRouter, createWebHistory } from 'vue-router'
 import EventsView from '@/views/EventsView.vue'
 
@@ -28,6 +28,12 @@ const router = createRouter({
       component: () => import('@/views/BookingView.vue'),
       props: true,
       meta: { title: 'Your booking' },
+    },
+    {
+      path: '/my-tickets',
+      name: 'my-tickets',
+      component: () => import('@/views/MyTicketsView.vue'),
+      meta: { title: 'My Tickets' },
     },
     {
       path: '/:pathMatch(.*)*',

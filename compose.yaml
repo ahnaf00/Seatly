@@ -229,6 +229,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    environment:
+      # Shown as the environment badge; written to /config.json at start-up (local, dev or prod).
+      SEATLY_ENVIRONMENT: local
     ports:
       - "127.0.0.1:8095:8081"
     healthcheck:

@@ -1,8 +1,11 @@
-<!-- Present one issued admission ticket and manage the QR Blob's lifetime. -->
+<!-- The concert pass: booking details above a perforation, the QR and ticket reference below.
+     Until the ticket is issued the lower half shows the slot content (issuing, pending, stopped).
+     Owns the QR Blob URL's lifetime; the SVG is only ever rendered as an <img>. -->
 <script setup>
 import { ref, watch } from 'vue'
-import { Ticket as TicketIcon } from '@lucide/vue'
+import BookingStatusBadge from '@/components/booking/BookingStatusBadge.vue'
 import { datetime } from '@/utils/datetime.js'
+import { money } from '@/utils/money.js'
 import { svgObjectUrl } from '@/utils/download.js'
 import TicketQr from './TicketQr.vue'
 import TicketActions from './TicketActions.vue'
@@ -10,13 +13,17 @@ import TicketActions from './TicketActions.vue'
 /** @import { Ticket } from '@/types/ticket.js' */
 const props = defineProps({
   booking: { type: /** @type {import('vue').PropType<Booking>} */ (Object), required: true },
-  ticket: { type: /** @type {import('vue').PropType<Ticket>} */ (Object), required: true },
+  ticket: { type: /** @type {import('vue').PropType<Ticket | null>} */ (Object), default: null },
   seat: { type: String, required: true },
 })
 const url = ref('')
 watch(
-  () => props.ticket.qr_svg,
+  () => props.ticket?.qr_svg,
   (svg, _previous, onCleanup) => {
+    if (!svg) {
+      url.value = ''
+      return
+    }
     const current = svgObjectUrl(svg)
     url.value = current
     onCleanup(() => URL.revokeObjectURL(current))
@@ -27,16 +34,18 @@ watch(
 
 <template>
   <div class="ticket-delivery">
-    <article class="ticket-card" aria-label="Admission ticket">
-      <div class="ticket-card__main">
+    <article class="ticket-card plate" aria-labelledby="pass-title">
+      <div class="ticket-card__top">
         <div class="ticket-card__masthead">
-          <span class="ticket-card__mark"><TicketIcon :size="22" aria-hidden="true" /> Seatly</span>
-          <span>Admission ticket</span>
-        </div>
-        <h2>{{ booking.event_title }}</h2>
-        <dl>
           <div>
-            <dt>Performance</dt>
+            <span class="micro-label ticket-card__kicker">Seatly pass</span>
+            <h1 id="pass-title" tabindex="-1">{{ booking.event_title }}</h1>
+          </div>
+          <BookingStatusBadge :status="booking.status" />
+        </div>
+        <dl class="kv">
+          <div>
+            <dt>Starts</dt>
             <dd>
               <time :datetime="booking.event_starts_at">{{
                 datetime(booking.event_starts_at)
@@ -45,134 +54,120 @@ watch(
           </div>
           <div>
             <dt>Seat</dt>
-            <dd>{{ seat }}</dd>
+            <dd class="etch ticket-card__seat">{{ seat }}</dd>
+          </div>
+          <div>
+            <dt>Amount</dt>
+            <dd class="etch">{{ money(booking.amount_minor, booking.currency) }}</dd>
+          </div>
+          <div>
+            <dt>Booking ID</dt>
+            <dd class="mono ticket-card__id">{{ booking.id }}</dd>
           </div>
         </dl>
+        <slot name="progress" />
       </div>
-      <div class="ticket-card__stub">
-        <TicketQr :url="url" :reference="ticket.ticket_ref" />
-        <div>
-          <span class="ticket-card__label">Ticket reference</span
-          ><strong class="ticket-card__ref">{{ ticket.ticket_ref }}</strong>
-        </div>
+
+      <div class="ticket-card__perforation" aria-hidden="true"><span></span></div>
+
+      <div class="ticket-card__bottom">
+        <template v-if="ticket">
+          <TicketQr :url="url" :reference="ticket.ticket_ref" />
+          <div>
+            <span class="ticket-card__label">Ticket reference</span>
+            <strong class="ticket-card__ref">{{ ticket.ticket_ref }}</strong>
+          </div>
+        </template>
+        <slot v-else />
       </div>
     </article>
-    <TicketActions :url="url" :reference="ticket.ticket_ref" />
+    <TicketActions v-if="ticket && url" :url="url" :reference="ticket.ticket_ref" />
   </div>
 </template>
 
 <style scoped>
+.ticket-delivery {
+  max-width: 32.5rem;
+  margin-inline: auto;
+}
 .ticket-card {
-  --paper: #fff7df;
-  --print-ink: #29231d;
-  --print-muted: #5d5140;
-  --perforation: #988977;
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 28%);
-  background: var(--paper);
-  color: var(--print-ink);
-  border-radius: 0.7rem;
   overflow: hidden;
 }
-.ticket-card__main {
-  padding: clamp(1.15rem, 4vw, 2.5rem);
-  background: linear-gradient(130deg, #fffaf0 25%, #ffedbf);
+.ticket-card__top {
+  display: grid;
+  gap: 1rem;
+  padding: 1.375rem;
 }
 .ticket-card__masthead {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--perforation);
-  font-size: 0.8rem;
-  font-weight: 650;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
-.ticket-card__mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 1.1rem;
+.ticket-card__kicker {
+  margin-bottom: 0.25rem;
+  color: var(--lime);
 }
-.ticket-card h2 {
-  color: var(--print-ink);
-  margin: clamp(1.1rem, 3vw, 2rem) 0;
-  font-size: clamp(1.8rem, 5vw, 3.7rem);
-  line-height: 1.03;
-  letter-spacing: -0.055em;
+.ticket-card h1 {
+  color: var(--cream);
+  font-size: 1.375rem;
   overflow-wrap: anywhere;
 }
-.ticket-card dl {
-  display: grid;
-  gap: 0.7rem;
-  margin: 0;
+.ticket-card__seat {
+  color: var(--lime);
 }
-.ticket-card dt,
-.ticket-card__label {
-  display: block;
-  margin-bottom: 0.15rem;
-  color: var(--print-muted);
-  font-size: 0.78rem;
-  font-weight: 650;
+.ticket-card__id {
+  color: var(--cream-muted);
+  font-size: 0.75rem;
 }
-.ticket-card dd {
-  margin: 0;
-  font-size: 0.95rem;
-}
-.ticket-card__stub {
+.ticket-card__perforation {
   position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
-  gap: 0.9rem;
-  padding: 1rem;
-  border-left: 1px dashed var(--perforation);
-  text-align: center;
+  height: 1.25rem;
+  padding-inline: 1.125rem;
 }
-.ticket-card__stub::before,
-.ticket-card__stub::after {
+.ticket-card__perforation span {
+  width: 100%;
+  border-top: 2px dashed rgb(243 238 221 / 0.28);
+}
+.ticket-card__perforation::before,
+.ticket-card__perforation::after {
   content: '';
   position: absolute;
-  width: 1.2rem;
-  height: 1.2rem;
-  left: -0.6rem;
-  background: radial-gradient(circle, var(--color-surface) 60%, transparent 65%);
+  top: 50%;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  background: var(--ground-alt);
+  box-shadow: var(--chamfer);
+  transform: translateY(-50%);
 }
-.ticket-card__stub::before {
-  top: -0.6rem;
+.ticket-card__perforation::before {
+  left: -0.4375rem;
 }
-.ticket-card__stub::after {
-  bottom: -0.6rem;
+.ticket-card__perforation::after {
+  right: -0.4375rem;
+}
+.ticket-card__bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.125rem 1.375rem 1.5rem;
+  text-align: center;
+}
+.ticket-card__label {
+  display: block;
+  margin-bottom: 0.125rem;
+  color: var(--cream-muted);
+  font-size: 0.75rem;
 }
 .ticket-card__ref {
   display: block;
-  margin: 0 auto;
-  font-family: ui-monospace, monospace;
-  font-size: 0.88rem;
-  letter-spacing: 0.035em;
+  color: var(--lime);
+  font: 700 0.9375rem/1.4 var(--font-mono);
+  letter-spacing: 0.02em;
   overflow-wrap: anywhere;
-}
-@media (max-width: 35rem) {
-  .ticket-card {
-    grid-template-columns: 1fr;
-  }
-  .ticket-card__stub {
-    flex-direction: row;
-    border: 0;
-    border-top: 1px dashed var(--perforation);
-    text-align: left;
-  }
-  .ticket-card__stub::before,
-  .ticket-card__stub::after {
-    top: -0.6rem;
-    bottom: auto;
-  }
-  .ticket-card__stub::after {
-    left: auto;
-    right: -0.6rem;
-  }
 }
 </style>

@@ -4,6 +4,25 @@ import { ApiError } from './errors.js'
 
 export const REQUEST_TIMEOUT_MS = 15_000
 
+/** @type {Set<(reachable: boolean) => void>} */
+const reachabilityListeners = new Set()
+
+/**
+ * Observe whether API calls reach the server: true for any HTTP response, false for a network
+ * failure or timeout. Lets the header's API indicator reuse the app's own traffic.
+ * @param {(reachable: boolean) => void} listener
+ * @returns {() => void} Unsubscribe.
+ */
+export function onReachability(listener) {
+  reachabilityListeners.add(listener)
+  return () => reachabilityListeners.delete(listener)
+}
+
+/** @param {boolean} reachable */
+function reportReachability(reachable) {
+  for (const listener of reachabilityListeners) listener(reachable)
+}
+
 /**
  * @typedef {object} RequestOptions
  * @property {'GET' | 'POST'} [method]
@@ -79,6 +98,7 @@ export async function request(path, options = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
+    reportReachability(true)
     const retryAfterSeconds = parseRetryAfter(response.headers.get('Retry-After'))
     const data = await readJson(response)
 
@@ -100,6 +120,7 @@ export async function request(path, options = {}) {
   } catch (error) {
     if (error instanceof ApiError) throw error
     if (signal?.aborted) throw error
+    reportReachability(false)
     throw new ApiError({
       status: 0,
       title: timedOut ? 'Request timed out' : 'Network error',

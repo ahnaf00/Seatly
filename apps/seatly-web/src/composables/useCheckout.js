@@ -33,14 +33,17 @@ function wait(ms, signal) {
  * @returns {{
  *   pay: (cardToken: CardToken) => Promise<Booking | null>,
  *   paying: import('vue').Ref<boolean>,
+ *   retrying: import('vue').Ref<boolean>,
  *   outcome: import('vue').Ref<CheckoutOutcome>,
  *   message: import('vue').Ref<string | null>,
  *   lockedCard: import('vue').ComputedRef<CardToken | null>,
- * }} Payment state and the pay action.
+ * }} Payment state and the pay action. retrying is true while waiting to resend after a
+ *   temporary failure.
  */
 export function useCheckout(bookingId) {
   const session = useBookingSessionStore()
   const paying = ref(false)
+  const retrying = ref(false)
   /** @type {import('vue').Ref<CheckoutOutcome>} */
   const outcome = ref('idle')
   /** @type {import('vue').Ref<string | null>} */
@@ -97,7 +100,9 @@ export function useCheckout(bookingId) {
           const delay = busy
             ? (caught.retryAfterSeconds ?? 1) * 1_000
             : CHECKOUT_BACKOFF_MS[Math.min(tries - 1, CHECKOUT_BACKOFF_MS.length - 1)]
+          retrying.value = true
           await wait(delay, controller.signal)
+          retrying.value = false
         }
       }
     } catch {
@@ -105,8 +110,9 @@ export function useCheckout(bookingId) {
       return null
     } finally {
       paying.value = false
+      retrying.value = false
     }
   }
 
-  return { pay, paying, outcome, message, lockedCard }
+  return { pay, paying, retrying, outcome, message, lockedCard }
 }

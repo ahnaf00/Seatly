@@ -1,7 +1,6 @@
 <!-- Show the booking milestones and distinguish a terminal stop from future steps. -->
 <script setup>
 import { computed } from 'vue'
-import { Check, Minus, X } from '@lucide/vue'
 /** @import { BookingStatus } from '@/types/booking.js' */
 const props = defineProps({
   status: { type: /** @type {import('vue').PropType<BookingStatus>} */ (String), required: true },
@@ -26,71 +25,77 @@ function milestone(index) {
 <template>
   <ol class="timeline" aria-label="Booking progress">
     <li v-for="(stage, index) in stages" :key="stage" :data-state="milestone(index)">
-      <span class="timeline__marker">
-        <Check v-if="index < completed" :size="14" aria-hidden="true" />
-        <X v-else-if="stopped && index === completed" :size="14" aria-hidden="true" />
-        <Minus v-else :size="12" aria-hidden="true" />
-      </span>
-      <span
-        >{{ stage }}<small>{{ milestone(index) }}</small></span
-      >
+      <span class="timeline__dot" aria-hidden="true"></span>
+      <span class="timeline__stage">{{ stage }}</span>
+      <small class="timeline__state">{{ milestone(index) }}</small>
     </li>
   </ol>
 </template>
 
 <style scoped>
 .timeline {
-  list-style: none;
-  padding: 0;
-  margin: 1.25rem 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .timeline li {
-  display: grid;
-  justify-items: start;
   position: relative;
-  gap: 0.55rem;
-  font-weight: 650;
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 1.125rem;
+  font-size: 0.8125rem;
 }
-.timeline li:not(:last-child)::before {
+.timeline li::before {
   content: '';
   position: absolute;
-  top: 0.75rem;
-  left: 1.6rem;
-  right: 0.25rem;
-  border-top: 1px solid var(--color-border);
+  top: 0.3125rem;
+  left: 0.75rem;
+  right: -0.5rem;
+  border-top: 2px solid var(--line);
 }
-.timeline small {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.78rem;
-  font-weight: 450;
-  color: var(--color-muted);
+.timeline li:last-child::before {
+  display: none;
 }
-.timeline__marker {
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  width: 1.5rem;
-  height: 1.5rem;
-  display: grid;
-  place-items: center;
+.timeline__dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-sm);
+  background: var(--plate-well);
+  box-shadow: var(--chamfer-strong);
 }
-[data-state='Complete'] .timeline__marker {
-  color: var(--color-success);
-  border-color: currentColor;
+[data-state='Complete'] .timeline__dot {
+  background: var(--lime);
+  box-shadow: none;
 }
-[data-state='Declined'] .timeline__marker,
-[data-state='Hold expired'] .timeline__marker {
-  color: var(--color-danger);
-  border-color: currentColor;
+[data-state='Pending'] .timeline__dot {
+  background: var(--cream);
+  box-shadow: none;
+}
+:is([data-state='Declined'], [data-state='Hold expired']) .timeline__dot {
+  background: var(--signal);
+  box-shadow: none;
+}
+.timeline__stage {
+  color: var(--cream);
+  font-weight: 600;
+}
+.timeline__state {
+  color: var(--cream-muted);
+  font-size: 0.75rem;
+}
+:is([data-state='Declined'], [data-state='Hold expired']) .timeline__state {
+  color: var(--signal);
 }
 @media (max-width: 32rem) {
   .timeline {
     grid-template-columns: 1fr 1fr;
-    gap: 0.9rem;
+    row-gap: 0.875rem;
   }
   .timeline li::before {
     display: none;
