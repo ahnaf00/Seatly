@@ -1,7 +1,6 @@
 <!-- Collects a synthetic name and email, validates them inline, and asks to hold the seat. -->
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { LoaderCircle } from '@lucide/vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 
 // Limits mirror booking-service validation, so the server never rejects what we accept.
@@ -56,6 +55,7 @@ function submit() {
       autocomplete="name"
       placeholder="Ada Example"
       :maxlength="NAME_MAX"
+      :disabled="submitting"
       :error="visibleError('name')"
       @blur="touched.name = true"
     />
@@ -66,6 +66,7 @@ function submit() {
       autocomplete="email"
       placeholder="ada@example.test"
       :maxlength="EMAIL_MAX"
+      :disabled="submitting"
       :error="visibleError('email')"
       @blur="touched.email = true"
     />
@@ -73,9 +74,10 @@ function submit() {
       Demo only: use made-up details. Seatly runs on synthetic data.
     </p>
     <p v-if="error" class="field-error" role="alert">{{ error }}</p>
-    <button type="submit" class="button" :disabled="disabled || submitting">
-      <LoaderCircle v-if="submitting" class="hold-form__spinner" :size="18" aria-hidden="true" />
+    <button type="submit" class="btn btn--block" :disabled="disabled || submitting">
+      <span v-if="submitting" class="spinner" aria-hidden="true"></span>
       {{ submitting ? 'Holding your seat…' : 'Hold this seat' }}
+      <span v-if="!submitting" aria-hidden="true">→</span>
     </button>
   </form>
 </template>
@@ -83,17 +85,9 @@ function submit() {
 <style scoped>
 .hold-form {
   display: grid;
-  gap: var(--space-3);
+  gap: 0.875rem;
 }
 .hold-form__note {
-  font-size: 0.85rem;
-}
-.hold-form__spinner {
-  animation: spin 900ms linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
+  font-size: 0.8125rem;
 }
 </style>

@@ -1,4 +1,5 @@
-<!-- Choose a synthetic payment outcome; the selection locks when checkout starts. -->
+<!-- Choose a synthetic payment outcome as two selectable tiles; the choice locks when checkout
+     starts. Native radio buttons keep it keyboard- and screen-reader-friendly. -->
 <script setup>
 import { useId } from 'vue'
 import { CreditCard, LockKeyhole } from '@lucide/vue'
@@ -13,10 +14,20 @@ const emit = defineEmits({
     value === 'tok_visa' || value === 'tok_decline',
 })
 const group = useId()
-/** @type {ReadonlyArray<{ label: string, token: CardToken }>} */
+/** @type {ReadonlyArray<{ label: string, hint: string, tag: string, token: CardToken }>} */
 const cards = [
-  { label: 'Test card · approves', token: 'tok_visa' },
-  { label: 'Test card · declines', token: 'tok_decline' },
+  {
+    label: 'Approve · tok_visa',
+    hint: 'Authorises the mock charge',
+    tag: 'Pass',
+    token: 'tok_visa',
+  },
+  {
+    label: 'Decline · tok_decline',
+    hint: 'Simulates a declined payment (402)',
+    tag: '402',
+    token: 'tok_decline',
+  },
 ]
 /** @param {CardToken} token */
 function select(token) {
@@ -26,22 +37,30 @@ function select(token) {
 
 <template>
   <fieldset class="mock-card" :disabled="locked">
-    <legend>Mock payment method</legend>
+    <legend class="sr-only">Mock payment method</legend>
     <label
       v-for="card in cards"
       :key="card.token"
       class="mock-card__option"
+      :data-token="card.token"
       :class="{ 'mock-card__option--selected': modelValue === card.token }"
     >
-      <CreditCard aria-hidden="true" :size="20" />
-      <span>{{ card.label }}</span>
       <input
+        class="mock-card__input"
         type="radio"
         :name="group"
         :value="card.token"
         :checked="modelValue === card.token"
         @change="select(card.token)"
       />
+      <CreditCard class="mock-card__icon" aria-hidden="true" :size="18" />
+      <span class="mock-card__text">
+        <span class="etch mock-card__label">{{ card.label }}</span>
+        <span class="mock-card__hint">{{ card.hint }}</span>
+      </span>
+      <span class="tag" :class="card.token === 'tok_visa' ? 'tag--lime' : 'tag--signal'">{{
+        card.tag
+      }}</span>
     </label>
     <p class="mock-card__note">Demo payment. No real card is charged.</p>
     <p v-if="locked" class="mock-card__note">
@@ -53,52 +72,82 @@ function select(token) {
 <style scoped>
 .mock-card {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.625rem;
   padding: 0;
   margin: 0;
   border: 0;
-}
-.mock-card legend {
-  margin-bottom: 0.7rem;
-  color: var(--color-text);
-  font-weight: 700;
+  min-width: 0;
 }
 .mock-card__option {
+  position: relative;
   display: flex;
-  gap: 0.8rem;
   align-items: center;
-  min-height: 3.1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.55rem;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius);
+  background: var(--plate-well);
+  color: var(--cream);
+  box-shadow: var(--chamfer);
   cursor: pointer;
+  transition:
+    box-shadow var(--motion),
+    background-color var(--motion);
 }
-.mock-card__option--selected {
-  border-color: currentColor;
-  background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+/* The native radio covers the whole tile, invisible but clickable and focusable. */
+.mock-card__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
-.mock-card__option:focus-within {
-  outline: 2px solid var(--color-text);
+.mock-card__option:hover {
+  box-shadow: var(--chamfer-strong);
+}
+.mock-card__option--selected,
+.mock-card__option--selected:hover {
+  background: var(--lime-wash);
+  box-shadow: var(--chamfer-lime);
+}
+.mock-card__option:has(input:focus-visible) {
+  outline: 2px solid var(--lime);
   outline-offset: 2px;
 }
-.mock-card__option span {
+.mock-card__icon {
+  flex: none;
+  color: var(--lime);
+}
+[data-token='tok_decline'] .mock-card__icon {
+  color: var(--signal);
+}
+.mock-card__text {
+  display: grid;
   flex: 1;
+  gap: 0.125rem;
 }
-.mock-card__option input {
-  margin: 0;
-  width: 1.05rem;
-  height: 1.05rem;
-  accent-color: var(--color-text);
+.mock-card__label {
+  font-size: 0.875rem;
+  text-transform: none;
 }
-.mock-card:disabled label {
+.mock-card__hint {
+  color: var(--cream-muted);
+  font-size: 0.75rem;
+}
+.mock-card:disabled .mock-card__option {
   cursor: default;
+  opacity: 0.6;
+}
+.mock-card:disabled .mock-card__option--selected {
+  opacity: 1;
 }
 .mock-card__note {
-  color: var(--color-muted);
   display: flex;
-  gap: 0.4rem;
   align-items: center;
-  margin: 0.25rem 0 0;
-  font-size: 0.875rem;
+  gap: 0.4rem;
+  color: var(--cream-muted);
+  font-size: 0.8125rem;
 }
 </style>

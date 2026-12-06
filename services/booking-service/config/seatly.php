@@ -16,4 +16,6 @@ return [
     'timeout' => (float) env('DOWNSTREAM_TIMEOUT', 3),
     'retries' => (int) env('DOWNSTREAM_RETRIES', 2),
     'backoff_ms' => (int) env('DOWNSTREAM_BACKOFF_MS', 200),
+    // Shared secret for /api/admin/*. Empty or shorter than 32 characters disables the admin API.
+    'admin_token' => (string) env('ADMIN_API_TOKEN', ''),
 ];

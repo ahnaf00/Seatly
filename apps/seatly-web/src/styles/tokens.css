@@ -1,49 +1,80 @@
-/* Theme, typography, spacing and interaction primitives for the House Lights identity. */
+/* Machine-plate design tokens: a sage ground carrying black machined plates, lime for actions
+   and focus, signal orange for limits (held, expired, declined, errors). Radius is capped at 3px.
+   Contrast (WCAG 2.1 AA): cream on plate 17:1, lime on plate 14:1, signal on plate 5.8:1,
+   ink on ground 11:1. Signal orange is used on plates only, never as text on the ground. */
 :root {
-  color-scheme: light dark;
-  --color-page: light-dark(#f7f6f2, #17161b);
-  --color-surface: light-dark(#fffefa, #232129);
-  --color-surface-alt: light-dark(#f0eee8, #302d36);
-  --color-text: light-dark(#262329, #fbf7ee);
-  --color-muted: light-dark(#59565d, #c0bbc5);
-  --color-border: light-dark(#d4d0c8, #56515d);
-  --color-border-strong: light-dark(#77727b, #a29aa8);
-  --color-accent: #f6c66c;
-  --color-accent-hover: #ffda90;
-  --color-on-accent: #272017;
-  --color-focus: light-dark(#825610, #ffdc8d);
-  --color-success: light-dark(#226749, #97dfb7);
-  --color-danger: light-dark(#9a3131, #ffa6a0);
-  --color-seat-available: light-dark(#42705a, #9edbbb);
-  --color-seat-held: light-dark(#926417, #ebc57e);
-  --color-seat-sold: light-dark(#696570, #b0a9b8);
-  --color-ink: #201f25;
-  --color-ink-text: #fffaf1;
-  --font-display: 'Fraunces Variable', Georgia, serif;
-  --font-body: 'Manrope Variable', Arial, sans-serif;
-  --font-mono: ui-monospace, Consolas, monospace;
-  --space-1: 0.375rem;
-  --space-2: 0.75rem;
-  --space-3: 1rem;
-  --space-4: 1.5rem;
-  --space-5: 2rem;
-  --space-6: 3rem;
-  --radius-sm: 0.375rem;
-  --radius: 0.75rem;
-  --shadow: 0 6px 18px rgb(30 25 37 / 0.08);
-  --motion: 180ms;
-  --shell-width: 78rem;
-  --gutter: clamp(1rem, 5vw, 4.5rem);
+  color-scheme: light;
+
+  /* Page ground and the text that sits directly on it. */
+  --ground: #ccd3ba;
+  --ground-alt: #c3ccae;
+  --ink: #111111;
+  --ink-muted: #3a3f33;
+  --rule: rgb(17 17 17 / 0.16);
+
+  /* Plates and the text on them. */
+  --plate: #111111;
+  --plate-well: #181818;
+  --plate-pulse: #262626;
+  --plate-hover: #1d1d1d;
+  --cream: #f3eedd;
+  --cream-muted: rgb(243 238 221 / 0.74);
+  --cream-faint: rgb(243 238 221 / 0.46);
+  --line: rgb(243 238 221 / 0.16);
+
+  /* Signals. */
+  --lime: #b7f03e;
+  --lime-wash: #1a2112;
+  --signal: #f0622a;
+  --signal-wash: #211410;
+  --on-lime: #111111;
+
+  /* Machined edges instead of borders and shadows. */
+  --chamfer: inset 0 0 0 1px rgb(243 238 221 / 0.16);
+  --chamfer-strong: inset 0 0 0 1px rgb(243 238 221 / 0.34);
+  --chamfer-lime: inset 0 0 0 1px var(--lime);
+  --chamfer-signal: inset 0 0 0 1px var(--signal);
+
+  /* Focus ring: ink on the ground, lime on plates (set by .plate). */
+  --focus: var(--ink);
+
+  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --font-sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --radius: 3px;
+  --radius-sm: 2px;
+  --motion: 160ms;
+  --shell-width: 77.5rem;
+  --gutter: clamp(1rem, 4vw, 1.5rem);
+  --header-height: 3.75rem;
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-}
+/* Dark ground: the same plates on a near-black field. */
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --ground: #13150f;
+  --ground-alt: #191c14;
+  --ink: #f3eedd;
+  --ink-muted: rgb(243 238 221 / 0.74);
+  --rule: rgb(243 238 221 / 0.14);
+  --plate: #1b1c18;
+  --plate-well: #222320;
+  --plate-pulse: #2e2f2a;
+  --plate-hover: #262723;
 }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
+    --ground: #13150f;
+    --ground-alt: #191c14;
+    --ink: #f3eedd;
+    --ink-muted: rgb(243 238 221 / 0.74);
+    --rule: rgb(243 238 221 / 0.14);
+    --plate: #1b1c18;
+    --plate-well: #222320;
+    --plate-pulse: #2e2f2a;
+    --plate-hover: #262723;
   }
 }

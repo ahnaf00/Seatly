@@ -1,8 +1,9 @@
-<!-- Booking status: badge, progress timeline, and the ticket once the worker has issued it. -->
+<!-- The pass (FR-WEB-06): booking status, progress, and the ticket once the worker has issued it.
+     While the worker answers 202 the pass shows an issuing state and keeps polling. -->
 <script setup>
 import { computed } from 'vue'
+import { ArrowLeft } from '@lucide/vue'
 import TicketCard from '@/components/ticket/TicketCard.vue'
-import BookingStatusBadge from '@/components/booking/BookingStatusBadge.vue'
 import StatusTimeline from '@/components/booking/StatusTimeline.vue'
 import BaseEmptyState from '@/components/base/BaseEmptyState.vue'
 import BaseErrorState from '@/components/base/BaseErrorState.vue'
@@ -25,110 +26,125 @@ const holdMinutes = computed(() => {
 </script>
 
 <template>
-  <div class="container booking-page">
-    <BaseEmptyState
-      v-if="!hasAccess"
-      :heading-level="1"
-      title="This booking can only be viewed in the browser tab where it was made"
-      message="For your security, the booking key stays in that tab. Start a new booking here if you need one."
-    >
-      <RouterLink to="/" class="button">Browse events</RouterLink>
-    </BaseEmptyState>
-
-    <BaseErrorState v-else-if="error && !booking" :message="error" @retry="refresh()" />
-
-    <div v-else-if="!booking" aria-busy="true">
-      <h1 class="sr-only" tabindex="-1">Loading booking</h1>
-      <div class="skeleton booking-page__skeleton" />
-    </div>
-
-    <template v-else>
-      <header class="booking-page__heading">
-        <h1 tabindex="-1">Your booking</h1>
-        <BookingStatusBadge :status="booking.status" />
-      </header>
-      <StatusTimeline :status="booking.status" :issued="ticket.ticket.value !== null" />
-
-      <div v-if="booking.status === 'PENDING'" class="panel booking-page__notice">
-        <p>Your seat is held but not paid yet.</p>
-        <RouterLink :to="{ name: 'checkout', params: { bookingId } }" class="button">
-          Continue to payment
-        </RouterLink>
-      </div>
-
-      <div v-else-if="booking.status === 'FAILED'" class="panel booking-page__notice" role="alert">
-        <p class="booking-page__problem">Payment was declined. Your seat has been released.</p>
-        <RouterLink :to="`/events/${booking.event_id}`" class="button"
-          >Choose another seat</RouterLink
+  <div class="booking-page">
+    <section class="band band--alt band--fill">
+      <div class="container band__inner">
+        <RouterLink to="/my-tickets" class="back-link"
+          ><ArrowLeft :size="14" aria-hidden="true" /> My Tickets</RouterLink
         >
-      </div>
 
-      <div v-else-if="booking.status === 'EXPIRED'" class="panel booking-page__notice" role="alert">
-        <p class="booking-page__problem">
-          {{
-            holdMinutes
-              ? `Your hold expired after ${holdMinutes} minutes.`
-              : 'Your hold expired before payment.'
-          }}
-          The seat has been released.
-        </p>
-        <RouterLink :to="`/events/${booking.event_id}`" class="button"
-          >Choose another seat</RouterLink
+        <BaseEmptyState
+          v-if="!hasAccess"
+          :heading-level="1"
+          tag="Other tab"
+          title="This booking can only be viewed in the browser tab where it was made"
+          message="For your security, the booking key stays in that tab. Start a new booking here if you need one."
         >
-      </div>
+          <RouterLink to="/" class="btn">Browse events</RouterLink>
+        </BaseEmptyState>
 
-      <template v-else>
+        <BaseErrorState v-else-if="error && !booking" :message="error" @retry="refresh()" />
+
+        <div v-else-if="!booking" class="booking-page__loading plate" aria-busy="true">
+          <h1 class="sr-only" tabindex="-1">Loading booking</h1>
+          <div class="pulse booking-page__skeleton" />
+        </div>
+
         <TicketCard
-          v-if="ticket.ticket.value"
+          v-else
           :booking="booking"
           :ticket="ticket.ticket.value"
           :seat="seatName || 'Finding your seat…'"
-        />
-        <BaseErrorState
-          v-else-if="ticket.error.value"
-          :message="ticket.error.value"
-          @retry="refresh()"
-        />
-        <div v-else class="booking-page__issuing" role="status">
-          <div class="skeleton booking-page__ticket-skeleton" aria-hidden="true" />
-          <p>Payment confirmed. Issuing your ticket…</p>
-        </div>
-      </template>
-    </template>
+        >
+          <template #progress>
+            <StatusTimeline :status="booking.status" :issued="ticket.ticket.value !== null" />
+          </template>
+
+          <div v-if="booking.status === 'PENDING'" class="booking-page__state">
+            <p class="etch booking-page__state-title">Seat held · not paid yet</p>
+            <p class="muted">Complete payment before the hold runs out to receive your pass.</p>
+            <RouterLink :to="{ name: 'checkout', params: { bookingId } }" class="btn">
+              Continue to payment
+            </RouterLink>
+          </div>
+
+          <div v-else-if="booking.status === 'FAILED'" class="booking-page__state" role="alert">
+            <p class="etch booking-page__state-title booking-page__state-title--signal">
+              No pass issued · payment declined
+            </p>
+            <p class="muted">Payment was declined. Your seat has been released.</p>
+            <RouterLink :to="`/events/${booking.event_id}`" class="btn btn--signal"
+              >Choose another seat</RouterLink
+            >
+          </div>
+
+          <div v-else-if="booking.status === 'EXPIRED'" class="booking-page__state" role="alert">
+            <p class="etch booking-page__state-title booking-page__state-title--signal">
+              Pass void · hold expired
+            </p>
+            <p class="muted">
+              {{
+                holdMinutes
+                  ? `Your hold expired after ${holdMinutes} minutes.`
+                  : 'Your hold expired before payment.'
+              }}
+              The seat has been released.
+            </p>
+            <RouterLink :to="`/events/${booking.event_id}`" class="btn btn--signal"
+              >Choose another seat</RouterLink
+            >
+          </div>
+
+          <BaseErrorState
+            v-else-if="ticket.error.value"
+            title="Ticket not ready"
+            :message="ticket.error.value"
+            @retry="refresh()"
+          />
+
+          <div v-else class="booking-page__state" role="status">
+            <span class="spinner spinner--lg booking-page__spinner" aria-hidden="true"></span>
+            <p class="etch booking-page__state-title">Issuing your ticket…</p>
+            <p class="muted">Payment confirmed. Your QR code appears here in a few seconds.</p>
+          </div>
+        </TicketCard>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
 .booking-page {
-  display: grid;
-  gap: clamp(1rem, 2.5vw, 1.6rem);
-  padding-block: clamp(1.6rem, 3.5vw, 3rem) clamp(2.5rem, 5vw, 4.5rem);
-}
-.booking-page__heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.8rem 1.2rem;
+  flex: 1;
+  flex-direction: column;
 }
-.booking-page__notice {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-.booking-page__problem {
-  color: var(--color-danger);
-  font-weight: 650;
-}
-.booking-page__issuing {
-  display: grid;
-  gap: var(--space-2);
-  color: var(--color-muted);
-}
-.booking-page__ticket-skeleton {
-  min-height: 15rem;
-  border-radius: 0.7rem;
+.booking-page__loading {
+  max-width: 32.5rem;
+  margin-inline: auto;
+  padding: 1.375rem;
 }
 .booking-page__skeleton {
-  min-height: 18rem;
+  min-height: 22rem;
+}
+.booking-page__state {
+  display: grid;
+  justify-items: center;
+  gap: 0.625rem;
+  padding-block: 0.75rem;
+}
+.booking-page__state .muted {
+  max-width: 34ch;
+  font-size: 0.8125rem;
+}
+.booking-page__state-title {
+  color: var(--lime);
+  font-size: 0.875rem;
+}
+.booking-page__state-title--signal {
+  color: var(--signal);
+}
+.booking-page__spinner {
+  color: var(--lime);
 }
 </style>

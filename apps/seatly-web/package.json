@@ -18,8 +18,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/fraunces": "5.3.0",
-    "@fontsource-variable/manrope": "5.3.0",
+    "@fontsource-variable/ibm-plex-sans": "5.3.0",
+    "@fontsource/anton": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
     "@lucide/vue": "1.87.0",
     "pinia": "4.1.0",
     "vue": "3.5.47",

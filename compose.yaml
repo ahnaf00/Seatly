@@ -45,6 +45,8 @@ services:
       SESSION_DRIVER: ${SESSION_DRIVER}
       CACHE_STORE: ${CACHE_STORE}
       QUEUE_CONNECTION: ${QUEUE_CONNECTION}
+      # Empty or unset disables /api/admin/* (503). See .env.example.
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
     volumes:
       - ./services/event-service:/app
     ports:
@@ -106,6 +108,7 @@ services:
       DOWNSTREAM_TIMEOUT: ${BOOKINGS_TIMEOUT:-3}
       DOWNSTREAM_RETRIES: ${BOOKINGS_RETRIES:-2}
       DOWNSTREAM_BACKOFF_MS: ${BOOKINGS_BACKOFF_MS:-200}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
     volumes:
       - ./services/booking-service:/app
     ports:
@@ -226,6 +229,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    environment:
+      # Shown as the environment badge; written to /config.json at start-up (local, dev or prod).
+      SEATLY_ENVIRONMENT: local
     ports:
       - "127.0.0.1:8095:8081"
     healthcheck:

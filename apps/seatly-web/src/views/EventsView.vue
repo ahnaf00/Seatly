@@ -1,191 +1,245 @@
-<!-- The programme pairs a stage-light masthead with the live, date-ordered catalogue. -->
+<!-- The catalogue (FR-WEB-01): hero with instant search and filters, then the on-sale events. -->
 <script setup>
-import { CalendarDays } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
+import { Search } from '@lucide/vue'
 import EventGrid from '@/components/events/EventGrid.vue'
+import BaseEmptyState from '@/components/base/BaseEmptyState.vue'
+import BaseErrorState from '@/components/base/BaseErrorState.vue'
 import { useEvents } from '@/composables/useEvents.js'
+import { useAvailability } from '@/composables/useAvailability.js'
+
+/** @typedef {'all' | 'upcoming' | 'available'} Filter */
 
 const { data, loading, error, refresh } = useEvents()
+const availability = useAvailability()
+
+const query = ref('')
+/** @type {import('vue').Ref<Filter>} */
+const filter = ref('all')
+const filters = /** @type {const} */ ([
+  { value: 'all', label: 'All' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'available', label: 'Available' },
+])
+
+// "Available" needs every event's seat count, not only the ones scrolled into view.
+watch([filter, data], ([current, events]) => {
+  if (current === 'available') for (const event of events ?? []) availability.ensure(event.id)
+})
+
+const shown = computed(() => {
+  const needle = query.value.trim().toLowerCase()
+  const now = Date.now()
+  return (data.value ?? []).filter((event) => {
+    const haystack = `${event.title} ${event.venue.name} ${event.venue.city}`.toLowerCase()
+    if (needle && !haystack.includes(needle)) return false
+    if (filter.value === 'upcoming') return Date.parse(event.starts_at) > now
+    if (filter.value === 'available') {
+      const seats = availability.byEvent[event.id]
+      // Keep an event while its count is loading or unknown; hide it only when known sold out.
+      return !(seats?.state === 'ready' && seats.available === 0)
+    }
+    return true
+  })
+})
+
+function reset() {
+  query.value = ''
+  filter.value = 'all'
+}
 </script>
+
 <template>
-  <div class="programme">
-    <div class="programme__masthead">
-      <div class="container programme__hero">
-        <div class="programme__intro">
-          <h1 tabindex="-1">The event <em>programme.</em></h1>
-          <p>Choose a performance, explore the seat map and reserve your place.</p>
+  <div class="events-page">
+    <section class="band">
+      <div class="container band__inner events-page__hero">
+        <div>
+          <span class="micro-label">Direct hall allocation</span>
+          <h1 class="display" tabindex="-1">Claim your seat in the room.</h1>
+          <p class="lede">
+            Pick a performance, inspect the live seat map, and hold an exact seat while you pay.
+          </p>
         </div>
-        <svg
-          class="programme__art"
-          viewBox="0 0 570 260"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <defs>
-            <radialGradient id="stage-glow" cx="64%" cy="96%" r="79%">
-              <stop stop-color="#e8a04c" stop-opacity=".36" />
-              <stop offset="1" stop-color="#e8a04c" stop-opacity="0" />
-            </radialGradient>
-            <linearGradient id="stage-beam" x1="0" y1="0" x2="1" y2="1">
-              <stop stop-color="#ffe3a0" stop-opacity=".45" />
-              <stop offset="1" stop-color="#e7b972" stop-opacity="0" />
-            </linearGradient>
-            <linearGradient id="stage-rails">
-              <stop stop-color="#a77d56" stop-opacity=".04" />
-              <stop offset=".5" stop-color="#ebc98b" stop-opacity=".75" />
-              <stop offset="1" stop-color="#8c6854" stop-opacity=".2" />
-            </linearGradient>
-          </defs>
-          <rect width="570" height="260" fill="url(#stage-glow)" />
-          <g stroke="url(#stage-rails)" stroke-width=".8">
-            <path
-              v-for="line in 29"
-              :key="line"
-              :d="`M${20 + line * 5} -20 C${180 + line * 4} 6 ${153 + line * 3} 143 ${405 + line * 4} 239`"
+        <div class="events-page__controls">
+          <div class="events-page__search">
+            <Search :size="15" aria-hidden="true" />
+            <label for="event-search" class="sr-only">Search events by title or venue</label>
+            <input
+              id="event-search"
+              v-model="query"
+              type="search"
+              class="input input--on-ground"
+              placeholder="Search title or venue…"
+              autocomplete="off"
             />
-          </g>
-          <path d="M389 -15 222 242 408 223Z" fill="url(#stage-beam)" />
-          <path d="M511 -12 322 225 494 225Z" fill="url(#stage-beam)" opacity=".72" />
-          <g transform="rotate(-10 342 226)" stroke="url(#stage-rails)">
-            <ellipse
-              v-for="ring in 11"
-              :key="ring"
-              cx="346"
-              cy="225"
-              :rx="80 + ring * 18"
-              :ry="11 + ring * 4.5"
-            />
-          </g>
-        </svg>
+          </div>
+          <div class="pill-row" role="group" aria-label="Filter events">
+            <button
+              v-for="option in filters"
+              :key="option.value"
+              type="button"
+              class="pill"
+              :aria-pressed="filter === option.value"
+              @click="filter = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
-    <section class="container programme__list" aria-labelledby="upcoming-heading">
-      <div class="programme__list-heading">
-        <h2 id="upcoming-heading">Upcoming events</h2>
-        <p v-if="data?.length">
-          <CalendarDays :size="16" aria-hidden="true" />{{ data.length }}
-          {{ data.length === 1 ? 'event' : 'events' }}
-        </p>
-      </div>
-      <div v-if="loading && !data" class="programme__placeholders" aria-busy="true">
-        <span class="sr-only" role="status">Loading events</span>
-        <div
-          v-for="item in 3"
-          :key="item"
-          class="programme__placeholder skeleton"
-          aria-hidden="true"
+    </section>
+
+    <section class="band band--alt band--fill" aria-labelledby="on-sale-heading">
+      <div class="container band__inner">
+        <div class="events-page__heading">
+          <h2 id="on-sale-heading">On sale</h2>
+          <span v-if="data" class="tag" role="status">{{ shown.length }} showing</span>
+        </div>
+
+        <div v-if="loading && !data" class="events-page__skeletons" aria-busy="true">
+          <span class="sr-only" role="status">Loading events</span>
+          <div v-for="item in 3" :key="item" class="plate events-page__skeleton" aria-hidden="true">
+            <div class="events-page__skeleton-head">
+              <div class="pulse events-page__skeleton-date" />
+              <div class="events-page__skeleton-lines">
+                <div class="pulse events-page__skeleton-line" />
+                <div class="pulse events-page__skeleton-line events-page__skeleton-line--short" />
+              </div>
+            </div>
+            <div class="pulse events-page__skeleton-bar" />
+            <div class="pulse events-page__skeleton-action" />
+          </div>
+        </div>
+
+        <BaseErrorState
+          v-else-if="error && !data"
+          title="Catalogue unavailable"
+          :message="error"
+          action="Retry catalogue"
+          @retry="refresh()"
         />
-      </div>
-      <div v-else-if="error" class="panel stack programme__feedback">
-        <p role="alert">{{ error }}</p>
-        <button type="button" class="button" @click="refresh()">Try again</button>
-      </div>
-      <EventGrid v-else-if="data?.length" :events="data" />
-      <div v-else class="panel stack programme__feedback">
-        <h3>No events on sale</h3>
-        <p class="muted">Check back for upcoming performances.</p>
-        <button type="button" class="button button--secondary" @click="refresh()">
-          Refresh events
-        </button>
+
+        <BaseEmptyState
+          v-else-if="data && data.length === 0"
+          title="No events on sale"
+          message="Check back soon for upcoming performances."
+        >
+          <button type="button" class="btn" @click="refresh()">Refresh events</button>
+        </BaseEmptyState>
+
+        <BaseEmptyState
+          v-else-if="data && shown.length === 0"
+          title="No matching performances"
+          message="Clear your search or reset the filter to see every event on sale."
+        >
+          <button type="button" class="btn" @click="reset">Reset filters</button>
+        </BaseEmptyState>
+
+        <EventGrid
+          v-else-if="data"
+          :events="shown"
+          :availability="availability.byEvent"
+          @visible="availability.ensure"
+        />
       </div>
     </section>
   </div>
 </template>
+
 <style scoped>
-.programme__masthead {
-  color: #fff9ed;
-  background: #27232c;
+.events-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.events-page__hero {
+  display: grid;
+  gap: 1.25rem;
+}
+.events-page__hero .micro-label {
+  margin-bottom: 0.5rem;
+}
+.events-page__hero .lede {
+  margin-top: 0.625rem;
+}
+.events-page__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.events-page__search {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 27.5rem;
+}
+.events-page__search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  color: var(--lime);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.events-page__search .input {
+  padding-left: 2.375rem;
+}
+.events-page__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.events-page__skeletons {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 45rem) {
+  .events-page__skeletons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 67.5rem) {
+  .events-page__skeletons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.events-page__skeleton {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0;
   overflow: hidden;
 }
-.programme__hero {
-  position: relative;
+.events-page__skeleton-head {
   display: flex;
-  align-items: center;
-  min-height: clamp(13rem, 20vw, 17rem);
+  gap: 0.75rem;
 }
-.programme__intro {
-  position: relative;
-  z-index: 1;
-  padding: clamp(2.1rem, 4vw, 3.7rem) 0;
+.events-page__skeleton-date {
+  width: 3.375rem;
+  height: 3.5rem;
 }
-.programme h1 {
-  max-width: 16ch;
-  font-size: clamp(3rem, 6.2vw, 5.8rem);
-  line-height: 1;
-  font-weight: 470;
-}
-.programme h1 em {
-  display: inline;
-  color: #f4cd87;
-  font-weight: 450;
-}
-.programme h1:focus-visible {
-  outline-color: var(--color-accent);
-}
-.programme__intro p {
-  max-width: 40ch;
-  margin-top: 1rem;
-  color: #ded7d8;
-  font-size: clamp(0.98rem, 1.3vw, 1.1rem);
-}
-.programme__art {
-  position: absolute;
-  right: calc(-1 * var(--gutter));
-  bottom: 0;
-  height: 100%;
-  width: 51%;
-  max-width: none;
-}
-.programme__list {
-  padding-block: clamp(1.8rem, 3.7vw, 3.2rem) clamp(2.5rem, 5vw, 4.5rem);
-}
-.programme__list-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  margin-bottom: clamp(1rem, 2vw, 1.6rem);
-}
-.programme__list-heading h2 {
-  font-size: clamp(1.8rem, 2.8vw, 2.65rem);
-}
-.programme__list-heading p {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.48rem;
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-.programme__placeholders {
+.events-page__skeleton-lines {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 1.5rem;
+  flex: 1;
+  gap: 0.5rem;
+  align-content: start;
 }
-.programme__placeholder {
-  min-height: 18rem;
+.events-page__skeleton-line {
+  height: 1.25rem;
+  width: 72%;
 }
-.programme__feedback {
-  justify-items: start;
+.events-page__skeleton-line--short {
+  height: 0.875rem;
+  width: 54%;
 }
-@media (max-width: 45rem) {
-  .programme__intro {
-    max-width: 80%;
-  }
-  .programme__art {
-    right: -16%;
-    width: 70%;
-    opacity: 0.66;
-  }
+.events-page__skeleton-bar {
+  height: 1.375rem;
 }
-@media (max-width: 30rem) {
-  .programme__intro {
-    max-width: 91%;
-  }
-  .programme__art {
-    right: -42%;
-    width: 100%;
-    opacity: 0.42;
-  }
+.events-page__skeleton-action {
+  height: 2.75rem;
+  margin-inline: -1.25rem;
+  border-radius: 0;
 }
 </style>

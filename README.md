@@ -100,6 +100,12 @@ The management listener is available at `http://127.0.0.1:8081/health`. PostgreS
 
 Open the app at http://localhost:8088. The `ingress` container routes `/api/events` and `/api/bookings` to the services and everything else to `seatly-web`, as the Kubernetes ingress will. For UI work with hot reload, run `npm run dev` in `apps/seatly-web` instead (http://localhost:5173).
 
+### Admin Control Center
+
+The admin panel at http://localhost:8088/admin needs `ADMIN_API_TOKEN` in the root `.env` (64 hex characters from a secure generator such as `openssl rand -hex 32`; see `.env.example`). Compose passes it to event-service and booking-service; leaving it empty disables `/api/admin/*` with 503. Sign in with the same value. Recreate the two services after changing it: `docker compose up -d event-service booking-service`.
+
+The ingress routes `/api/admin/events` and `/api/admin/venues` to event-service and `/api/admin/bookings` to booking-service (`deploy/local/ingress/nginx.conf`). The Kubernetes ingress must carry the same three rules (FR-ADM-08); without them the admin panel receives 404. The web container's environment badge comes from `SEATLY_ENVIRONMENT` (`local`, `dev` or `prod`) at start-up, so the same image runs everywhere.
+
 ## Run from production images
 
 `compose.prod.yaml` swaps every application service for its production image: multi-stage builds, UID `10001`, read-only root filesystem, private `/tmp` and no Linux capabilities. Ports, databases and Redis stay the same.

@@ -28,6 +28,31 @@
 
 Send `event_id`, `seat_id`, a UUID `booking_id` and optionally `ttl_s` (60–1800 seconds) as JSON for IR-04. The response contains `hold_id`, `expires_at`, `price_minor`, `currency`, `event_title` and `starts_at`. Errors use `application/problem+json`. All responses echo the supplied or generated `X-Correlation-Id`.
 
+## Admin API
+
+Token-protected routes for the Admin Control Center (FR-ADM-01…03). They exist on the public listener only; the management port answers 404.
+
+| ID | Method and path | Result |
+| --- | --- | --- |
+| FR-ADM-02 | `GET /api/admin/events` | Every event in any status, earliest first, with `venue` and `seat_counts: { total, available, held, sold }` |
+| FR-ADM-02 | `GET /api/admin/events/{id}/seats` | Same shape as IR-03, for any status, or 404 |
+| FR-ADM-03 | `GET /api/admin/venues` | Venues with `seat_count`, by name |
+| FR-ADM-03 | `POST /api/admin/events` | 201 with the new event in the list shape, 422 on validation errors |
+
+- **Authentication:** send `Authorization: Bearer <ADMIN_API_TOKEN>`. A missing or wrong token returns 401 with `WWW-Authenticate: Bearer`. If the configured token is empty or shorter than 32 characters, every admin route returns 503 ("Admin API is disabled."). The token is compared in constant time and never logged.
+- **Seat counts** apply the same rules as IR-03: SOLD is sold, HELD is held until it lapses, and everything else is available.
+- **Create event body:** `title` (1–120 characters), `starts_at` (ISO-8601 with an offset, in the future), `price_minor` (0–100000000), `currency` (three capital letters), `status` (`DRAFT` or `ON_SALE`), and either `venue_id` (an existing venue, whose seats the event uses) or `venue: { name, city, sections: [{ label, rows, seats_per_row }] }`. A new venue has at most 10 sections and 500 seats; rows are numbered `1..rows` and seats `1..seats_per_row`. Everything is written in one transaction.
+
+```powershell
+$h = @{ Authorization = "Bearer $env:ADMIN_API_TOKEN" }
+Invoke-RestMethod http://localhost:8080/api/admin/events -Headers $h
+$body = @{ title = 'Harbour Strings'; starts_at = '2027-01-15T19:30:00+08:00'; price_minor = 2800
+           currency = 'SGD'; status = 'DRAFT'; venue_id = 1 } | ConvertTo-Json
+Invoke-RestMethod http://localhost:8080/api/admin/events -Method Post -Headers $h -ContentType 'application/json' -Body $body
+```
+
+Load the token into the shell from the ignored root `.env` first, for example `$env:ADMIN_API_TOKEN = (Select-String '^ADMIN_API_TOKEN=(.+)$' .env).Matches[0].Groups[1].Value`.
+
 ## Local settings
 
 Compose reads the repository-root `.env`. Copy the root `.env.example` on first use.
@@ -45,6 +70,7 @@ Compose reads the repository-root `.env`. Copy the root `.env.example` on first 
 | `HOLD_TTL_SECONDS` | Default claim lifetime, 600 seconds |
 | `METRICS_STORAGE` | `apcu` locally, `in_memory` in tests |
 | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `array`, `array`, `sync` |
+| `ADMIN_API_TOKEN` | Shared admin secret, at least 32 characters; empty disables `/api/admin/*` (see [Admin API](#admin-api)) |
 
 ## Run, seed and test
 

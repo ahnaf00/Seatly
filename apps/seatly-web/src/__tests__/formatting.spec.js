@@ -1,15 +1,29 @@
-// Money, date and seat-label formatting, plus deterministic poster art.
+// Money, date and seat-label formatting.
 import { describe, expect, it } from 'vitest'
-import { money } from '@/utils/money.js'
+import { money, toMinorUnits } from '@/utils/money.js'
 import { datetime } from '@/utils/datetime.js'
 import { seatLabel } from '@/utils/seatLabel.js'
-import { posterArt } from '@/utils/posterArt.js'
 
 describe('money', () => {
   it('converts minor units using the currency’s own decimal places', () => {
     expect(money(2400, 'SGD', 'en-US')).toMatch(/^SGD\s24\.00$/)
     expect(money(5, 'SGD', 'en-US')).toMatch(/^SGD\s0\.05$/)
     expect(money(1500, 'JPY', 'en-US')).toBe('¥1,500')
+  })
+})
+
+describe('toMinorUnits', () => {
+  it('turns a typed price into integer minor units without floating point', () => {
+    expect(toMinorUnits('24', 'SGD')).toBe(2400)
+    expect(toMinorUnits('24.5', 'SGD')).toBe(2450)
+    expect(toMinorUnits(' 0.07 ', 'SGD')).toBe(7)
+    expect(toMinorUnits('19.99', 'SGD')).toBe(1999)
+    expect(toMinorUnits('1500', 'JPY')).toBe(1500)
+    expect(toMinorUnits('1.234', 'SGD')).toBeNull()
+    expect(toMinorUnits('15.5', 'JPY')).toBeNull()
+    expect(toMinorUnits('-1', 'SGD')).toBeNull()
+    expect(toMinorUnits('abc', 'SGD')).toBeNull()
+    expect(toMinorUnits('10', 'XX')).toBeNull()
   })
 })
 
@@ -28,15 +42,5 @@ describe('seatLabel', () => {
     expect(seatLabel({ section: 'A', row_label: '3', seat_number: '7' })).toBe(
       'Section A · Row 3 · Seat 7',
     )
-  })
-})
-
-describe('posterArt', () => {
-  it('returns the same art for the same event and varies between events', () => {
-    expect(posterArt(1)).toEqual(posterArt(1))
-    const motifs = [1, 2, 3].map((id) => posterArt(id).motif)
-    expect(new Set(motifs).size).toBe(3)
-    expect(posterArt(4).motif).toBe(posterArt(1).motif)
-    expect(posterArt(4)).not.toEqual(posterArt(1))
   })
 })

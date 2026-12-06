@@ -1,4 +1,5 @@
-// Routes for the four customer screens. Views are lazy-loaded so the first page stays small.
+// Routes for the customer screens and the Admin Control Center. Views are lazy-loaded so the
+// first page stays small; the admin modules load only after the admin area is opened.
 import { createRouter, createWebHistory } from 'vue-router'
 import EventsView from '@/views/EventsView.vue'
 
@@ -28,6 +29,43 @@ const router = createRouter({
       component: () => import('@/views/BookingView.vue'),
       props: true,
       meta: { title: 'Your booking' },
+    },
+    {
+      path: '/my-tickets',
+      name: 'my-tickets',
+      component: () => import('@/views/MyTicketsView.vue'),
+      meta: { title: 'My Tickets' },
+    },
+    {
+      path: '/admin',
+      component: () => import('@/views/admin/AdminView.vue'),
+      meta: { title: 'Admin' },
+      children: [
+        {
+          path: '',
+          name: 'admin-overview',
+          component: () => import('@/views/admin/AdminOverview.vue'),
+          meta: { title: 'Admin overview' },
+        },
+        {
+          path: 'events',
+          name: 'admin-events',
+          component: () => import('@/views/admin/AdminEvents.vue'),
+          meta: { title: 'Admin events' },
+        },
+        {
+          path: 'bookings',
+          name: 'admin-bookings',
+          component: () => import('@/views/admin/AdminBookings.vue'),
+          meta: { title: 'Admin bookings' },
+        },
+        {
+          path: 'system',
+          name: 'admin-system',
+          component: () => import('@/views/admin/AdminSystem.vue'),
+          meta: { title: 'Admin system' },
+        },
+      ],
     },
     {
       path: '/:pathMatch(.*)*',

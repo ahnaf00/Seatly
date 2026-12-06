@@ -17,7 +17,10 @@ COPY --from=build /app/dist /usr/share/nginx/html
 
 USER 10001:10001
 EXPOSE 8080 8081
+ENV SEATLY_ENVIRONMENT=local
 # Skip the base image's entrypoint scripts: they rewrite files under /etc/nginx at start-up,
 # which fails on the read-only root filesystem this image is designed for.
 ENTRYPOINT []
-CMD ["nginx", "-g", "daemon off;"]
+# Write the runtime config to the /tmp mount (FR-WEB-09; only local, dev or prod is accepted,
+# anything else falls back to local), then run nginx as PID 1.
+CMD ["/bin/sh", "-c", "case \"$SEATLY_ENVIRONMENT\" in local|dev|prod) env=\"$SEATLY_ENVIRONMENT\" ;; *) env=local ;; esac; printf '{\"environment\":\"%s\"}\n' \"$env\" > /tmp/seatly-config.json && exec nginx -g 'daemon off;'"]
