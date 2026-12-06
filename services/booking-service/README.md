@@ -49,6 +49,26 @@ A PostgreSQL session advisory lock serializes checkout per booking. A matching k
 
 All downstream requests forward the correlation ID. A confirmed booking whose ticket is still issuing returns HTTP 202 with `booking_id`, `status=ISSUING`, and `Retry-After: 2`. An issued ticket contains only `booking_id`, `ticket_ref`, `qr_svg`, and `issued_at`.
 
+## Admin API
+
+Read-only, token-protected routes for the Admin Control Center (FR-ADM-01, FR-ADM-04…06). They exist on the public listener only; the management port answers 404.
+
+| ID | Method and path | Result |
+| --- | --- | --- |
+| FR-ADM-04 | `GET /api/admin/bookings?status=&event_id=&page=&per_page=` | Newest first, `{ data, meta: { page, per_page, total } }`. `per_page` defaults to 20, at most 100 |
+| FR-ADM-05 | `GET /api/admin/bookings/summary` | `{ counts: { PENDING, CONFIRMED, FAILED, EXPIRED }, confirmed_sales: [{ currency, amount_minor }], total }` |
+| FR-ADM-06 | `GET /api/admin/bookings/{id}` | The list item plus `updated_at` and `outbox: { published_at, attempts, correlation_id }`, or `outbox: null` before confirmation; 404 if unknown |
+
+- **Authentication:** send `Authorization: Bearer <ADMIN_API_TOKEN>`. A missing or wrong token returns 401 with `WWW-Authenticate: Bearer`; an empty or short configured token returns 503 ("Admin API is disabled."). A customer's booking token is never accepted here.
+- **Privacy:** items contain `id, event_id, event_title, seat_id, amount_minor, currency, status, payment_status, hold_expires_at, created_at, confirmed_at, customer_email_masked`. The customer name, raw email, access-token hash and checkout key and hash are never returned. Emails are masked as the first character, `***`, then the domain (`a***@example.test`).
+- **Correlation ID** comes from the `booking.confirmed` outbox payload. It is `null` when no confirmation was recorded.
+
+```powershell
+$h = @{ Authorization = "Bearer $env:ADMIN_API_TOKEN" }
+Invoke-RestMethod 'http://localhost:8082/api/admin/bookings?status=CONFIRMED&per_page=5' -Headers $h
+Invoke-RestMethod http://localhost:8082/api/admin/bookings/summary -Headers $h
+```
+
 ## Automatic ticket delivery
 
 From a running demo stack, install the locked dependencies and start the relay. Both booking processes use the same development image. Build `booking-service` first on a fresh checkout.

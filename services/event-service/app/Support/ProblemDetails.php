@@ -26,7 +26,7 @@ final class ProblemDetails
             $error instanceof ValidationException => implode(' ', array_merge(...array_values($error->errors()))),
             $status === 409, $status === 422 => $error->getMessage(),
             $status === 404 => 'The requested resource could not be found.',
-            $status === 503 => 'The database is unavailable.',
+            $status === 503 => $error->getMessage() ?: 'The database is unavailable.',
             default => $title,
         };
 
