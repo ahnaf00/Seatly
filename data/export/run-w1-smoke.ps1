@@ -36,8 +36,11 @@ Push-Location $repo
 try {
     if (!$Manifest) {
         $sourceSha = Invoke-Checked git @('rev-parse', 'HEAD')
+        # Build separately with plain progress, then run with progress off: stdout of the run is captured
+        # for the extractor's JSON, and Compose's interactive display fails on a redirected console.
+        Invoke-Checked docker @('compose', '--progress', 'plain', '--profile', 'data', 'build', 'booking-export') | Out-Host
         $extract = Invoke-Checked docker @(
-            'compose', '--profile', 'data', 'run', '--build', '--rm', '-T', 'booking-export',
+            'compose', '--progress', 'quiet', '--profile', 'data', 'run', '--rm', '-T', 'booking-export',
             'python', 'export.py', '--out-dir', '/out', '--source-git-commit', $sourceSha,
             '--lag-minutes', [string]$LagMinutes
         ) | Out-String | ConvertFrom-Json
