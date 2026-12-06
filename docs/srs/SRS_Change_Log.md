@@ -1,14 +1,14 @@
-# Seatly — SRS Change Log (v1.0 → v1.2)
+# Seatly — SRS Change Log (v1.0 → v1.3)
 
 | Field | Value |
 | --- | --- |
 | Document ID | SEATLY-SRS-CL-001 |
 | Applies to | SEATLY-SRS-001 *Software Requirements Specification & Requirements Justification* |
-| Baseline → revision | v1.0 (2 Dec 2026) → v1.1 (2 Dec 2026, D2) → **v1.2** (5 Dec 2026) |
-| Trigger | v1.1: architecture and design review of SRS v1.0 before any application code is written. v1.2: the trainer's December 2026 schedule update and the new Documentation Guideline. |
+| Baseline → revision | v1.0 (2 Dec 2026) → v1.1 (2 Dec 2026, D2) → v1.2 (5 Dec 2026) → **v1.3** (6 Dec 2026) |
+| Trigger | v1.1: architecture and design review of SRS v1.0 before any application code is written. v1.2: the trainer's December 2026 schedule update and the new Documentation Guideline. v1.3: the admin control center scope added by the owner (Redmine Story #660660). |
 | Owner / author | Ahnaf Anan (`trainee-30248`) |
 | Approver | Engineering lead (client representative), at Checkpoint 1 (Fri 4 Dec 2026) |
-| Status | **CR-01…CR-23 applied in SRS v1.1; CR-24 applied in SRS v1.2 — pending lead approval** |
+| Status | **CR-01…CR-23 applied in SRS v1.1; CR-24 applied in SRS v1.2; CR-25 applied in SRS v1.3 — pending lead approval** |
 
 ### Revision history
 
@@ -17,6 +17,7 @@
 | 1.0 | 2 Dec 2026 | trainee-30248 | First change log. Registers CR-01…CR-21, which take SRS v1.0 to v1.1. |
 | 1.1 | 2 Dec 2026 | trainee-30248 | Adds CR-22 (Technical Specification v1 aligned with SRS v1.1) and CR-23 (change-control rules in `AGENTS.md` and `instructions.md`). Corrects the earlier note that Technical Specification v1 would stay unedited: `instructions.md` requires the SRS and the Phase 1 baseline not to contradict each other. |
 | 1.2 | 5 Dec 2026 | trainee-30248 | Adds CR-24 (revised schedule and Documentation Guideline), which takes the SRS to v1.2. Moves the SRS, this log and the archives into the repository under `docs/srs/`, and updates the file register paths. |
+| 1.3 | 6 Dec 2026 | trainee-30248 | Adds CR-25 (admin control center and runtime environment badge), which takes the SRS to v1.3. Replaces file copies with Git tags from v1.2 onward (`srs-v1.2` on commit `cb8a29d`). |
 
 ---
 
@@ -24,9 +25,10 @@
 
 1. **In the SRS**, every sentence added or changed in v1.1 carries a tag such as <span class="cr">CR-05</span>.
 2. **In this log**, the same ID gives the finding, the change, every SRS item and diagram it touched, how it will be verified, and the WBS task where that happens.
-3. **The v1.0 baseline is archived unchanged** in `docs/srs/archive/v1.0/` (moved from `docs/srs/archive/v1.0/` by CR-24), and the v1.1 source and PDF in `docs/srs/archive/v1.1/`: the Markdown source, the v1.0 PDF and the v1.0 source and image of every diagram that changed. The file register in §6 gives SHA-256 checksums for both versions.
+3. **The v1.0 baseline is archived unchanged** in `docs/srs/archive/v1.0/` (moved from `docs/archive/SRS_v1.0/` by CR-24), and the v1.1 source and PDF in `docs/srs/archive/v1.1/`: these two versions predate the repository, so the archive is their only copy in it. The file register in §6 gives SHA-256 checksums for every version.
 4. CR-22 onward change related documents, not the SRS text, so the SRS stays at v1.1. Their entries quote the exact before and after text, and §6 gives before/after checksums.
-5. Later revisions (v1.2 …) append new CR IDs here. Existing CR IDs are never renumbered or deleted; a withdrawn change is marked *Withdrawn* with a reason.
+5. **From v1.2 onward, earlier versions are not copied.** Git history keeps them: each released version is tagged `srs-v<version>` (for example `srs-v1.2`) on the commit that introduced it, and §6 records that commit and the file checksum. Show any version with `git show srs-v1.2:docs/srs/SRS.md`. <span class="cr">CR-25</span>
+6. Later revisions append new CR IDs here. Existing CR IDs are never renumbered or deleted; a withdrawn change is marked *Withdrawn* with a reason.
 
 **Status values:** *Applied* (in the SRS text, awaiting approval) → *Approved* / *Approved with changes* / *Rejected* (lead decision at CP1) → *Verified* (the verification in §3 has passed; link the Redmine evidence).
 
@@ -60,6 +62,7 @@
 | CR-22 | Align Technical Specification v1 with SRS v1.1 | Related document | Medium | Follow-up | Applied |
 | CR-23 | Change-control rules in `AGENTS.md` and `instructions.md` | Related document | Low | Follow-up | Applied |
 | CR-24 | Revised schedule and the Documentation Guideline | Requirement change | High | Trainer update | Applied |
+| CR-25 | Admin control center and runtime environment badge | Requirement change | Medium | Owner scope | Applied |
 
 **Severity:** *High* — would break a checkpoint acceptance test or create a security hole if coded as written in v1.0. *Medium* — would cause wrong data, wasted resources or a failed drill under some conditions. *Low* — a decision is needed, no design defect.
 
@@ -333,6 +336,18 @@
 | Documents | `docs/01-brd.md`, `docs/02-wbs.md`, `docs/03-project-plan.md`, `docs/04-technical-specification.md`, `docs/adr/`, `docs/srs/`, `instructions.md` |
 | Verification | **I**: every date in documents 01–04 and the SRS matches the Deliverables and Timeline (December 2026 update); each document starts with a version and date line; the four files exist under the required names in GitHub; the Redmine Epics, Stories and Tasks match the WBS. |
 | WBS | D4-03 |
+
+### CR-25 — Admin control center and runtime environment badge
+
+| Item | Detail |
+| --- | --- |
+| Finding | The owner asked for an admin control center (overview, event and inventory management, a bookings monitor, system status) and a redesigned customer UI with My Tickets and an environment badge. SRS v1.2 had no admin requirements. The public API cannot list all bookings, sum sales or create events, so an admin UI on the existing API would have to show invented data, which the project rules forbid. Exposing all bookings without authentication would break Must-have 7 and NFR-SEC-04. A build-time environment badge would break build once, promote everywhere (PLT-MH4-02). |
+| Change | **SRS v1.3.** New §3.10 with FR-ADM-01…08: token-protected `/api/admin/*` routes (constant-time comparison, 401 or 503, fail closed), the admin endpoints in event-service and booking-service, masked customer email and no secret fields, and ingress rules. FR-WEB-09 adds navigation, My Tickets and an environment badge read from runtime `/config.json`. §4.3 adds IR-16…IR-22. No schema change (DR-DATA-04). Existing customer routes and responses are unchanged. **Related documents.** The WBS adds Story W2-C and Tasks D5-03…D5-05. The project plan adds the schedule risk. The technical specification lists the admin contract and runtime configuration. |
+| SRS items | Header, revision history, FR-WEB-09, §3.10 FR-ADM-01…08, §4.3 IR-16…IR-22 |
+| Diagrams | None changed. |
+| Documents | `docs/02-wbs.md`, `docs/03-project-plan.md`, `docs/04-technical-specification.md`, `docs/README.md` |
+| Verification | **T**: admin endpoints return 401 without the token and 503 when it is unset; responses contain masked emails and no secret fields; admin seat counts equal the public seat endpoint; every existing service and web test passes unchanged; Playwright covers the admin gate, overview, event creation and bookings monitor on the dev and production images. **I**: `/config.json` changes with `SEATLY_ENVIRONMENT` without a rebuild. |
+| WBS | D5-03, D5-04, D5-05 (Story #660660; Tasks #660661, #660662, #660663) |
 ---
 
 ## 4. Requirement ID index
@@ -378,6 +393,14 @@
 | PLT-MH8-01, PLT-MH8-03, PLT-MH8-04 | CR-07 + CR-12, CR-12, CR-05 + CR-06 |
 
 The §11.1 traceability matrix now includes the new IDs: PLT-MH3-06 (MH3), FR-BKG-13 (MH6), PLT-MH7-07 (MH7) and DR-DATA-06 (MH8). FR-BKG-12 and FR-BKG-14 fall under the existing *App (enabler)* row.
+
+**New requirement and register IDs in v1.3** <span class="cr">CR-25</span>
+
+| ID | Section | Introduced by |
+| --- | --- | --- |
+| FR-WEB-09 | §3.3 Customer web UI | CR-25 |
+| FR-ADM-01 … FR-ADM-08 | §3.10 Admin control center | CR-25 |
+| IR-16 … IR-22 | §4.3 REST API catalogue | CR-25 |
 
 ---
 
@@ -458,13 +481,27 @@ SHA-256 checksums, shortened to the first 16 and last 8 hex digits. Recompute wi
 | Project guardrails | `AGENTS.md` | CR-23 | `876fa41030252ff1…0341565e` | `77dc3f2e2c907d6a…f577f4ae` |
 | Project instructions | `instructions.md` | CR-23 | `12cad8abce083022…af8e80f2` | `48ccbe671608d2fc…84a50ae5` |
 
-**v1.2 (current)**
+**v1.2 (in Git history, tag `srs-v1.2`)**
 
 | File | Path | SHA-256 |
 | --- | --- | --- |
-| SRS source v1.2 | `docs/srs/SRS.md` | `8d69e656fdec93a3…d93206b0` |
+| SRS source v1.2 | `docs/srs/SRS.md` at commit `cb8a29d` (tag `srs-v1.2`) | `8d69e656fdec93a3…d93206b0` |
 
-The v1.1 diagram sources above are unchanged in v1.2 and now sit in the repository at the same `docs/diagrams/` paths.
+**v1.3 (current)**
+
+| File | Path | SHA-256 |
+| --- | --- | --- |
+| SRS source v1.3 | `docs/srs/SRS.md` | `1f16464d5be3a959…01cb8251` |
+
+**Related documents changed by CR-25**
+
+| File | Path | CR | SHA-256 before | SHA-256 after |
+| --- | --- | --- | --- | --- |
+| Work Breakdown Structure | `docs/02-wbs.md` | CR-25 | `fc5451a8dde1b546…2455e750` | `17d65d399dc336f7…37dba0c0` |
+| Project Plan | `docs/03-project-plan.md` | CR-25 | `1e989dd208c7d94c…ecd2f633` | `a06bee0aa4bfb1d1…cd8a6b69` |
+| Technical Specification | `docs/04-technical-specification.md` | CR-25 | `a61e3079b343126b…41eefe83` | `7401e73f0c418cc6…966e857b` |
+
+The v1.1 diagram sources above are unchanged in v1.2 and v1.3 and now sit in the repository at the same `docs/diagrams/` paths.
 
 **Related documents changed by CR-24** (the before files are the v1.0 planning documents outside the repository)
 
@@ -487,4 +524,5 @@ The `.svg` images are generated from the `.mmd` sources, so the sources are the 
 | --- | --- | --- | --- | --- |
 | Author | Ahnaf Anan (trainee-30248) | Submitted with SRS v1.1 | 2 Dec 2026 | |
 | Author | Ahnaf Anan (trainee-30248) | Submitted CR-24 with SRS v1.2 | 5 Dec 2026 | |
+| Author | Ahnaf Anan (trainee-30248) | Submitted CR-25 with SRS v1.3 | 6 Dec 2026 | |
 | Reviewer / Approver | Engineering lead | ☐ Approved ☐ Approved with changes ☐ Rejected | | |

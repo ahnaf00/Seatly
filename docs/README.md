@@ -8,7 +8,7 @@
 
 **Tech:** Markdown. Diagrams as Mermaid source (`.mmd`) with an exported image (`.svg`).
 
-**Status:** Documents 1–4 are at v1.1 (5 December 2026). Documents 6–9 are written during Weeks 3–4.
+**Status:** Documents 1–4 are at v1.1–v1.2 (5–6 December 2026). SRS v1.3. Documents 6–9 are written during Weeks 3–4.
 
 **Requirements:** PLT-MH10-01 through PLT-MH10-03.
 
@@ -29,4 +29,4 @@ Each document starts with its version and date and is updated whenever the platf
 Slides (at most eight) and the clean-up proof with reflection are submitted on Redmine, not stored here.
 
 - [diagrams/](diagrams/) Diagram sources and images used by the documents.
-- [srs/](srs/) Software requirements specification (v1.2), its change log and archived versions.
+- [srs/](srs/) Software requirements specification (v1.3), its change log and archived versions.

@@ -3,15 +3,15 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SEATLY-SRS-001 |
-| Version | 1.2 — Revised for the December 2026 schedule and Documentation Guideline <span class="cr">CR-24</span> |
-| Date | Saturday 5 December 2026 (v1.1: Wednesday 2 December 2026) <span class="cr">CR-24</span> |
+| Version | 1.3 — Admin control center and runtime environment badge <span class="cr">CR-25</span> |
+| Date | Sunday 6 December 2026 (v1.2: 5 December; v1.1: 2 December) <span class="cr">CR-25</span> |
 | Project | Seatly (`seatly`) — Category 9 Event Ticketing — BJIT Academy YSD Batch 6 DevOps Final Project |
 | Owner / author | Ahnaf Anan (`trainee-30248`) |
 | Approver | Engineering lead (client representative) |
 | Standard | Structured after ISO/IEC/IEEE 29148:2018 (Software Requirements Specification) |
 | Status | **For review — no application code is written until this SRS is approved** |
 | Related baseline | `docs/01-brd.md`, `docs/02-wbs.md`, `docs/03-project-plan.md`, `docs/04-technical-specification.md` <span class="cr">CR-24</span> |
-| Change register | `docs/srs/SRS_Change_Log.md` · v1.0 and v1.1 archived in `docs/srs/archive/` <span class="cr">CR-24</span> |
+| Change register | `docs/srs/SRS_Change_Log.md` · v1.0 and v1.1 archived in `docs/srs/archive/`; from v1.2 each version is a Git tag `srs-v<version>` <span class="cr">CR-24</span> |
 
 ### Revision history
 
@@ -20,6 +20,7 @@
 | 1.0 | 2 Dec 2026 | trainee-30248 | First full SRS. Derived from the five Final Project PDFs, the OpsFlow handbook and the Phase 1 baseline. |
 | 1.1 | 2 Dec 2026 | trainee-30248 | Architecture and design review before coding: change requests CR-01…CR-21 (booking-flow correctness, data model, service shape, platform decisions). Each change is tagged `CR-nn` in the text and registered in the SRS Change Log. |
 | 1.2 | 5 Dec 2026 | trainee-30248 | CR-24: revised official schedule (19 working days; Checkpoint 4 and final freeze Thu 24 Dec 17:00; presentation Mon 28 or Tue 29 Dec; no feature freeze) and the new Documentation Guideline (Markdown documents 01–09 under `docs/`, replacing the self-imposed PDF guides). SRS moved to `docs/srs/` in the repository. |
+| 1.3 | 6 Dec 2026 | trainee-30248 | CR-25: adds the admin control center (FR-ADM-01…08: token-protected admin APIs in event-service and booking-service, admin UI) and FR-WEB-09 (navigation with a runtime environment badge, and My Tickets). Interface rows IR-16…IR-22. Redmine Story #660660. |
 
 ---
 
@@ -252,6 +253,7 @@ Seatly is a new, self-contained product written by the trainee (selection sheet:
 | FR-WEB-06 | The UI shall show the booking status (`PENDING`, `CONFIRMED`, `FAILED`, `EXPIRED`). After confirmation it shall show and let the customer download the ticket reference and QR code, polling until the ticket is issued. | M | T, D | CP1 |
 | FR-WEB-07 | The UI shall be served as static files by a non-root web server (e.g. `nginx-unprivileged`). It shall call APIs only through same-origin `/api/*` paths, with no hard-coded hosts. | M | I | CP2 |
 | FR-WEB-08 | The web runtime shall expose `/health`, `/ready` and `/metrics` privately on the management port `8081` (not through the ingress). `/metrics` may come from an exporter sidecar. <span class="cr">CR-09</span> | M | T | CP2 |
+| FR-WEB-09 | The UI shall provide top navigation (Events, My Tickets, Admin), an API reachability indicator and an environment badge read at runtime from `/config.json` (never baked into the build, so one image serves DEV and PROD). My Tickets shall list the bookings held in the current tab's session and re-read each with its own token. <span class="cr">CR-25</span> | S | T, D | CP2 |
 
 ### 3.4 Event service — `event-service` (Laravel, `events_db`)
 
@@ -326,6 +328,21 @@ Seatly is a new, self-contained product written by the trainee (selection sheet:
 | FR-GEN-02 | The generator shall record expected daily totals (count and sum of confirmed bookings), which are later reconciled against the report. | M | T | CP3 |
 | FR-GEN-03 | The generator shall use synthetic identities only (no real names or emails). | M | I | CP1 |
 
+### 3.10 Admin control center — `/api/admin/*` and `seatly-web` `/admin` <span class="cr">CR-25</span>
+
+Serves the *ticketing operations* user class (§2). All admin data comes from real records; nothing is simulated.
+
+| ID | Requirement | Pri | Verify | CP |
+| --- | --- | --- | --- | --- |
+| FR-ADM-01 | Every `/api/admin/*` route shall require `Authorization: Bearer <ADMIN_API_TOKEN>`, compared in constant time. A missing or wrong token returns 401; an unset or shorter-than-32-character token disables the admin API with 503. The token comes only from the environment and is never logged, stored server-side or put in a URL. | M | T | CP2 |
+| FR-ADM-02 | event-service shall list all events in every status with venue and seat counts (total, available, held, sold), computed with the same availability rule as IR-03, and return any event's seats. | M | T | CP2 |
+| FR-ADM-03 | event-service shall create an event (title, start time in the future, `price_minor`, currency, `DRAFT` or `ON_SALE`) at an existing venue, reusing its seats, or at a new venue with a generated layout of at most 10 sections and 500 seats, in one transaction, and list venues with seat counts. | M | T | CP2 |
+| FR-ADM-04 | booking-service shall list bookings newest first, filtered by status and event, paginated (default 20, maximum 100), with the email masked and without name, raw email, token hash, idempotency key or request hash. | M | T | CP2 |
+| FR-ADM-05 | booking-service shall summarise booking counts by status and confirmed mock sales per currency in integer minor units. | M | T | CP2 |
+| FR-ADM-06 | booking-service shall return one booking's lifecycle (timestamps, payment status) and its confirmation outbox state (published time, attempts, correlation ID, or none when not recorded). | M | T | CP2 |
+| FR-ADM-07 | The UI shall provide an admin area behind a token gate (token held only in `sessionStorage`) with an overview, events and inventory (including event creation and a seat-map inspector), a bookings monitor with an order inspector, and a system status page. Planned platform tools are labelled as planned, never shown as live. | M | T, D | CP2 |
+| FR-ADM-08 | Admin routes shall exist only under `/api/admin/*` on the public port (never on the management port `8081`), and the ingress shall route `/api/admin/events` and `/api/admin/venues` to event-service and `/api/admin/bookings` to booking-service. Existing customer routes and responses shall not change. | M | T, I | CP2 |
+
 ---
 
 ## 4. External Interface Requirements
@@ -368,6 +385,13 @@ All APIs use JSON over HTTP inside the cluster. TLS terminates at the ingress. E
 | IR-13 | payment | `GET /internal/charges/{id}`, `GET /internal/charges/by-booking/{booking_id}` | Internal | → 200 / 404. The by-booking lookup serves the reconciler. <span class="cr">CR-01</span> |
 | IR-14 | ticket-worker | `GET /internal/tickets/{booking_id}` | Internal | → 200 `{ticket_ref, qr_svg, issued_at}` / 404. `qr_svg` is rendered on read. <span class="cr">CR-11</span> |
 | IR-15 | all | `GET /health`, `GET /ready`, `GET /metrics` | Private, port `8081` (Prometheus, probes) <span class="cr">CR-09</span> | 200 / 503; Prometheus text |
+| IR-16 | event | `GET /api/admin/events` | Public + admin token <span class="cr">CR-25</span> | All events with seat counts → 200 / 401 / 503 |
+| IR-17 | event | `GET /api/admin/events/{id}/seats` | Public + admin token <span class="cr">CR-25</span> | Seats of any event → 200 / 404 |
+| IR-18 | event | `GET /api/admin/venues` | Public + admin token <span class="cr">CR-25</span> | Venues with seat counts → 200 |
+| IR-19 | event | `POST /api/admin/events` | Public + admin token <span class="cr">CR-25</span> | Event at an existing or new venue → 201 / 422 |
+| IR-20 | booking | `GET /api/admin/bookings` | Public + admin token <span class="cr">CR-25</span> | Paginated bookings, masked email → 200 |
+| IR-21 | booking | `GET /api/admin/bookings/summary` | Public + admin token <span class="cr">CR-25</span> | Counts by status, confirmed sales → 200 |
+| IR-22 | booking | `GET /api/admin/bookings/{id}` | Public + admin token <span class="cr">CR-25</span> | Lifecycle and outbox state → 200 / 404 |
 
 ### 4.4 Message contract — Redis Stream
 
