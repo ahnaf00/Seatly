@@ -8,7 +8,7 @@
 
 **Tech:** PostgreSQL 16, Amazon S3, and Databricks Free Edition.
 
-**Status:** Not started — planned for Week 1 path smoke test through Week 4 acceptance.
+**Status:** Week 1 smoke path.
 
 **Requirements:** FR-GEN-01 through FR-GEN-03, PLT-MH8-01 through PLT-MH8-08.
 
@@ -17,3 +17,5 @@
 - [databricks/](databricks/) Validate data and publish the daily report.
 
 Add a folder for a distinct stage of the booking data pipeline.
+
+Follow the [smoke run](export/#run-the-approved-cloud-smoke-test) to trace a booking batch from PostgreSQL to S3 and the private Unity Catalog Volume, then compare the Databricks result with source controls.
