@@ -1,0 +1,56 @@
+BOX = "bento/ubuntu-24.04"
+BOX_VERSION = "202510.26.0"
+VM_NAME = "seatly-dev"
+CPUS = 4
+MEMORY_MB = 8192
+PRIVATE_IP = "192.168.56.10"
+HTTP_PORT = 8180
+HTTPS_PORT = 8443
+K3S_VERSION = "v1.37.3+k3s1"
+REGISTRY_IMAGE = "registry:2.8.3"
+SMOKE_IMAGE = "busybox:1.36.1"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX
+  config.vm.box_version = BOX_VERSION
+  config.vm.box_architecture = "amd64"
+  config.vm.hostname = VM_NAME
+  if Vagrant::Util::Platform.windows?
+    config.trigger.before :up do |trigger|
+      trigger.name = "Protect generated SSH and Kubernetes credentials"
+      trigger.ruby do |_env, machine|
+        script = File.expand_path("scripts/protect-local-state.ps1", __dir__)
+        ok = system("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                    "Bypass", "-File", script, machine.data_dir.to_s)
+        raise "Failed to secure the local credential directories" unless ok
+      end
+    end
+  end
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = VM_NAME
+    vb.cpus = CPUS
+    vb.memory = MEMORY_MB
+    vb.linked_clone = false
+    vb.customize ["modifyvm", :id, "--ioapic", "on"]
+  end
+
+  config.vm.network "private_network", ip: PRIVATE_IP
+  { 80 => HTTP_PORT, 443 => HTTPS_PORT }.each do |guest, host|
+    config.vm.network "forwarded_port", guest: guest, host: host,
+                      host_ip: "127.0.0.1", auto_correct: true
+  end
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.synced_folder "../..", "/seatly", type: "virtualbox"
+
+  scripts = {
+    "00-base" => {},
+    "10-docker" => {},
+    "20-registry" => { "REGISTRY_IMAGE" => REGISTRY_IMAGE },
+    "30-k3s" => { "INSTALL_K3S_VERSION" => K3S_VERSION },
+    "90-verify" => { "SMOKE_IMAGE" => SMOKE_IMAGE }
+  }
+  scripts.each do |script, env|
+    config.vm.provision "shell", path: "provision/#{script}.sh", privileged: true,
+                        env: env.merge("PRIVATE_IP" => PRIVATE_IP)
+  end
+end
