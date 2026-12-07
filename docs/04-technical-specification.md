@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.3 (v1, design) · 7 December 2026** · v1.3 records the production image design (WBS D5-02).
+
 **Version 1.2 (v1, design) · 6 December 2026** · v1.2 adds the admin API contract and runtime web configuration (SRS CR-25).
 
 **Version 1.1 (v1, design) · 5 December 2026** · v1.0 (2 December) was the Checkpoint 1 design. v1.1 adds the architecture, deployment and network diagrams, a tool-choice table and links to the decision records. The final version (v2, as built) is due at Checkpoint 4.
@@ -93,6 +95,29 @@ Jenkins polls Git from DEV. A merge identifies affected services and shared depe
 Preserve the OCI manifest in a private DEV registry. Deploy by digest and verify rollout, readiness and synthetic checkout. Copy that manifest and its layers to one ECR repository per service after DEV passes, verify digest equality and retain the previous good digest. A `v1.0.x` tag looks up its passing commit and digest record. The lead's approval permits Jenkins to update only the changed workloads through the restricted PROD path. Verify actual running image IDs and business smoke tests. On failure, restore the previous digest and verify again. Use backward-compatible schema changes so the prior revision still serves. Archive continuous probe results through release and rollback.
 
 Prometheus scrapes DEV and, through the private monitored tunnel, PROD. Label targets by service, environment and owner. Grafana shows HTTP success/latency, readiness, pod restarts, PostgreSQL/Redis health, worker backlog and ticket age. Define availability as successful one-minute synthetic browse probes divided by scheduled probes in the agreed window. Count missing scheduled samples as failures or explicitly document an instrumentation incident. Proposed SLO is 99%. Alert on repeated probe failures and separately on collector/tunnel loss. Use an external CloudWatch system status-check recovery alarm with SNS for host failure, CPU monitoring and seven-day retention for the application log group. Capture both firing and resolved events.
+
+## Production images
+
+Each deployable has one multi-stage `Dockerfile` in its own directory. The build stages install dependencies and compile assets; the runtime stage keeps only what the process needs. DEV and PROD run the same image by digest. Images are built for `linux/amd64` (NFR-PRT-02).
+
+| Image | Build stages | Runtime base | Process | Ports |
+| --- | --- | --- | --- | --- |
+| `event-service` | PHP extensions → `composer install --no-dev`, cached routes and events | `php:8.3-fpm-alpine` with nginx and supervisord | supervisord runs php-fpm and nginx | `8080` public, `8081` management |
+| `booking-service` | As event-service, plus `pcntl` for a clean relay stop | `php:8.3-fpm-alpine` with nginx and supervisord | API mode by default; relay mode uses `supervisord-relay.conf` | API `8080` and `8081`; relay `8081` only |
+| `payment-service` | `npm ci --omit=dev` | `node:22-alpine` with npm, npx, corepack and yarn removed | `node` as PID 1 | `8081` only |
+| `ticket-worker` | Runtime requirements into `/opt/venv` | `python:3.12-slim` with pip removed | `python` as PID 1 | `8081` only |
+| `seatly-web` | `npm ci` and `vite build` | `nginxinc/nginx-unprivileged:1.30-alpine`, sample pages removed | `nginx` as PID 1 | `8080` app, `8081` management |
+
+Every image follows the same rules (NFR-SEC-02):
+
+- Runs as UID and GID `10001`, never root.
+- Works with a read-only root filesystem. Only `/tmp` is writable, as a memory-backed mount.
+- Needs no Linux capabilities and no privilege escalation.
+- Holds no secrets and no environment-specific values. Configuration comes from environment variables or mounted secrets at run time (FR-CMN-06). The web app writes its environment badge to `/tmp/seatly-config.json` at start-up (FR-WEB-09).
+- Handles SIGTERM itself and stops cleanly.
+- Does not run database migrations on start-up. Migrations are a separate release step: `php artisan migrate --force` (event-service, booking-service) and `node src/migrate.js` (payment-service).
+
+`compose.prod.yaml` applies these settings locally (`read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`). On Kubernetes the same rules become the pod and container `securityContext`: `runAsNonRoot`, `runAsUser: 10001`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, with an `emptyDir` for `/tmp`. Trivy scans every image before promotion (NFR-SEC-03).
 
 ## Daily reporting and recovery
 
