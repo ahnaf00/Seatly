@@ -1,18 +1,20 @@
 # Deployment
 
-**Purpose:** Define how the same Seatly workloads run in DEV and PROD.
+**Purpose:** Run the Seatly booking stack locally and on DEV Kubernetes.
 
-**Owns:** Shared Kubernetes definitions and environment-specific settings.
+**Owns:** Shared Kubernetes definitions, environment overlays and local ingress configuration.
 
-**Talks to:** K3s in DEV and PROD, applied by the pipeline or during bootstrap.
+**Talks to:** DEV K3s and the VM's private registry.
 
-**Tech:** K3s and Kustomize (versions TBD).
+**Tech:** K3s, Kustomize, PostgreSQL 16 and Redis 7.
 
-**Status:** Local PostgreSQL bootstrap implemented. Kubernetes deployment is planned for Week 2.
+**Status:** Implemented — D6-01 (#660600)
 
-**Requirements:** PLT-MH1-03, PLT-MH2-04, PLT-MH3-01 through PLT-MH3-03.
+**Requirements:** PLT-MH1-03, PLT-MH2-04, PLT-MH3-01 through PLT-MH3-05.
 
-- [local/](local/) PostgreSQL initialization for the local Compose runtime.
-- [kubernetes/](kubernetes/) Shared base and DEV and PROD overlays.
+- [DEV build, push, deploy and verification](kubernetes/overlays/dev/README.md)
+- [Shared workloads, routes, isolation and storage](kubernetes/base/README.md)
+- [Local ingress](local/ingress/nginx.conf)
 
-Add environment-specific Kubernetes settings under `kubernetes/overlays/`.
+Compose bind-mounts the same PostgreSQL initialization scripts and Redis configuration
+that Kustomize packages from `kubernetes/base/config/`. The PROD overlay belongs to D8-01.
