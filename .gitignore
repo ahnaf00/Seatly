@@ -45,3 +45,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+infra/vagrant/.vagrant/
+infra/vagrant/.kube/
