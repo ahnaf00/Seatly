@@ -1,4 +1,4 @@
-FROM python:3.12-slim AS build
+FROM python:3.12-alpine@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612 AS build
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 RUN python -m venv /opt/venv
@@ -7,12 +7,13 @@ COPY requirements.txt ./
 RUN /opt/venv/bin/pip install -r requirements.txt \
     && /opt/venv/bin/pip uninstall -y pip
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-alpine@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612 AS runtime
 
 # Drop the base image's pip as well; the worker never installs packages at runtime.
-RUN python -m pip uninstall -y pip \
-    && groupadd --system --gid 10001 seatly \
-    && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin seatly
+RUN apk upgrade --no-cache \
+    && python -m pip uninstall -y pip \
+    && addgroup -S -g 10001 seatly \
+    && adduser -S -D -H -u 10001 -G seatly -s /sbin/nologin seatly
 
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv

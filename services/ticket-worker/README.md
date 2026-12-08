@@ -66,7 +66,7 @@ Build from the repository root for Linux AMD64:
 docker build --platform linux/amd64 -t trainee-30248-seatly-ticket-worker:local services/ticket-worker
 ```
 
-- Two stages: the build stage installs `requirements.txt` (runtime dependencies only, no pytest or fakeredis) into a virtual environment at `/opt/venv`; the runtime stage copies it with `main.py`, `management.py` and `worker.py` onto `python:3.12-slim`.
+- Two stages: the build stage installs `requirements.txt` (runtime dependencies only, no pytest or fakeredis) into a virtual environment at `/opt/venv`; the runtime stage copies it with `main.py`, `management.py` and `worker.py` onto the digest-pinned `python:3.12-alpine` base. The runtime build applies Alpine package security updates.
 - pip is removed from both the virtual environment and the base Python, because the worker never installs packages at runtime.
 - The image runs as UID and GID `10001` and works with a read-only root filesystem (`PYTHONDONTWRITEBYTECODE=1`). It listens only on management port `8081`.
 - `python` runs as PID 1. `main.py` handles SIGTERM and SIGINT and stops consuming cleanly.
