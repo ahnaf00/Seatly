@@ -1,54 +1,79 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /seatly
-registry=192.168.56.10:5000
-# The mounted checkout can have a different uid from the VM user.
-git_cmd=(git -c safe.directory=/seatly)
+cd "${SEATLY_SOURCE:-/seatly}"
+root=$(pwd -P)
+git_cmd=(git -c "safe.directory=$root")
 commit=$("${git_cmd[@]}" rev-parse HEAD)
 revision=$("${git_cmd[@]}" rev-parse --short "$commit")
+registry=192.168.56.10:5000
+release=deploy/kubernetes/overlays/dev/release
+mode=${1:-all}
+case "$mode" in all|build|publish) ;; *) echo 'Expected all, build or publish' >&2; exit 2;; esac
 if [[ -n $("${git_cmd[@]}" status --porcelain -- services apps/seatly-web) ]]; then
-  echo "Commit application changes before tagging a release" >&2
+  echo 'Commit application changes before tagging a release' >&2
   exit 1
 fi
-release=deploy/kubernetes/overlays/dev/release
+# Serialise local builds and registry tag checks across the operator and Jenkins.
+lock=/run/lock/seatly-dev-release
+if [[ ! -d $lock ]]; then mkdir -m 0755 "$lock" 2>/dev/null || [[ -d $lock ]]; fi
+exec 9<"$lock"
+flock -x 9
+names=(event-service booking-service payment-service ticket-worker seatly-web)
 mkdir -p "$release"
 tmp=$(mktemp -d "$release/.build.XXXXXX")
-context_root=$(mktemp -d)
-trap 'rm -rf "$tmp" "$context_root"' EXIT
-"${git_cmd[@]}" archive "$commit" -- services/event-service services/booking-service \
-  services/payment-service services/ticket-worker apps/seatly-web | tar -x -C "$context_root"
-cat > "$tmp/kustomization.yaml" <<'YAML'
-apiVersion: kustomize.config.k8s.io/v1alpha1
-kind: Component
-images:
-YAML
-for name in event-service booking-service payment-service ticket-worker seatly-web; do
-  context=services/$name
-  [[ $name != seatly-web ]] || context=apps/$name
+trap 'rm -rf "$tmp"' EXIT
+if [[ $mode != publish ]]; then
+  mkdir "$tmp/src"
+  "${git_cmd[@]}" archive "$commit" -- services apps/seatly-web | tar -x -C "$tmp/src"
+  for name in "${names[@]}"; do
+    context=services/$name
+    [[ $name != seatly-web ]] || context=apps/$name
+    repo="$registry/trainee-30248-seatly-$name"
+    docker build --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
+      -t "$repo:$revision" "$tmp/src/$context"
+    docker image inspect --format '{{.Id}}' "$repo:$revision" > "$tmp/$name.id"
+  done
+  mv "$tmp"/*.id "$release/"
+  printf '%s\n' "$commit" > "$release/build.commit"
+fi
+[[ $mode != build ]] || exit 0
+[[ $(cat "$release/build.commit") == "$commit" ]]
+mkdir "$tmp/manifests"
+printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\nimages:\n' > "$tmp/kustomization.yaml"
+accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+for name in "${names[@]}"; do
   repo="$registry/trainee-30248-seatly-$name"
   image="$repo:$revision"
-  docker build --platform linux/amd64 --provenance=false -t "$image" "$context_root/$context"
-  docker push --platform linux/amd64 "$image"
-  digest=$(curl -fsSI -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
-    "http://$registry/v2/${repo#*/}/manifests/$revision" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
-  [[ $digest =~ ^sha256:[[:xdigit:]]{64}$ ]]
+  id=$(docker image inspect --format '{{.Id}}' "$image")
+  [[ $(cat "$release/$name.id") == "$id" ]]
+  uri="http://$registry/v2/${repo#*/}/manifests/$revision"
+  manifest="$tmp/manifests/$name.json"
+  status=$(curl -sS -w '%{http_code}' -H "$accept" -o "$manifest" "$uri")
+  case "$status" in
+    404) docker push --platform linux/amd64 "$image" ;;
+    200) jq -e --arg id "$id" '.config.digest == $id' "$manifest" >/dev/null || {
+           echo "Refusing to overwrite tested tag $image" >&2; exit 1; } ;;
+    *) echo "Registry returned HTTP $status for $name" >&2; exit 1 ;;
+  esac
+  curl -fsS -D "$tmp/headers" -H "$accept" "$uri" -o "$manifest"
+  digest=$(tr -d '\r' < "$tmp/headers" | awk 'tolower($1)=="docker-content-digest:" {print $2}')
+  [[ $digest == "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" ]]
+  jq -e --arg id "$id" '.schemaVersion == 2 and .config.digest == $id' "$manifest" >/dev/null
+  jq -n --arg commit "$commit" --arg build "${BUILD_NUMBER:-manual}" --arg service "$name" \
+    --arg repo "$repo" --arg digest "$digest" --arg time "$(docker image inspect --format '{{.Created}}' "$image")" \
+    '{commit:$commit,build:$build,service:$service,repository:$repo,digest:$digest,buildTime:$time}' >> "$tmp/records"
   printf '  - name: %s\n    newName: %s\n    digest: %s\n' "$name" "$repo" "$digest" >> "$tmp/kustomization.yaml"
-  printf '%s %s\n' "$name" "$digest"
 done
 for item in postgres:16.11-alpine redis:7.4.7-alpine nginx/nginx-prometheus-exporter:1.5.1; do
   name=${item%:*}
   repo="docker.io/library/$name"
-  if [[ $name == nginx/nginx-prometheus-exporter ]]; then
-    repo="docker.io/$name"
-    name=nginx-exporter
-  fi
+  if [[ $name == nginx/nginx-prometheus-exporter ]]; then repo="docker.io/$name"; name=nginx-exporter; fi
   digest=$(docker buildx imagetools inspect --raw "$repo:${item#*:}" | jq -er \
     '.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest')
   [[ $digest =~ ^sha256:[[:xdigit:]]{64}$ ]]
   printf '  - name: %s\n    newName: %s\n    newTag: %s\n    digest: %s\n' \
     "$name" "$repo" "${item#*:}" "$digest" >> "$tmp/kustomization.yaml"
 done
-# Roll application pods when only runtime configuration or the revision changes.
 cat >> "$tmp/kustomization.yaml" <<YAML
 patches:
   - target:
@@ -59,5 +84,7 @@ patches:
         value: "$revision"
 YAML
 printf 'APP_REVISION=%s\n' "$revision" > "$tmp/revision.env"
-mv "$tmp/revision.env" "$release/revision.env"
-mv "$tmp/kustomization.yaml" "$release/kustomization.yaml"
+jq -s '.' "$tmp/records" > "$tmp/digest-record.json"
+mkdir -p "$release/manifests"
+mv "$tmp/manifests/"*.json "$release/manifests/"
+mv "$tmp/"{digest-record.json,revision.env,kustomization.yaml} "$release/"
