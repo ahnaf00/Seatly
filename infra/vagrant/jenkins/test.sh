@@ -33,7 +33,8 @@ for name in event-service booking-service; do
 done
 run_test services/payment-service node:22-alpine \
   'npm ci --no-audit --no-fund; npm run migrate; node --test --test-reporter=junit --test-reporter-destination=/reports/payment-service.xml'
-run_test services/ticket-worker python:3.12-slim \
+worker_base=$(awk '$1 == "FROM" && $3 == "AS" && $4 == "build" { print $2; exit }' services/ticket-worker/Dockerfile)
+run_test services/ticket-worker "$worker_base" \
   'python -m venv /tmp/worker; /tmp/worker/bin/pip install -q -r requirements-dev.txt; /tmp/worker/bin/python -m pytest -q --junitxml=/reports/ticket-worker.xml'
 run_test apps/seatly-web node:22-alpine \
   'npm ci --no-audit --no-fund; npm run test:unit -- --reporter=junit --outputFile=/reports/seatly-web.xml'
