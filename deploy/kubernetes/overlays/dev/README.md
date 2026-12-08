@@ -8,7 +8,7 @@
 
 **Tech:** K3s v1.37.3+k3s1 and its bundled kubectl/Kustomize.
 
-**Status:** Implemented — D6-01 (#660600)
+**Status:** Implemented — D6-02 (#660601)
 
 **Requirements:** PLT-MH1-01, PLT-MH1-03, PLT-MH2-04, PLT-MH3-01 through PLT-MH3-05.
 
@@ -40,6 +40,18 @@ the overlay. It waits for both StatefulSets, runs the three migrations one at a
 time, seeds demo events, and checks all six Deployments. The seed uses the
 production event image and can run again safely. The five-minute hold cleanup
 is enabled after a successful seed and allows one run at a time.
+
+## Pipeline and manual releases
+
+Jenkins deploys its own checkout by digest. Its archived digest record identifies the commit, build, time and repository for each manifest. The running pods show which revision reached DEV. Compare those labels and image IDs with the archived record when tracing or recovering a release. The host checkout's ignored release directory describes its manual candidate.
+
+The manual deploy prints both the live revision and the candidate. When switching revisions intentionally, run the following from the Windows Vagrant directory, replacing the example revision with the candidate printed by the script.
+
+```powershell
+vagrant ssh -c "SEATLY_CONFIRM_REVISION=<short-sha> bash /seatly/deploy/kubernetes/scripts/dev-deploy.sh"
+```
+
+The operator path bootstraps credentials, namespace and Traefik. The Jenkins path applies namespaced workload resources with its own identity, runs the four release Jobs in order and checks rollouts. The pipeline smoke test creates a synthetic booking and verifies its ticket and deployment digests. The full operator verifier below also exercises persistence by replacing database pods.
 
 ## Credentials
 
