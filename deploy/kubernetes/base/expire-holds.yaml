@@ -56,5 +56,5 @@ spec:
                 - "holds:expire"
           volumes:
             - name: tmp
-              emptyDir: {}
+              emptyDir: {medium: Memory, sizeLimit: 64Mi}
           restartPolicy: Never

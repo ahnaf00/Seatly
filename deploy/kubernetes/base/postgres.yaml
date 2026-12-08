@@ -85,7 +85,7 @@ spec:
             - "shared_buffers=128MB"
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
         - name: runtime
           emptyDir: {}
         - name: config

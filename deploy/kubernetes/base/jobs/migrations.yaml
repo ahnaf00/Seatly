@@ -51,7 +51,7 @@ spec:
             - "--force"
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
       restartPolicy: Never
 ---
 apiVersion: batch/v1
@@ -107,7 +107,7 @@ spec:
             - "--force"
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
       restartPolicy: Never
 ---
 apiVersion: batch/v1
@@ -161,5 +161,5 @@ spec:
             - src/migrate.js
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
       restartPolicy: Never

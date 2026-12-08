@@ -23,3 +23,6 @@ configMapGenerator:
     files:
       - config/redis/redis.conf
       - config/redis/start.sh
+  - name: web-management
+    files:
+      - config/web-management/metrics.conf

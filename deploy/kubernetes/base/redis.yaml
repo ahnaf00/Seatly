@@ -79,7 +79,7 @@ spec:
             - /etc/seatly/start.sh
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
         - name: runtime
           emptyDir: {}
         - name: config

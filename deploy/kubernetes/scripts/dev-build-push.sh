@@ -31,13 +31,18 @@ for name in event-service booking-service payment-service ticket-worker seatly-w
   printf '  - name: %s\n    newName: %s\n    digest: %s\n' "$name" "$repo" "$digest" >> "$tmp/kustomization.yaml"
   printf '%s %s\n' "$name" "$digest"
 done
-for item in postgres:16.11-alpine redis:7.4.7-alpine; do
+for item in postgres:16.11-alpine redis:7.4.7-alpine nginx/nginx-prometheus-exporter:1.5.1; do
   name=${item%:*}
-  digest=$(docker buildx imagetools inspect --raw "docker.io/library/$item" | jq -er \
+  repo="docker.io/library/$name"
+  if [[ $name == nginx/nginx-prometheus-exporter ]]; then
+    repo="docker.io/$name"
+    name=nginx-exporter
+  fi
+  digest=$(docker buildx imagetools inspect --raw "$repo:${item#*:}" | jq -er \
     '.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest')
   [[ $digest =~ ^sha256:[[:xdigit:]]{64}$ ]]
-  printf '  - name: %s\n    newName: docker.io/library/%s\n    newTag: %s\n    digest: %s\n' \
-    "$name" "$name" "${item#*:}" "$digest" >> "$tmp/kustomization.yaml"
+  printf '  - name: %s\n    newName: %s\n    newTag: %s\n    digest: %s\n' \
+    "$name" "$repo" "${item#*:}" "$digest" >> "$tmp/kustomization.yaml"
 done
 printf 'APP_REVISION=%s\n' "$revision" > "$tmp/revision.env"
 mv "$tmp/revision.env" "$release/revision.env"

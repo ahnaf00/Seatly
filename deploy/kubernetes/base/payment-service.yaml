@@ -65,7 +65,7 @@ spec:
             failureThreshold: 3
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
   strategy:
     type: RollingUpdate
     rollingUpdate:
