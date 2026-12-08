@@ -17,6 +17,10 @@
 Use Windows with Vagrant, VirtualBox, and kubectl on PATH. Allow 4 CPU threads,
 8192 MB of guest RAM, about 25 GB of free disk, and internet access for downloads.
 Quit Docker Desktop first to free host RAM. Hyper-V can remain active.
+With Hyper-V active, VirtualBox runs the guest through the Windows hypervisor.
+On a 4-core host, 4 guest CPUs can stall the guest and flip the node to
+NotReady under load. Set `SEATLY_VM_CPUS` (1-4, default 4) before `vagrant up`
+or `vagrant reload` to use fewer, for example `$env:SEATLY_VM_CPUS = "2"`.
 Reserve 192.168.56.10 on the VirtualBox host-only network.
 
 From the repository root in PowerShell:

@@ -1,7 +1,8 @@
 BOX = "bento/ubuntu-24.04"
 BOX_VERSION = "202510.26.0"
 VM_NAME = "seatly-dev"
-CPUS = 4
+CPUS = Integer(ENV.fetch("SEATLY_VM_CPUS", "4"), 10)
+raise "SEATLY_VM_CPUS must be between 1 and 4" unless CPUS.between?(1, 4)
 MEMORY_MB = 8192
 PRIVATE_IP = "192.168.56.10"
 HTTP_PORT = 8180
