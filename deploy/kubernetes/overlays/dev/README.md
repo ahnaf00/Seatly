@@ -39,7 +39,7 @@ Traefik chart with a ClusterIP Service and guest host ports 80/443, and applies
 the overlay. It waits for both StatefulSets, runs the three migrations one at a
 time, seeds demo events, and checks all six Deployments. The seed uses the
 production event image and can run again safely. The five-minute hold cleanup
-allows one run at a time.
+is enabled after a successful seed and allows one run at a time.
 
 ## Credentials
 

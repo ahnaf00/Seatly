@@ -48,6 +48,16 @@ for item in postgres:16.11-alpine redis:7.4.7-alpine nginx/nginx-prometheus-expo
   printf '  - name: %s\n    newName: %s\n    newTag: %s\n    digest: %s\n' \
     "$name" "$repo" "${item#*:}" "$digest" >> "$tmp/kustomization.yaml"
 done
+# Roll application pods when only runtime configuration or the revision changes.
+cat >> "$tmp/kustomization.yaml" <<YAML
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/metadata/labels/seatly~1revision
+        value: "$revision"
+YAML
 printf 'APP_REVISION=%s\n' "$revision" > "$tmp/revision.env"
 mv "$tmp/revision.env" "$release/revision.env"
 mv "$tmp/kustomization.yaml" "$release/kustomization.yaml"

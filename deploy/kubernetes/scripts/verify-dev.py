@@ -42,9 +42,9 @@ def require(condition, message):
 
 
 def booking_journey(base, evidence):
-    events = http(base, "/api/events")["data"]
+    events = http(base, "/api/events")
     event = events[0]["id"]
-    seats = http(base, f"/api/events/{event}/seats")["data"]
+    seats = http(base, f"/api/events/{event}/seats")
     seat = next(s["id"] for s in seats if s["availability"] == "AVAILABLE")
     reservation = http(base, "/api/bookings", {"event_id": event, "seat_id": seat,
                        "customer": {"name": "DEV Verification", "email": "d6@example.test"}})
@@ -162,6 +162,7 @@ def digests(evidence):
 
 def resources(evidence):
     totals = [0, 0, 0, 0]
+    declared = [0, 0, 0, 0]
     lines = []
     for workload in objects("deploy,sts,cronjob,job")["items"]:
         kind = workload["kind"]
@@ -178,9 +179,11 @@ def resources(evidence):
                 vals.extend([int(cpu[:-1]) if cpu.endswith("m") else int(cpu)*1000,
                              int(q["memory"].removesuffix("Mi"))])
             lines.append(f"{group} {workload['metadata']['name']} request/limit (mCPU, Mi): {vals}")
+            declared = [a + b * spec.get("replicas", 1) for a, b in zip(declared, vals)]
             if group != "release":
                 totals = [a + b * spec.get("replicas", 1) for a, b in zip(totals, vals)]
     lines += [f"Steady + one cron slot (mCPU, Mi request; mCPU, Mi limit): {totals}",
+              f"All declarations including four serial release Jobs: {declared}",
               "Each serial release job adds 25m/48Mi requests and 300m/128Mi limits.",
               kube("top", "pods"), kube("top", "node")]
     save(evidence, "resources.txt", lines)
@@ -206,6 +209,10 @@ def main():
     save(evidence, "k8s-objects.txt", [kube("get", "pods,svc,ingress,pvc,cronjob,jobs,networkpolicy", "-o", "wide")])
     digests(evidence)
     resources(evidence)
+    bearer = journey[1]["Authorization"].split(" ", 1)[1].encode()
+    for path in evidence.iterdir():
+        if path.is_file():
+            require(bearer not in path.read_bytes(), "Booking credential found in evidence")
     print("Verified checkout, replay, persistence, isolation, expiry, digests and resources.")
 
 
