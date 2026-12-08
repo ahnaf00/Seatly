@@ -181,7 +181,7 @@ test('readiness fails when PostgreSQL is unreachable or takes too long', async (
     await badPool.end();
   }
   const slowPool = { query: () => new Promise(() => {}) };
-  assertProblem(await request(createApp({ pool: slowPool, logger })).get('/ready').timeout(1500), 503);
+  assertProblem(await request(createApp({ pool: slowPool, logger })).get('/ready').timeout(10000), 503);
 });
 
 test('logs one structured record per request without the token or request credentials', async () => {

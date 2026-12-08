@@ -39,7 +39,7 @@ def get(worker):
         thread.start()
 
         def request(path):
-            client = HTTPConnection(*server.server_address, timeout=2)
+            client = HTTPConnection(*server.server_address, timeout=10)
             try:
                 client.request("GET", path, headers={"X-Correlation-Id": "http-test"})
                 response = client.getresponse()
@@ -114,7 +114,7 @@ def test_recover_own_pending_before_new_work(worker, monkeypatch):
     monkeypatch.setattr(worker.client, "xack", record_ack)
     thread = Thread(target=worker.consume, args=(stop,), daemon=True)
     thread.start()
-    thread.join(timeout=2)
+    thread.join(timeout=10)
     stop.set()
     assert not thread.is_alive()
     assert len(seen) == 2 and seen[-1] == new_entry

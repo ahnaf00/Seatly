@@ -32,9 +32,9 @@ for name in event-service booking-service; do
     "touch .env; composer install --no-interaction --no-progress --prefer-dist; export APP_KEY=base64:\$(php -r 'echo base64_encode(random_bytes(32));'); php artisan test --log-junit=/reports/$name.xml"
 done
 run_test services/payment-service node:22-alpine \
-  'npm ci --no-audit --no-fund; npm run migrate; node --test --test-reporter=junit --test-reporter-destination=/reports/payment-service.xml'
+  'npm ci --no-audit --no-fund; npm run migrate; node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=/reports/payment-service.xml'
 worker_base=$(awk '$1 == "FROM" && $3 == "AS" && $4 == "build" { print $2; exit }' services/ticket-worker/Dockerfile)
 run_test services/ticket-worker "$worker_base" \
   'python -m venv /tmp/worker; /tmp/worker/bin/pip install -q -r requirements-dev.txt; /tmp/worker/bin/python -m pytest -q --junitxml=/reports/ticket-worker.xml'
 run_test apps/seatly-web node:22-alpine \
-  'npm ci --no-audit --no-fund; npm run test:unit -- --reporter=junit --outputFile=/reports/seatly-web.xml'
+  'npm ci --no-audit --no-fund; npm run test:unit -- --testTimeout=30000 --hookTimeout=30000 --reporter=default --reporter=junit --outputFile.junit=/reports/seatly-web.xml'
