@@ -48,6 +48,7 @@ Vagrant.configure("2") do |config|
     "10-docker" => {},
     "20-registry" => { "REGISTRY_IMAGE" => REGISTRY_IMAGE },
     "30-k3s" => { "INSTALL_K3S_VERSION" => K3S_VERSION },
+    "40-jenkins" => {},
     "90-verify" => { "SMOKE_IMAGE" => SMOKE_IMAGE }
   }
   scripts.each do |script, env|
