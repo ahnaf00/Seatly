@@ -1,0 +1,72 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: seatly-dev
+resources:
+  - namespace.yaml
+  - "../../base"
+components:
+  - release
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: seatly
+      seatly/environment: dev
+    includeTemplates: true
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: dev-runtime
+    envs:
+      - runtime.env
+      - release/revision.env
+  - name: event-service-config
+    literals:
+      - "SERVICE_NAME=event-service"
+      - "DB_DATABASE=events_db"
+      - "DB_USERNAME=events_app"
+      - "HOLD_TTL_SECONDS=600"
+      - "METRICS_STORAGE=apcu"
+      - "PHP_FPM_MAX_CHILDREN=2"
+  - name: booking-service-config
+    literals:
+      - "SERVICE_NAME=booking-service"
+      - "DB_DATABASE=bookings_db"
+      - "DB_USERNAME=bookings_app"
+      - "EVENT_SERVICE_URL=http://event-service:8081"
+      - "PAYMENT_SERVICE_URL=http://payment-service:8081"
+      - "TICKET_WORKER_URL=http://ticket-worker:8081"
+      - "PHP_FPM_MAX_CHILDREN=2"
+      - "BOOKINGS_HOLD_TTL_SECONDS=600"
+  - name: booking-relay-config
+    literals:
+      - "SERVICE_NAME=booking-relay"
+      - "DB_DATABASE=bookings_db"
+      - "DB_USERNAME=bookings_app"
+      - "REDIS_USERNAME=booking_producer"
+      - "TICKET_WORKER_URL=http://ticket-worker:8081"
+  - name: payment-service-config
+    literals:
+      - "SERVICE_NAME=payment-service"
+      - "DB_DATABASE=payments_db"
+      - "DB_USERNAME=payments_app"
+  - name: ticket-worker-config
+    literals:
+      - "SERVICE_NAME=ticket-worker"
+      - "REDIS_USERNAME=ticket_worker"
+      - "GROUP=tickets"
+      - "CONSUMER_NAME=ticket-worker-dev"
+  - name: seatly-web-config
+    literals:
+      - "SEATLY_ENVIRONMENT=dev"
+  - name: postgres-config
+    literals:
+      - "POSTGRES_USER=postgres"
+      - "PGDATA=/var/lib/postgresql/data/pgdata"
+      - "EVENTS_DB_USER=events_app"
+      - "EVENTS_DATABASE=events_db"
+      - "BOOKINGS_DB_USER=bookings_app"
+      - "BOOKINGS_DATABASE=bookings_db"
+      - "PAYMENTS_DB_USER=payments_app"
+      - "PAYMENTS_DATABASE=payments_db"
+  - name: redis-config
+    literals:
+      - "STREAM=seatly:booking.confirmed"

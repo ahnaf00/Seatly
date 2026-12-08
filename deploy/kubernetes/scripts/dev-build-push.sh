@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /seatly
+registry=192.168.56.10:5000
+# The mounted checkout can have a different uid from the VM user.
+git_cmd=(git -c safe.directory=/seatly)
+revision=$("${git_cmd[@]}" rev-parse --short HEAD)
+if [[ -n $("${git_cmd[@]}" status --porcelain -- services apps/seatly-web) ]]; then
+  echo "Commit application changes before tagging a release" >&2
+  exit 1
+fi
+release=deploy/kubernetes/overlays/dev/release
+mkdir -p "$release"
+tmp=$(mktemp -d "$release/.build.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/kustomization.yaml" <<'YAML'
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+YAML
+for name in event-service booking-service payment-service ticket-worker seatly-web; do
+  context=services/$name
+  [[ $name != seatly-web ]] || context=apps/$name
+  repo="$registry/trainee-30248-seatly-$name"
+  image="$repo:$revision"
+  docker build --platform linux/amd64 --provenance=false -t "$image" "$context"
+  docker push --platform linux/amd64 "$image"
+  digest=$(curl -fsSI -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+    "http://$registry/v2/${repo#*/}/manifests/$revision" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:" {print $2}')
+  [[ $digest =~ ^sha256:[[:xdigit:]]{64}$ ]]
+  printf '  - name: %s\n    newName: %s\n    digest: %s\n' "$name" "$repo" "$digest" >> "$tmp/kustomization.yaml"
+  printf '%s %s\n' "$name" "$digest"
+done
+for item in postgres:16.11-alpine redis:7.4.7-alpine; do
+  name=${item%:*}
+  digest=$(docker buildx imagetools inspect --raw "docker.io/library/$item" | jq -er \
+    '.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest')
+  [[ $digest =~ ^sha256:[[:xdigit:]]{64}$ ]]
+  printf '  - name: %s\n    newName: docker.io/library/%s\n    newTag: %s\n    digest: %s\n' \
+    "$name" "$name" "${item#*:}" "$digest" >> "$tmp/kustomization.yaml"
+done
+printf 'APP_REVISION=%s\n' "$revision" > "$tmp/revision.env"
+mv "$tmp/revision.env" "$release/revision.env"
+mv "$tmp/kustomization.yaml" "$release/kustomization.yaml"
