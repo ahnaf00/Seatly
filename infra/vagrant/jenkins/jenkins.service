@@ -1,0 +1,23 @@
+[Unit]
+Description=Seatly DEV Jenkins
+After=network-online.target docker.service k3s.service
+Wants=network-online.target
+
+[Service]
+User=jenkins
+Group=jenkins
+SupplementaryGroups=docker
+WorkingDirectory=/var/lib/jenkins
+Environment=JENKINS_HOME=/var/lib/jenkins
+Environment=CASC_JENKINS_CONFIG=/etc/seatly-jenkins/jenkins.yaml
+Environment=TRIVY_CACHE_DIR=/var/cache/seatly-trivy
+Environment=HOME=/var/lib/jenkins
+ExecStart=/usr/bin/java -Xms128m -Xmx640m -Djenkins.install.runSetupWizard=false -jar /opt/seatly-jenkins/jenkins.war --httpListenAddress=192.168.56.10 --httpPort=8081
+Restart=on-failure
+RestartSec=10
+UMask=0077
+InaccessiblePaths=/seatly /etc/rancher/k3s /var/lib/rancher/k3s/server
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
