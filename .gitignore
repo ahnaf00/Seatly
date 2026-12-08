@@ -47,3 +47,7 @@ Thumbs.db
 !.vscode/extensions.json
 infra/vagrant/.vagrant/
 infra/vagrant/.kube/
+
+# DEV release inputs generated inside the VM
+secrets.env
+/deploy/kubernetes/overlays/dev/release/

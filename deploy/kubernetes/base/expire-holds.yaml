@@ -1,0 +1,63 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: expire-holds
+spec:
+  # The DEV release enables scheduling after a successful migration and seed.
+  suspend: true
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 600
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: expire-holds
+        spec:
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: expire-holds
+              image: event-service
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: "25m"
+                  memory: "48Mi"
+                limits:
+                  cpu: "300m"
+                  memory: "128Mi"
+              envFrom:
+                - configMapRef:
+                    name: dev-runtime
+                - configMapRef:
+                    name: event-service-config
+                - secretRef:
+                    name: seatly-event
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              command:
+                - php
+                - artisan
+                - "holds:expire"
+          volumes:
+            - name: tmp
+              emptyDir: {medium: Memory, sizeLimit: 64Mi}
+          restartPolicy: Never
