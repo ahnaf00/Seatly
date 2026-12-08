@@ -10,6 +10,9 @@ pipeline {
             steps {
                 deleteDir()
                 checkout scm
+                // Jenkins runs with UMask 0077; give the checkout normal git modes so the
+                // non-root users inside the built images can read the copied source.
+                sh 'chmod -R go+rX .'
                 script {
                     env.SEATLY_SOURCE = pwd()
                     env.SEATLY_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
