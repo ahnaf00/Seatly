@@ -23,13 +23,13 @@ run_test() {
   docker run --rm --network "$network" --user "$(id -u):$(id -g)" \
     -v "$root:/src:ro" -v "$reports:/reports" -e HOME=/tmp/home \
     -e "SERVICE_DIR=$service" -e DB_HOST=test-db -e DB_USERNAME=postgres -e DB_PASSWORD= \
-    -e DB_DATABASE=payments_test -e APP_ENV=testing -e LOG_LEVEL=error \
+    -e DB_DATABASE=payments_test -e APP_ENV=testing \
     --entrypoint sh "$image" -ec 'mkdir -p "$HOME" /tmp/project; cp -R "/src/$SERVICE_DIR/." /tmp/project/; cd /tmp/project; exec sh -ec "$1"' sh "$command"
 }
 for name in event-service booking-service; do
   docker build -f "services/$name/docker/dev/Dockerfile" -t "seatly-ci-test/$name:local" "services/$name"
   run_test "services/$name" "seatly-ci-test/$name:local" \
-    "composer install --no-interaction --no-progress --prefer-dist; export APP_KEY=base64:\$(php -r 'echo base64_encode(random_bytes(32));'); php artisan test --log-junit=/reports/$name.xml"
+    "touch .env; composer install --no-interaction --no-progress --prefer-dist; export APP_KEY=base64:\$(php -r 'echo base64_encode(random_bytes(32));'); php artisan test --log-junit=/reports/$name.xml"
 done
 run_test services/payment-service node:22-alpine \
   'npm ci --no-audit --no-fund; npm run migrate; node --test --test-reporter=junit --test-reporter-destination=/reports/payment-service.xml'
