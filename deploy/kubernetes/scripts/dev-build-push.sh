@@ -41,6 +41,9 @@ fi
 mkdir "$tmp/manifests"
 printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\nimages:\n' > "$tmp/kustomization.yaml"
 accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+# Docker reports the config digest as the image ID with the classic store and the
+# manifest digest with the containerd image store; accept either for the same image.
+matches_image() { [[ $2 == "$1" ]] || jq -e --arg id "$1" '.config.digest == $id' "$3" >/dev/null; }
 for name in "${names[@]}"; do
   repo="$registry/trainee-30248-seatly-$name"
   image="$repo:$revision"
@@ -51,14 +54,15 @@ for name in "${names[@]}"; do
   status=$(curl -sS -w '%{http_code}' -H "$accept" -o "$manifest" "$uri")
   case "$status" in
     404) docker push --platform linux/amd64 "$image" ;;
-    200) jq -e --arg id "$id" '.config.digest == $id' "$manifest" >/dev/null || {
+    200) matches_image "$id" "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" "$manifest" || {
            echo "Refusing to overwrite tested tag $image" >&2; exit 1; } ;;
     *) echo "Registry returned HTTP $status for $name" >&2; exit 1 ;;
   esac
   curl -fsS -D "$tmp/headers" -H "$accept" "$uri" -o "$manifest"
   digest=$(tr -d '\r' < "$tmp/headers" | awk 'tolower($1)=="docker-content-digest:" {print $2}')
   [[ $digest == "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" ]]
-  jq -e --arg id "$id" '.schemaVersion == 2 and .config.digest == $id' "$manifest" >/dev/null
+  jq -e '.schemaVersion == 2' "$manifest" >/dev/null && matches_image "$id" "$digest" "$manifest" || {
+    echo "Registry manifest for $image does not match the built image" >&2; exit 1; }
   jq -n --arg commit "$commit" --arg build "${BUILD_NUMBER:-manual}" --arg service "$name" \
     --arg repo "$repo" --arg digest "$digest" --arg time "$(docker image inspect --format '{{.Created}}' "$image")" \
     '{commit:$commit,build:$build,service:$service,repository:$repo,digest:$digest,buildTime:$time}' >> "$tmp/records"
