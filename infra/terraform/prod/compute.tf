@@ -92,7 +92,8 @@ resource "aws_instance" "app" {
 
   lifecycle {
     # Template edits take effect when the operator deliberately rebuilds the server.
-    ignore_changes = [launch_template]
+    # User data comes only from the launch template; without this the provider reads it back as drift and stops the instance to clear it.
+    ignore_changes = [launch_template, user_data, user_data_base64]
   }
 
   # First boot downloads K3s and registers with Session Manager.
