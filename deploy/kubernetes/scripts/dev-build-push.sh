@@ -24,7 +24,9 @@ tmp=$(mktemp -d "$release/.build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 if [[ $mode != publish ]]; then
   mkdir "$tmp/src"
-  "${git_cmd[@]}" archive "$commit" -- services apps/seatly-web | tar -x -C "$tmp/src"
+  # Extract with normal modes whatever the caller's umask (Jenkins uses 0077): the
+  # images run as a non-root user and must be able to read the copied source.
+  "${git_cmd[@]}" archive "$commit" -- services apps/seatly-web | (umask 022; tar -x -C "$tmp/src")
   for name in "${names[@]}"; do
     context=services/$name
     [[ $name != seatly-web ]] || context=apps/$name
