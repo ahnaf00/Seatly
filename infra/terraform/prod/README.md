@@ -8,7 +8,7 @@
 
 **Tech:** Terraform >= 1.11 with AWS provider 6.25.x.
 
-**Status:** Week 2, Phase 2. The production node, registry and image publishing role are defined alongside the Phase 1 resources.
+**Status:** Week 2, Phase 3. The production node has a holiday-aware working-day power schedule.
 
 **Requirements:** PLT-MH1-02, PLT-MH2-02, PLT-MH2-03, AWS-02 through AWS-05.
 
@@ -214,3 +214,63 @@ The script copies each Seatly image by its DEV manifest digest and names the imm
 Stop the single node after the working day and before weekends and holidays. Start it for the next working window. The operator handles this until the Phase 3 schedule is deployed. EC2 compute charges stop while the instance is stopped. The root volume and stored ECR images continue to incur storage charges. Each repository keeps the ten newest images for rollback. The public IPv4 address changes across a stop/start. Use the instance ID for SSM and repeat the readiness checks after the next start.
 
 The template pins the K3s release used by DEV. Rebuilding the instance picks up edits to user data. Moving to a newer Ubuntu AMI also requires a deliberate template update because Terraform ignores subsequent AMI lookup changes. The root disk is deleted on termination.
+
+## Week 2 working-day power schedule
+
+Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. The D8-02 export and backup timers must both finish before the 18:00 stop.
+
+To change the window, set `start_hour_dhaka` and `stop_hour_dhaka` in the local `terraform.tfvars`. Use whole hours from 6 through 23 with the stop later than the start. Earlier hours fall on the previous UTC weekday. Set `holidays` to the full list of Dhaka dates to skip, in `YYYY-MM-DD` format. The defaults are `["2026-12-16", "2026-12-25"]`. To pause both rules, set `state = "DISABLED"` in the shared `aws_cloudwatch_event_rule.power` block in `schedule.tf`. Set it back to `"ENABLED"` to resume. Review and apply each change through Terraform.
+
+### Review and apply the schedule
+
+Run from the repository root in PowerShell, using the existing production input files and an MFA-authenticated provisioning profile. With Phase 2 already applied and no drift, expect **10 to add, 0 to change, 0 to destroy**. Review the role, inline policy, log group, Lambda, two rules, two targets and two invoke permissions. The archive data source packages the handler locally. Keep the same working directory and its `.terraform/power.zip` through apply.
+
+```powershell
+$env:AWS_PROFILE = Read-Host 'Assigned MFA provisioning profile'
+$env:AWS_REGION = 'ap-southeast-1'
+terraform -chdir=infra/terraform/prod init -reconfigure -lockfile=readonly
+if ($LASTEXITCODE -ne 0) { throw 'Backend initialization failed.' }
+terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' '-out=terraform.tfstate.phase3-plan'
+if ($LASTEXITCODE -ne 0) { throw 'Planning failed.' }
+terraform -chdir=infra/terraform/prod show terraform.tfstate.phase3-plan
+```
+
+After approving the saved plan, run this command in the same session.
+
+```powershell
+terraform -chdir=infra/terraform/prod apply '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' terraform.tfstate.phase3-plan
+if ($LASTEXITCODE -ne 0) { throw 'Apply failed. Review the AWS error and state.' }
+```
+
+### Verify stop, start and CloudWatch logs
+
+Use an agreed interruption window on a working day outside the scheduled transitions and after exports and backups finish. Allow time for the node to restart. The stop and start tests use the deployed instance. A holiday start returns `skipped-holiday`, so choose an unlisted date for the full restart test.
+
+```powershell
+$instance = terraform -chdir=infra/terraform/prod output -raw instance_id
+if ($LASTEXITCODE -ne 0) { throw 'Could not read the instance ID.' }
+$functionName = 'trainee-30248-seatly-lambda-power'
+$testDir = 'infra/terraform/prod/.terraform'
+foreach ($action in 'stop', 'start') {
+    @{ action = $action } | ConvertTo-Json -Compress | Set-Content -Encoding ascii "$testDir/event.json"
+    $meta = aws lambda invoke --function-name $functionName --payload "fileb://$testDir/event.json" --output json "$testDir/result.json" | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw "Invocation failed for $action." }
+    Get-Content "$testDir/result.json"
+    if ($meta.FunctionError) { throw "Lambda returned a function error for $action." }
+    if ($action -eq 'stop') {
+        aws ec2 wait instance-stopped --instance-ids $instance
+    } else {
+        aws ec2 wait instance-status-ok --instance-ids $instance
+    }
+    if ($LASTEXITCODE -ne 0) { throw "EC2 waiter failed after $action." }
+}
+aws logs tail /trainee-30248/seatly/prod/power --since 1h --format short
+```
+
+Look for `action=stop result=stopping` (or `stopped`) and `action=start result=pending` (or `running`). Repeat the log query if delivery is still in progress, then use the production node's SSM and K3s checks above to confirm it returned to Ready.
+
+### Handover clean-up
+
+The guideline requires destroying everything at handover. Preserve the required evidence outside AWS first. Both the raw bucket and the state bucket use `prevent_destroy`. Removing that protection requires an explicit, reviewed code change. Empty the ECR repositories and all versions and delete markers in the raw bucket before destroying the production root.
+
+Run `terraform -chdir=infra/terraform/prod destroy '-var-file=terraform.tfvars' '-var-file=secrets.tfvars'` first and review the proposed deletions at the confirmation prompt. Keep the state backend available through that operation. Then migrate the bootstrap state to a protected local backend with `terraform init -migrate-state` in the bootstrap root after removing its S3 backend configuration. Verify the local bootstrap state before emptying all versions and delete markers from the state bucket. Run `terraform -chdir=infra/terraform/bootstrap destroy` last. Check the final inventory for retained disks, snapshots, images, bucket versions and logs.
