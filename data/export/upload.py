@@ -15,7 +15,7 @@ from commit_watermark import commit_watermark
 
 REGION = "ap-southeast-1"
 RAW_BUCKET = "trainee-30248-seatly-s3-data-raw"
-EXPORT_ROLE = "trainee-30248-seatly-iam-export"
+EXPORT_ROLE = "trainee-30248-seatly-role-export"
 TOKEN_PARAMETER = "/trainee-30248/seatly/databricks-token"
 VOLUME_ROOT = "/Volumes/workspace/seatly/raw/orders"
 
