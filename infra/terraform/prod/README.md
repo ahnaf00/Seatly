@@ -73,14 +73,14 @@ Phase 2 adds the instance. For backup access without an inbound rule, run `aws s
 
 ### Verify the state and exporter
 
-Check the rendered state and raw backend state in memory. The checks print only a count. Each SecureString must have a null `value`, no stored write-only or insecure value, and `has_value_wo` set to true.
+Check the rendered state and raw backend state in memory. The checks print only a count. Each SecureString must have an empty or null `value`, no stored write-only or insecure value, and `has_value_wo` set to true. AWS provider 6.x records an empty string for write-only parameters.
 
 ```powershell
 function Test-ParameterState($parameters) {
     if ($parameters.Count -ne 11) { throw 'Expected eleven SSM parameters.' }
     foreach ($p in $parameters) {
         if ($p.type -ne 'SecureString' -or $p.has_value_wo -ne $true -or
-            $null -ne $p.value -or $null -ne $p.value_wo -or $p.insecure_value) {
+            -not [string]::IsNullOrEmpty($p.value) -or $null -ne $p.value_wo -or -not [string]::IsNullOrEmpty($p.insecure_value)) {
             throw 'A parameter failed the write-only state check.'
         }
     }
