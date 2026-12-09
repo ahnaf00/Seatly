@@ -1,2 +1,7 @@
 region                = "ap-southeast-1"
 trainee_principal_arn = "arn:aws:iam::000000000000:user/replace-with-your-iam-user"
+# Replace this documentation address with the approved client CIDRs.
+allowed_ingress_cidrs = ["192.0.2.1/32"]
+secrets_version       = 1
+
+# Set app_secrets and databricks_token in secrets.tfvars.

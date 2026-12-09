@@ -17,3 +17,17 @@ variable "trainee_principal_arn" {
     error_message = "Use the ARN of the assigned IAM user."
   }
 }
+
+variable "allowed_ingress_cidrs" {
+  type        = list(string)
+  nullable    = false
+  description = "Approved IPv4 client networks allowed to reach production HTTPS."
+
+  validation {
+    condition = length(var.allowed_ingress_cidrs) > 0 && alltrue([
+      for c in var.allowed_ingress_cidrs :
+      can(cidrhost(c, 0)) && try(cidrnetmask(c) != "0.0.0.0", false)
+    ])
+    error_message = "Provide at least one approved IPv4 CIDR. A /0 network opens ingress to everyone."
+  }
+}
