@@ -16,7 +16,7 @@
 
 The commands and plan counts in this section describe the Phase 1 revision. For a deployed Phase 1 environment, use [Week 2 production node](#week-2-production-node).
 
-Phase 1 adds the VPC, internet gateway, one public subnet in `ap-southeast-1a`, its route table and association, and the application security group. Each approved client network gets one HTTPS ingress rule. Egress permits HTTPS and HTTP for Ubuntu apt mirrors. The node role and instance profile support Session Manager, image pulls from the five Seatly repositories, production parameter reads and writes to the seven-day application log group. The exporter keeps its MFA trust and its orders-prefix and token permissions under the new name `trainee-30248-seatly-role-export`.
+Phase 1 adds the VPC, internet gateway, one public subnet in `ap-southeast-1a`, its route table and association, and the application security group. The security group holds its rules inline. They allow HTTPS ingress from each approved client network, outbound HTTPS and outbound HTTP for Ubuntu apt mirrors. The trainee isolation policy denies creating tagged security-group rules, so the rules are part of the security group, which carries all five tags. The node role and instance profile support Session Manager, image pulls from the five Seatly repositories, production parameter reads and writes to the seven-day application log group. The exporter keeps its MFA trust and its orders-prefix and token permissions under the new name `trainee-30248-seatly-role-export`.
 
 ### Inputs and review
 
@@ -44,7 +44,7 @@ terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-fi
 if ($LASTEXITCODE -ne 0) { throw 'Planning failed.' }
 ```
 
-Review the saved plan against the Week 1 state. For one distinct client CIDR expect `27 to add, 0 to change, 2 to destroy`. Each additional distinct CIDR adds one ingress rule. The two replacements are `aws_iam_role.export` and `aws_iam_role_policy.export`. All four resources under `module.raw` must show no changes. Stop if any other resource changes or is destroyed.
+Review the saved plan against the Week 1 state. For one distinct client CIDR expect `24 to add, 0 to change, 2 to destroy`. Additional client CIDRs extend the security group's ingress rule and do not add resources. The two replacements are `aws_iam_role.export` and `aws_iam_role_policy.export`. All four resources under `module.raw` must show no changes. Stop if any other resource changes or is destroyed.
 
 ### One-time token migration and apply
 
@@ -66,7 +66,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Apply failed. Review the error and current sta
 ### If your public IP changes
 
 Run `curl https://checkip.amazonaws.com` and replace your old entry in `allowed_ingress_cidrs` in `terraform.tfvars` with the new IPv4 address followed by `/32`.
-Run `terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' '-out=terraform.tfstate.prod-plan'` and confirm only your HTTPS ingress rule changes.
+Run `terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' '-out=terraform.tfstate.prod-plan'` and confirm only `aws_security_group.app` changes, in place.
 Apply the reviewed plan with `terraform -chdir=infra/terraform/prod apply '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' terraform.tfstate.prod-plan`. Never edit the security group by hand in the console.
 
 Phase 2 adds the instance. For backup access without an inbound rule, run `aws ssm start-session --target <instance_id> --document-name AWS-StartPortForwardingSession --parameters portNumber=443,localPortNumber=8443` with its instance ID, then open `https://localhost:8443` while the session is running.

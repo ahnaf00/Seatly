@@ -82,7 +82,8 @@ resource "aws_instance" "app" {
   monitoring                           = false
   instance_initiated_shutdown_behavior = "stop"
   tags                                 = { Name = local.instance_name }
-  volume_tags                          = { Name = local.volume_name }
+  # The isolation policy requires Owner on the root volume at launch, and provider default tags may not reach volume_tags.
+  volume_tags = merge(local.common_tags, { Name = local.volume_name })
 
   launch_template {
     id      = aws_launch_template.app.id
@@ -97,7 +98,7 @@ resource "aws_instance" "app" {
   # First boot downloads K3s and registers with Session Manager.
   depends_on = [
     aws_route_table_association.public,
-    aws_vpc_security_group_egress_rule.https,
+    aws_security_group.app,
     aws_iam_role_policy_attachment.session_manager,
   ]
 }
