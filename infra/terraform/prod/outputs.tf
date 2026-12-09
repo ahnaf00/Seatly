@@ -21,3 +21,20 @@ output "security_group_id" {
 output "node_role_arn" {
   value = aws_iam_role.node.arn
 }
+
+output "instance_id" {
+  value = aws_instance.app.id
+}
+
+output "public_ip" {
+  description = "Public IPv4 address at the last state refresh. It changes after a stop and start."
+  value       = aws_instance.app.public_ip
+}
+
+output "ecr_repository_urls" {
+  value = { for service, repo in aws_ecr_repository.app : service => repo.repository_url }
+}
+
+output "pipeline_role_arn" {
+  value = aws_iam_role.pipeline.arn
+}
