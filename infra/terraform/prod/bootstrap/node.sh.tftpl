@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+exec >> /var/log/seatly-bootstrap.log 2>&1
+
+cat > /etc/logrotate.d/seatly-bootstrap <<'CONF'
+/var/log/seatly-bootstrap.log {
+    daily
+    rotate 7
+    missingok
+    create 0600 root root
+}
+CONF
+
+# Canonical ships the snap on Noble; a deb installation uses its own systemd unit.
+if systemctl cat amazon-ssm-agent.service >/dev/null 2>&1; then
+  systemctl enable --now amazon-ssm-agent.service
+else
+  snap wait system seed.loaded
+  snap start --enable amazon-ssm-agent
+  systemctl is-active snap.amazon-ssm-agent.amazon-ssm-agent.service
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+provider=ecr-credential-provider
+bin_dir=/opt/kubelet-credential-providers
+config=/etc/rancher/k3s/ecr-credential-provider.yaml
+manifests=/var/lib/rancher/k3s/server/manifests
+install -d "$bin_dir" /etc/rancher/k3s "$manifests"
+
+# Official cloud-provider-aws linux/amd64 binary and its release .sha256.
+release=https://storage.googleapis.com/k8s-artifacts-prod/binaries/cloud-provider-aws/v1.37.1
+sha=f05b9d72cfd73782e75943d746172cbad5bc89a0e42b0cd98b784565f1bfe33e
+if ! printf '%s  %s\n' "$sha" "$bin_dir/$provider" | sha256sum --check --status; then
+  curl -fsSL --retry 3 "$release/linux/amd64/$provider-linux-amd64" -o "$tmp/$provider"
+  printf '%s  %s\n' "$sha" "$tmp/$provider" | sha256sum --check
+  install -m 0755 "$tmp/$provider" "$bin_dir/$provider"
+fi
+
+# Kubelet invokes this helper on the host with the node instance profile.
+cat > "$config" <<'YAML'
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: ecr-credential-provider
+    matchImages:
+      - "*.dkr.ecr.ap-southeast-1.amazonaws.com"
+    defaultCacheDuration: "0s"
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+YAML
+
+cat > "$manifests/traefik-config.yaml" <<'YAML'
+${traefik_config}
+YAML
+cat > "$manifests/seatly-prod.yaml" <<'YAML'
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: seatly-prod
+YAML
+
+export INSTALL_K3S_VERSION='${k3s_version}'
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/k3s-io/k3s/$INSTALL_K3S_VERSION/install.sh" -o "$tmp/install.sh"
+sh "$tmp/install.sh" server --disable servicelb --write-kubeconfig-mode 600 \
+  --kubelet-arg "image-credential-provider-config=$config" \
+  --kubelet-arg "image-credential-provider-bin-dir=$bin_dir"
+
+systemctl enable --now k3s
+systemctl is-enabled k3s
+systemctl is-active k3s
+k3s kubectl wait --for=create namespace/seatly-prod --timeout=180s
+k3s kubectl wait --for=condition=Ready node --all --timeout=180s

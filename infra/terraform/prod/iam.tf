@@ -1,7 +1,18 @@
 locals {
   node_role          = "trainee-30248-seatly-role-node"
+  pipeline_role      = "trainee-30248-seatly-role-pipeline"
   prod_parameter_arn = "arn:aws:ssm:${var.region}:${local.account_id}:parameter/trainee-30248/seatly/prod/*"
   services           = ["event-service", "booking-service", "payment-service", "ticket-worker", "seatly-web"]
+
+  trainee_mfa_trust = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = var.trainee_principal_arn }
+      Condition = { Bool = { "aws:MultiFactorAuthPresent" = "true" } }
+    }]
+  })
 }
 
 resource "aws_cloudwatch_log_group" "app" {
@@ -101,14 +112,46 @@ resource "aws_iam_role" "export" {
     }
   }
 
-  assume_role_policy = jsonencode({
+  assume_role_policy = local.trainee_mfa_trust
+}
+
+resource "aws_iam_role" "pipeline" {
+  name                 = local.pipeline_role
+  permissions_boundary = local.boundary_arn
+  assume_role_policy   = local.trainee_mfa_trust
+  tags                 = { Name = local.pipeline_role }
+
+  lifecycle {
+    precondition {
+      condition     = split(":", var.trainee_principal_arn)[4] == local.account_id
+      error_message = "The trainee IAM user must be in the assigned AWS account."
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "pipeline" {
+  name = local.pipeline_role
+  role = aws_iam_role.pipeline.name
+
+  policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "sts:AssumeRole"
-      Principal = { AWS = var.trainee_principal_arn }
-      Condition = { Bool = { "aws:MultiFactorAuthPresent" = "true" } }
-    }]
+    Statement = [
+      {
+        # ECR authorization tokens cannot be scoped to a repository.
+        Effect   = "Allow"
+        Action   = "ecr:GetAuthorizationToken"
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
+          "ecr:BatchGetImage", "ecr:DescribeImages",
+        ]
+        Resource = [for repo in aws_ecr_repository.app : repo.arn]
+      },
+    ]
   })
 }
 

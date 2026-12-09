@@ -10,7 +10,7 @@ variable "region" {
 
 variable "trainee_principal_arn" {
   type        = string
-  description = "IAM user ARN in the assigned AWS account that assumes the export role using MFA."
+  description = "IAM user ARN in the assigned AWS account that assumes the export and pipeline roles using MFA."
 
   validation {
     condition     = can(regex("^arn:aws:iam::[0-9]{12}:user/.+$", var.trainee_principal_arn))

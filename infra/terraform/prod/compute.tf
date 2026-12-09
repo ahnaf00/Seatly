@@ -1,0 +1,103 @@
+locals {
+  instance_name = "trainee-30248-seatly-ec2-app-01"
+  volume_name   = "trainee-30248-seatly-ebs-app-01"
+}
+
+data "aws_ami" "ubuntu" {
+  most_recent = true
+  owners      = ["099720109477"]
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+
+resource "aws_launch_template" "app" {
+  name                   = "trainee-30248-seatly-lt-app"
+  image_id               = data.aws_ami.ubuntu.id
+  instance_type          = "t3a.medium"
+  update_default_version = true
+  tags                   = { Name = "trainee-30248-seatly-lt-app" }
+
+  iam_instance_profile {
+    name = aws_iam_instance_profile.node.name
+  }
+
+  # IMDSv2 only; the hop limit keeps node credentials out of ordinary networked pods.
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  block_device_mappings {
+    device_name = data.aws_ami.ubuntu.root_device_name
+
+    ebs {
+      volume_type           = "gp3"
+      volume_size           = 30
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  network_interfaces {
+    device_index                = 0
+    subnet_id                   = aws_subnet.public.id
+    security_groups             = [aws_security_group.app.id]
+    associate_public_ip_address = true
+    delete_on_termination       = true
+  }
+
+  # Provider default tags do not propagate to resources created by a launch template.
+  tag_specifications {
+    resource_type = "instance"
+    tags          = merge(local.common_tags, { Name = local.instance_name })
+  }
+
+  tag_specifications {
+    resource_type = "volume"
+    tags          = merge(local.common_tags, { Name = local.volume_name })
+  }
+
+  tag_specifications {
+    resource_type = "network-interface"
+    tags          = merge(local.common_tags, { Name = "trainee-30248-seatly-eni-app-01" })
+  }
+
+  user_data = base64encode(templatefile("${path.module}/bootstrap/node.sh.tftpl", {
+    # Match the version pinned in infra/vagrant/Vagrantfile.
+    k3s_version    = "v1.37.3+k3s1"
+    traefik_config = chomp(file("${path.module}/../../../deploy/kubernetes/overlays/dev/traefik-config.yaml"))
+  }))
+
+  lifecycle {
+    # A newer Ubuntu image must not rebuild the server.
+    ignore_changes = [image_id]
+  }
+}
+
+resource "aws_instance" "app" {
+  monitoring                           = false
+  instance_initiated_shutdown_behavior = "stop"
+  tags                                 = { Name = local.instance_name }
+  volume_tags                          = { Name = local.volume_name }
+
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = aws_launch_template.app.latest_version
+  }
+
+  lifecycle {
+    # Template edits take effect when the operator deliberately rebuilds the server.
+    ignore_changes = [launch_template]
+  }
+
+  # First boot downloads K3s and registers with Session Manager.
+  depends_on = [
+    aws_route_table_association.public,
+    aws_vpc_security_group_egress_rule.https,
+    aws_iam_role_policy_attachment.session_manager,
+  ]
+}
