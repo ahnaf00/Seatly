@@ -117,19 +117,20 @@ Each duty has its own role, all tagged and bound by `BJIT-ACADEMY-YSD6-DEVOPS-CL
 - Rotating an SSM secret updates the Kubernetes Secret at the next boot but does not restart the pods that use it.
 - The AWS CLI on the node comes from the snap store and is not version-pinned.
 - The rendered user data is close to the 16 KB EC2 limit. Another embedded unit needs compressed user data.
+- On a cold boot, booking-service can be restarted once. Its readiness check waits on PostgreSQL and holds both PHP-FPM workers (`PHP_FPM_MAX_CHILDREN=2`), so the liveness check times out and the container is stopped. It recovers without action; a database connect timeout or a longer startup window is follow-up work.
 
 #### Measured capacity (D9-01)
 
-Values come from the PROD node during a checkout, a surge rollout and a PostgreSQL pod restart. Pending cells are filled from the D9-01 evidence.
+Values come from the PROD node on 10 Dec 2026 (release v1.0.0, revision 471933b), measured during a surge rollout of booking-service and a PostgreSQL pod restart. The PROD checkout smoke test (prod-smoke.py) passed at 08:48 UTC the same day; node memory was sampled during the surge rollout, not during that checkout.
 
 | Measure | Value | Evidence |
 | --- | --- | --- |
-| Node memory used at peak / total | Pending | Pending |
-| Sum of pod memory requests / limits | Pending | Pending |
-| Free disk on the root volume | Pending | Pending |
-| Surge replica scheduled with zero unavailable | Pending | Pending |
-| Restart and OOM counts | Pending | Pending |
-| Booking still present after PostgreSQL pod restart | Pending | Pending |
+| Node memory used at peak / total | 1745 MiB / 3844 MiB (45%), 2098 MiB available | `free -m` every 5 s during the booking-service surge rollout at 08:56 UTC; idle 1710-1734 MiB, no swap |
+| Sum of pod memory requests / limits | 1016Mi (26%) / 1930Mi (50%) | `kubectl describe node`, allocated resources |
+| Free disk on the root volume | 4.8G of 29G used (17%) | `df -h /` |
+| Surge replica scheduled with zero unavailable | Yes, `maxSurge: 1` and `maxUnavailable: 0` | `kubectl rollout status` reported success; a second booking-service rollout replaced the pod with 0 restarts (`kubectl get pods`) |
+| Restart and OOM counts | 0 OOM kills; 1 booking-service restart at first boot, 0 since | `kubectl get pods`, `kubectl logs --previous`, kernel log |
+| Booking still present after PostgreSQL pod restart | Yes, the existing booking stayed CONFIRMED with amount 2400 | `psql` query on bookings_db after `kubectl rollout restart statefulset/postgres` |
 
 ## Build, promote and observe
 
