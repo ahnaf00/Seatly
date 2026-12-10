@@ -107,10 +107,10 @@ Requires=k3s.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/seatly/backup.env
+Environment=HOME=/root
 ExecStart=/usr/local/sbin/seatly-backup
 TimeoutStartSec=1200
 Nice=10
-NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=tmpfs
 UNIT
