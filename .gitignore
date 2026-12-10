@@ -53,4 +53,3 @@ secrets.env
 /deploy/kubernetes/overlays/dev/release/
 /deploy/kubernetes/overlays/prod/release/
 /ci-results/
-CLAUDE.md
