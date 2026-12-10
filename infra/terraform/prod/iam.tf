@@ -95,6 +95,12 @@ resource "aws_iam_role_policy" "node" {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
         Resource = [aws_cloudwatch_log_group.app.arn, "${aws_cloudwatch_log_group.app.arn}:*"]
+      },
+      {
+        Sid      = "AssumeBackupRole"
+        Effect   = "Allow"
+        Action   = "sts:AssumeRole"
+        Resource = aws_iam_role.backup.arn
       }
     ]
   })

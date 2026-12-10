@@ -84,6 +84,53 @@ Tag every custom IAM role and attach `BJIT-ACADEMY-YSD6-DEVOPS-CLOUD-TRAINEES-BO
 
 For the first pressure test, use bounded PHP process counts, one worker, one `booking-relay`, <span class="cr">CR-22</span> two small web replicas and two replicas for stateless APIs subject to measurement. Allocate resource requests/limits from measured usage. Reserve room for the OS, K3s, PostgreSQL, Redis overhead and one surge pod. Use readiness-gated rolling updates, zero unavailable and at most one extra replica for the service being rolled. Serialize deployments, backups and exports. Record RSS, available memory, CPU throttling, disk space and OOM/restart counts during a checkout and rollback. The CP3 release test requires headroom and continuous successful probes on the actual instance.
 
+### PROD baseline as implemented (W2)
+
+The W2 production baseline (D8-01 #660605, D8-02 #660606, D9-01 #660607) runs on `trainee-30248-seatly-ec2-app-01`. Terraform renders the node bootstrap from `infra/terraform/prod/bootstrap/node.sh.tftpl` into the launch template. The instance ignores later user-data changes, so a bootstrap change is rolled out with `terraform apply -replace=aws_instance.app`, which is only safe before PROD holds data or after a verified backup.
+
+| Concern | Implementation |
+| --- | --- |
+| Cluster | K3s v1.37.3+k3s1, installed by a checksum-verified installer, with `--secrets-encryption`. The ECR credential provider pulls images with the node role. Traefik listens on host ports 80 and 443; the security group opens only 443 to approved addresses. |
+| Secrets | `seatly-secrets-sync.service` reads ten SSM SecureStrings under `/trainee-30248/seatly/prod/` at boot and writes seven Kubernetes Secrets in `seatly-prod`. No secret value is in Git, the overlay, Terraform state or images (PLT-MH7-01). |
+| Deploy identity | Namespace-scoped `seatly-deployer` ServiceAccount. It can apply workloads, Jobs, ConfigMaps and Services but cannot read Secrets, exec into pods or change RBAC. The operator issues a one-hour token on the node and reaches the API through an SSM port-forward from local port 16443 to 6443. Port 6443 stays closed publicly. |
+| Release | `prod-release.sh` (DEV VM) verifies the five DEV digests against the ECR promotion record and writes the `release/` component. A `v1.0.x` Git tag on the release commit is required. `prod-deploy.sh` checks the tag, the confirmed revision and the deployer permissions, applies the overlay, waits for StatefulSets, Jobs and Deployments, and verifies that every running pod uses the promoted digest (PLT-MH4-02, PLT-MH4-04). `prod-smoke.py` checks that internal paths return 404 and completes a booking with idempotent checkout and ticket issue. |
+| Data | PROD starts empty and the PROD seed Job creates the catalogue. No DEV data is copied (DR-DATA-05). |
+| Backup | `seatly-backup.timer` runs `seatly-backup.service` on working days at 17:30 Asia/Dhaka, before the 18:00 stop. It takes `pg_dump` per database, a roles dump without password hashes, the Redis data files, a manifest and `SHA256SUMS`, verifies them, and uploads to `s3://trainee-30248-seatly-s3-backup/daily/<UTC timestamp>/` under the backup role. Two local copies are kept (PLT-MH6-01). |
+| Power | `trainee-30248-seatly-lambda-power` stops the node at 18:00 and starts it at 09:00 Asia/Dhaka on working days, skipping listed holidays. |
+| Pod credentials | Pods hold no AWS credentials. Only host services assume AWS roles (PLT-MH7-07). |
+
+Each duty has its own role, all tagged and bound by `BJIT-ACADEMY-YSD6-DEVOPS-CLOUD-TRAINEES-BOUNDARY` (PLT-MH7-03).
+
+| Role | Used by | Allowed | Not allowed |
+| --- | --- | --- | --- |
+| `trainee-30248-seatly-role-node` | EC2 instance profile | Pull Seatly ECR images, read the PROD SSM path, write node logs, assume the backup role | Push images, write S3, read other SSM paths |
+| `trainee-30248-seatly-role-pipeline` | Operator on the DEV VM, MFA | Push and describe Seatly ECR images | Run on the node, read SSM, touch S3 |
+| `trainee-30248-seatly-role-backup` | `seatly-backup.service` on the node | `s3:PutObject` to `daily/*` in the backup bucket | Read, list or delete backups |
+| `trainee-30248-seatly-role-export` | Export timer, MFA for manual use | Read and create new objects under `orders/`, read the Databricks token | Overwrite existing objects, read other parameters |
+| `trainee-30248-seatly-role-power` | Power Lambda | Start and stop the Seatly instance, write its logs | Any other EC2 or IAM action |
+
+#### Deviations and known gaps
+
+- The PROD update is run by the operator with `prod-deploy.sh`, not by a Jenkins stage. The approval gate is the `v1.0.x` tag plus `SEATLY_CONFIRM_REVISION`. A Jenkins PROD stage is follow-up work.
+- TLS uses the Traefik default self-signed certificate. The project-owned private CA (PLT-MH7-05) is still open, and `prod-smoke.py` skips certificate verification until it lands.
+- Scheduled synthetic activity (FR-GEN-01) and the scheduled export are not implemented yet. The first scheduled export is recorded as a defect for D8-02.
+- Rotating an SSM secret updates the Kubernetes Secret at the next boot but does not restart the pods that use it.
+- The AWS CLI on the node comes from the snap store and is not version-pinned.
+- The rendered user data is close to the 16 KB EC2 limit. Another embedded unit needs compressed user data.
+
+#### Measured capacity (D9-01)
+
+Values come from the PROD node during a checkout, a surge rollout and a PostgreSQL pod restart. Pending cells are filled from the D9-01 evidence.
+
+| Measure | Value | Evidence |
+| --- | --- | --- |
+| Node memory used at peak / total | Pending | Pending |
+| Sum of pod memory requests / limits | Pending | Pending |
+| Free disk on the root volume | Pending | Pending |
+| Surge replica scheduled with zero unavailable | Pending | Pending |
+| Restart and OOM counts | Pending | Pending |
+| Booking still present after PostgreSQL pod restart | Pending | Pending |
+
 ## Build, promote and observe
 
 ![Release flow: commit, tests, image build, Trivy gate, DEV, ECR by digest, approval, PROD, rollback](diagrams/09_cicd_pipeline.svg)

@@ -38,7 +38,7 @@ spec:
               memory: "128Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: ticket-worker-config
             - secretRef:

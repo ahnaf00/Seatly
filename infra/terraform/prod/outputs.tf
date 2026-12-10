@@ -38,3 +38,11 @@ output "ecr_repository_urls" {
 output "pipeline_role_arn" {
   value = aws_iam_role.pipeline.arn
 }
+
+output "backup_bucket" {
+  value = module.backup.name
+}
+
+output "backup_role_arn" {
+  value = aws_iam_role.backup.arn
+}

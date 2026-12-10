@@ -38,7 +38,7 @@ spec:
               memory: "64Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: seatly-web-config
           volumeMounts:
