@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-events
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seed-events
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seed-events
+          image: event-service
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "48Mi"
+            limits:
+              cpu: "300m"
+              memory: "128Mi"
+          envFrom:
+            - configMapRef:
+                name: seatly-runtime
+            - configMapRef:
+                name: event-service-config
+            - secretRef:
+                name: seatly-event
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          command:
+            - php
+            - artisan
+            - "db:seed"
+            - "--force"
+      volumes:
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+      restartPolicy: Never

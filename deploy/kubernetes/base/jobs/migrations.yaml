@@ -36,7 +36,7 @@ spec:
               memory: "128Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: event-service-config
             - secretRef:
@@ -92,7 +92,7 @@ spec:
               memory: "128Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: booking-service-config
             - secretRef:
@@ -148,7 +148,7 @@ spec:
               memory: "128Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: payment-service-config
             - secretRef:

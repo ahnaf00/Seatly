@@ -6,9 +6,9 @@
 
 **Talks to:** DEV monitoring, PROD host timers, application stores, and AWS services.
 
-**Tech:** Prometheus, Grafana, Alertmanager, Blackbox Exporter, and systemd (versions TBD).
+**Tech:** Prometheus, Grafana, Alertmanager, Blackbox Exporter (versions TBD), systemd and the AWS CLI v2.
 
-**Status:** Not started — planned for Week 2 node operations through Week 4 recovery drills.
+**Status:** In progress - node operations and daily backup implemented in Week 2; monitoring and recovery drills follow.
 
 **Requirements:** PLT-MH5-01, PLT-MH6-01 through PLT-MH6-04, PLT-MH7-07.
 

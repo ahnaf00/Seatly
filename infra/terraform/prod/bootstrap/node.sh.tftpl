@@ -58,11 +58,81 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: seatly-prod
+---
+${deployer_rbac}
 YAML
+
+snap wait system seed.loaded
+snap list aws-cli >/dev/null 2>&1 || snap install aws-cli --classic
+
+cat > /usr/local/sbin/seatly-secrets-sync <<'SH'
+${secrets_sync}
+SH
+chmod 0700 /usr/local/sbin/seatly-secrets-sync
+
+cat > /etc/systemd/system/seatly-secrets-sync.service <<'UNIT'
+[Unit]
+Description=Load Seatly PROD secrets from SSM into Kubernetes
+Wants=network-online.target
+After=network-online.target k3s.service
+Requires=k3s.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/seatly-secrets-sync
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+install -d -m 0700 /etc/seatly /var/lib/seatly /var/lib/seatly/backup
+cat > /etc/seatly/backup.env <<'ENV'
+BACKUP_BUCKET=${backup_bucket}
+BACKUP_ROLE_ARN=${backup_role_arn}
+ENV
+cat > /usr/local/sbin/seatly-backup <<'SEATLY_BACKUP_SH'
+${backup_script}
+SEATLY_BACKUP_SH
+chmod 0700 /usr/local/sbin/seatly-backup
+
+cat > /etc/systemd/system/seatly-backup.service <<'UNIT'
+[Unit]
+Description=Back up Seatly PROD data to S3
+Wants=network-online.target
+After=network-online.target k3s.service seatly-secrets-sync.service
+Requires=k3s.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/seatly/backup.env
+ExecStart=/usr/local/sbin/seatly-backup
+TimeoutStartSec=1200
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+UNIT
+
+cat > /etc/systemd/system/seatly-backup.timer <<'UNIT'
+[Unit]
+Description=Daily Seatly PROD backup before the scheduled stop
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 17:30:00 Asia/Dhaka
+AccuracySec=1min
+Persistent=false
+Unit=seatly-backup.service
+
+[Install]
+WantedBy=timers.target
+UNIT
 
 export INSTALL_K3S_VERSION='${k3s_version}'
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/k3s-io/k3s/$INSTALL_K3S_VERSION/install.sh" -o "$tmp/install.sh"
-sh "$tmp/install.sh" server --disable servicelb --write-kubeconfig-mode 600 \
+printf '%s  %s\n' '${k3s_install_sha256}' "$tmp/install.sh" | sha256sum --check
+sh "$tmp/install.sh" server --secrets-encryption --disable servicelb --write-kubeconfig-mode 600 \
   --kubelet-arg "image-credential-provider-config=$config" \
   --kubelet-arg "image-credential-provider-bin-dir=$bin_dir"
 
@@ -71,3 +141,9 @@ systemctl is-enabled k3s
 systemctl is-active k3s
 k3s kubectl wait --for=create namespace/seatly-prod --timeout=180s
 k3s kubectl wait --for=condition=Ready node --all --timeout=180s
+
+systemctl daemon-reload
+systemctl enable --now seatly-secrets-sync.service
+systemctl is-active seatly-secrets-sync.service
+systemctl enable --now seatly-backup.timer
+systemctl is-active seatly-backup.timer

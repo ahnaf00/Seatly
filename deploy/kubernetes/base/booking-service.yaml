@@ -38,7 +38,7 @@ spec:
               memory: "192Mi"
           envFrom:
             - configMapRef:
-                name: dev-runtime
+                name: seatly-runtime
             - configMapRef:
                 name: booking-service-config
             - secretRef:

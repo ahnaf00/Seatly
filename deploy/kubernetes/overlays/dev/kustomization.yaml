@@ -14,7 +14,7 @@ labels:
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
-  - name: dev-runtime
+  - name: seatly-runtime
     envs:
       - runtime.env
       - release/revision.env
