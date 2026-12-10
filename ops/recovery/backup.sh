@@ -74,7 +74,7 @@ redis_files=$(tar -tf redis-data.tar | awk '
   END { print NR; if (!found) exit 1 }
 ') || fail "Cannot verify Redis archive with appendonlydir or dump.rdb"
 
-revisions=$(k get deployments -o go-template='{{range .items}}{{with .metadata.labels}}{{with index . "seatly/revision"}}{{println .}}{{end}}{{end}}{{end}}' |
+revisions=$(k get deployments -o go-template='{{range .items}}{{with .spec.template.metadata.labels}}{{with index . "seatly/revision"}}{{println .}}{{end}}{{end}}{{end}}' |
   sort -u | paste -sd, -)
 created_utc="${ts:0:4}-${ts:4:2}-${ts:6:2}T${ts:9:2}:${ts:11:2}:${ts:13:2}Z"
 data_files=(roles.sql events_db.dump bookings_db.dump payments_db.dump redis-data.tar)
