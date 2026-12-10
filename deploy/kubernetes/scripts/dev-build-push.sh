@@ -31,7 +31,7 @@ if [[ $mode != publish ]]; then
     context=services/$name
     [[ $name != seatly-web ]] || context=apps/$name
     repo="$registry/trainee-30248-seatly-$name"
-    docker build --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
+    docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
       -t "$repo:$revision" "$tmp/src/$context"
     docker image inspect --format '{{.Id}}' "$repo:$revision" > "$tmp/$name.id"
   done
