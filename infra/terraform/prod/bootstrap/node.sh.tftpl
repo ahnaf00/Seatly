@@ -112,7 +112,7 @@ TimeoutStartSec=1200
 Nice=10
 NoNewPrivileges=yes
 PrivateTmp=yes
-ProtectHome=yes
+ProtectHome=tmpfs
 UNIT
 
 cat > /etc/systemd/system/seatly-backup.timer <<'UNIT'
