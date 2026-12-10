@@ -209,6 +209,18 @@ AWS_PROFILE=seatly-pipeline bash deploy/kubernetes/scripts/promote-to-ecr.sh "$r
 
 The script copies each Seatly image by its DEV manifest digest and names the immutable ECR tag `sha256-<hex>`. It queries ECR by that tag and publishes the JSON record only after all five digests match. Keep the record with the DEV release evidence. A partial run can be retried against the same release.
 
+### Jenkins CI user (#660605)
+
+The IAM user `trainee-30248-seatly-user-ci` uses the trainee permissions boundary. It can push images to the five Seatly ECR repositories. It can send `AWS-RunShellScript` only to the Seatly instance and read the result. `SendCommand` runs as root on the node. Treat the CI key like node root access.
+
+Expect **2 to add, 0 to change, 0 to destroy**. Apply only if the plan adds the user and its inline policy and shows no other changes.
+
+1. After apply, create one access key for the user in the IAM console. Choose **Application running outside AWS**.
+2. Store the key only in Jenkins as the `seatly-aws-ci` username/password credential. Use the access key ID as the username and the secret access key as the password. Never save the key in a file.
+3. Run `terraform -chdir=infra/terraform/prod output -raw instance_id`. Store the output in Jenkins as the `seatly-prod-instance` secret text credential.
+
+Rotate the key every 90 days. Create the second key, update `seatly-aws-ci` and run a Jenkins dry-run build. Once it passes, deactivate and delete the old key. Deactivate the active key when no release is planned.
+
 ### Working-hours cost
 
 Stop the single node after the working day and before weekends and holidays. Start it for the next working window. The operator handles this until the Phase 3 schedule is deployed. EC2 compute charges stop while the instance is stopped. The root volume and stored ECR images continue to incur storage charges. Each repository keeps the ten newest images for rollback. The public IPv4 address changes across a stop/start. Use the instance ID for SSM and repeat the readiness checks after the next start.

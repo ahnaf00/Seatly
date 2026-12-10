@@ -1,6 +1,7 @@
 locals {
   node_role          = "trainee-30248-seatly-role-node"
   pipeline_role      = "trainee-30248-seatly-role-pipeline"
+  ci_user            = "trainee-30248-seatly-user-ci"
   prod_parameter_arn = "arn:aws:ssm:${var.region}:${local.account_id}:parameter/trainee-30248/seatly/prod/*"
   services           = ["event-service", "booking-service", "payment-service", "ticket-worker", "seatly-web"]
 
@@ -156,6 +157,49 @@ resource "aws_iam_role_policy" "pipeline" {
           "ecr:BatchGetImage", "ecr:DescribeImages",
         ]
         Resource = [for repo in aws_ecr_repository.app : repo.arn]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_user" "ci" {
+  name                 = local.ci_user
+  permissions_boundary = local.boundary_arn
+  tags                 = { Name = local.ci_user }
+}
+
+resource "aws_iam_user_policy" "ci" {
+  name = local.ci_user
+  user = aws_iam_user.ci.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # ECR authorization tokens cannot be scoped to a repository.
+        Effect   = "Allow"
+        Action   = "ecr:GetAuthorizationToken"
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
+          "ecr:BatchGetImage", "ecr:DescribeImages",
+        ]
+        Resource = [for repo in aws_ecr_repository.app : repo.arn]
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:SendCommand"
+        Resource = [aws_instance.app.arn, "arn:aws:ssm:${var.region}::document/AWS-RunShellScript"]
+      },
+      {
+        # These actions do not support resource scoping.
+        Effect   = "Allow"
+        Action   = ["ssm:GetCommandInvocation", "sts:GetCallerIdentity"]
+        Resource = "*"
       },
     ]
   })

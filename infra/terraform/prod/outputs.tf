@@ -39,6 +39,10 @@ output "pipeline_role_arn" {
   value = aws_iam_role.pipeline.arn
 }
 
+output "ci_user_arn" {
+  value = aws_iam_user.ci.arn
+}
+
 output "backup_bucket" {
   value = module.backup.name
 }
