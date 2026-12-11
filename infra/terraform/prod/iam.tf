@@ -166,6 +166,11 @@ resource "aws_iam_user" "ci" {
   name                 = local.ci_user
   permissions_boundary = local.boundary_arn
   tags                 = { Name = local.ci_user }
+
+  lifecycle {
+    # The AWS console tags the user with each access key's description; keep those tags.
+    ignore_changes = [tags]
+  }
 }
 
 resource "aws_iam_user_policy" "ci" {
@@ -198,7 +203,7 @@ resource "aws_iam_user_policy" "ci" {
       {
         # These actions do not support resource scoping.
         Effect   = "Allow"
-        Action   = ["ssm:GetCommandInvocation", "sts:GetCallerIdentity"]
+        Action   = ["ssm:GetCommandInvocation", "sts:GetCallerIdentity", "ec2:DescribeInstances"]
         Resource = "*"
       },
     ]

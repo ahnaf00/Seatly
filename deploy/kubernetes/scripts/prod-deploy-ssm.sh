@@ -10,12 +10,12 @@ cd "$repo"
 source "$repo/deploy/kubernetes/scripts/prod-gate.sh"
 prod_gate
 [[ $# == 0 ]] || fail 'Configure this script through environment variables only.'
-instance=${SEATLY_PROD_INSTANCE:-}
-[[ $instance =~ ^i-[0-9a-f]{8,17}$ ]] || fail 'SEATLY_PROD_INSTANCE must be an EC2 instance ID.'
 export AWS_REGION=ap-southeast-1 AWS_DEFAULT_REGION=ap-southeast-1 AWS_PAGER=''
 for tool in aws jq tar base64 python3; do
   command -v "$tool" > /dev/null || fail "$tool is required."
 done
+source "$repo/deploy/kubernetes/scripts/prod-instance.sh"
+instance=$(resolve_prod_instance) || fail 'Cannot find the PROD node.'
 
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -54,7 +54,7 @@ if [[ $mode == 1 ]]; then
   action='dry run'
 fi
 printf 'Sending PROD %s for %s (%s) to the node over SSM.\n' "$action" "$revision" "$tag"
-command_id=$(aws ssm send-command --cli-input-json "file://$tmp/params.json" --query Command.CommandId --output text)
+command_id=$(aws ssm send-command --cli-input-json "file://$tmp/params.json" --query Command.CommandId --output text 2>"$tmp/send.err") || fail 'SSM send-command failed.'
 [[ $command_id =~ ^[0-9a-f-]{36}$ ]] || fail 'Invalid command ID from SSM.'
 
 invocation=(ssm get-command-invocation --command-id "$command_id" --instance-id "$instance")
