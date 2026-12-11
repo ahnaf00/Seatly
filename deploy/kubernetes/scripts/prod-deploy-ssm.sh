@@ -6,7 +6,7 @@ umask 077
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 repo=$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 cd "$repo"
-# Jenkins PROD deploy through SSM Run Command, no tunnel or MFA (#660605).
+# Jenkins PROD deploy through SSM Run Command, no tunnel or MFA (#660605), with automatic rollback (#660611).
 source "$repo/deploy/kubernetes/scripts/prod-gate.sh"
 prod_gate
 [[ $# == 0 ]] || fail 'Configure this script through environment variables only.'
@@ -21,7 +21,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 tar -czf "$tmp/bundle.tgz" --exclude='__pycache__' --exclude='.release.*' --exclude='*.md' \
   deploy/kubernetes/base deploy/kubernetes/overlays/prod deploy/kubernetes/scripts/prod-apply.sh \
-  deploy/kubernetes/scripts/prod-smoke.py deploy/kubernetes/scripts/prod-node-run.sh
+  deploy/kubernetes/scripts/prod-smoke.py deploy/kubernetes/scripts/prod-node-run.sh \
+  deploy/kubernetes/scripts/prod-releases.sh
 b64=$(base64 -w0 < "$tmp/bundle.tgz")
 (( ${#b64} <= 40000 )) || fail 'The deploy bundle is too large for SSM Run Command.'
 printf 'Deploy bundle: %s bytes (%s bytes base64).\n' "$(wc -c < "$tmp/bundle.tgz")" "${#b64}"
@@ -46,7 +47,7 @@ jq -n --arg instance "$instance" --arg comment "${comment:0:99}" --args '{
   InstanceIds: [$instance],
   TimeoutSeconds: 120,
   Comment: $comment,
-  Parameters: {commands: $ARGS.positional, executionTimeout: ["3600"]}
+  Parameters: {commands: $ARGS.positional, executionTimeout: ["7200"]}
 }' "${commands[@]}" > "$tmp/params.json"
 
 action=deploy
@@ -59,7 +60,7 @@ command_id=$(aws ssm send-command --cli-input-json "file://$tmp/params.json" --q
 
 invocation=(ssm get-command-invocation --command-id "$command_id" --instance-id "$instance")
 start=$SECONDS
-deadline=$((start + 3900))
+deadline=$((start + 7500))
 next_progress=$((start + 60))
 errors=0
 while (( SECONDS < deadline )); do
@@ -89,7 +90,7 @@ while (( SECONDS < deadline )); do
 done
 (( SECONDS < deadline )) || fail 'Timed out waiting for the SSM command.'
 
-aws "${invocation[@]}" --output json > "$tmp/result.json"
+aws "${invocation[@]}" --output json > "$tmp/result.json" 2> "$tmp/result.err" || fail 'Could not read the SSM command result.'
 jq -r '.StandardErrorContent // "" | select(length > 0) | "Node stderr:\n" + .' "$tmp/result.json" >&2
 filter_failed=0
 python3 - "$tmp/result.json" "$repo/ci-results/prod" <<'PY' || filter_failed=1
@@ -127,6 +128,21 @@ for line in lines:
             ok = True
 sys.exit(0 if ok else 1)
 PY
+marker="$(jq -r '
+  .StandardOutputContent | split("\n")
+  | map(select(test("^SEATLY-(ROLLED-BACK [a-f0-9]{7,40} v1\\.0\\.[0-9]+|ROLLBACK-FAILED|ROLLBACK-UNAVAILABLE no saved release)$")))
+  | last // empty
+' "$tmp/result.json")"
+case "$marker" in
+  'SEATLY-ROLLED-BACK '*)
+    read -r _ rolled_revision rolled_tag <<< "$marker"
+    printf 'PROD deploy of %s (%s) failed; PROD was rolled back automatically to %s (%s) and the smoke test passed. The build stays red.\n' \
+      "$revision" "$tag" "$rolled_revision" "$rolled_tag" >&2 ;;
+  'SEATLY-ROLLBACK-FAILED')
+    printf 'PROD deploy of %s (%s) failed and the automatic rollback also failed. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
+  'SEATLY-ROLLBACK-UNAVAILABLE no saved release')
+    printf 'PROD deploy of %s (%s) failed and no saved release exists to roll back to. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
+esac
 [[ $status == Success ]] || fail "SSM command ended with status $status."
 [[ $filter_failed == 0 ]] || fail 'Node output was incomplete (missing SEATLY-NODE-RUN-OK).'
 if [[ $mode == 1 ]]; then

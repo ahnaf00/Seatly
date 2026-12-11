@@ -1,25 +1,63 @@
 #!/usr/bin/env bash
+# Dry run, deploy (capture with SEATLY_RENDER_DIR), or roll back from SEATLY_ROLLBACK_DIR.
 set +x
 set -euo pipefail
 umask 077
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-root=$(cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
+root="$(cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$root"
 overlay=deploy/kubernetes/overlays/prod
-release=$overlay/release
-[[ -s $release/kustomization.yaml && -s $release/revision.env ]] ||
-  fail 'Run prod-release.sh on the DEV VM first.'
-revision=$(sed -n 's/\r$//;s/^APP_REVISION=//p' "$release/revision.env")
-[[ $revision =~ ^[a-f0-9]{7,40}$ ]] || fail 'Invalid APP_REVISION in the PROD release.'
-[[ -n ${SEATLY_RELEASE_TAG:-} ]] || fail 'SEATLY_RELEASE_TAG is required.'
-[[ -f ${SEATLY_KUBECONFIG:-} && -r ${SEATLY_KUBECONFIG:-} ]] ||
-  fail 'SEATLY_KUBECONFIG must name a readable kubeconfig file.'
-dry_run=${SEATLY_DRY_RUN:-0}
-[[ $dry_run == 0 || $dry_run == 1 ]] || fail 'SEATLY_DRY_RUN must be 0 or 1.'
-tag=$SEATLY_RELEASE_TAG
+release="$overlay/release"
 
-tmp=$(mktemp -d)
+check_directory() {
+  local dir="$1"
+  while [[ "$dir" != / && ( "$dir" == */ || "$dir" == */. ) ]]; do
+    dir="${dir%/*}"
+    [[ -n "$dir" ]] || dir=/
+  done
+  [[ -d "$dir" && ! -L "$dir" ]] || fail "$2 must name an existing, non-symlink directory."
+}
+
+slot_value() {
+  local value LC_ALL=C
+  if IFS= read -r -d '' value < "$SEATLY_ROLLBACK_DIR/$1"; then
+    fail "Invalid rollback $1."
+  fi
+  value="${value//$'\r'/}"
+  value="${value%$'\n'}"
+  [[ "$value" =~ $2 ]] || fail "Invalid rollback $1."
+  printf '%s\n' "$value"
+}
+
+if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+  [[ ! -v SEATLY_RENDER_DIR ]] || fail 'SEATLY_ROLLBACK_DIR and SEATLY_RENDER_DIR are mutually exclusive.'
+  check_directory "$SEATLY_ROLLBACK_DIR" SEATLY_ROLLBACK_DIR
+  for file in app.json kustomization.yaml revision tag; do
+    path="$SEATLY_ROLLBACK_DIR/$file"
+    [[ -f "$path" && -s "$path" && ! -L "$path" && -r "$path" ]] ||
+      fail "Rollback $file must be a readable, non-empty, non-symlink regular file."
+  done
+  revision="$(slot_value revision '^[a-f0-9]{7,40}$')"
+  tag="$(slot_value tag '^v1\.0\.[0-9]+$')"
+else
+  [[ -s "$release/kustomization.yaml" && -s "$release/revision.env" ]] ||
+    fail 'Run prod-release.sh on the DEV VM first.'
+  revision="$(sed -n 's/\r$//;s/^APP_REVISION=//p' "$release/revision.env")"
+  [[ "$revision" =~ ^[a-f0-9]{7,40}$ ]] || fail 'Invalid APP_REVISION in the PROD release.'
+  [[ -n "${SEATLY_RELEASE_TAG:-}" ]] || fail 'SEATLY_RELEASE_TAG is required.'
+  tag="$SEATLY_RELEASE_TAG"
+fi
+[[ -f "${SEATLY_KUBECONFIG:-}" && -r "${SEATLY_KUBECONFIG:-}" ]] ||
+  fail 'SEATLY_KUBECONFIG must name a readable kubeconfig file.'
+dry_run="${SEATLY_DRY_RUN:-0}"
+[[ "$dry_run" == 0 || "$dry_run" == 1 ]] || fail 'SEATLY_DRY_RUN must be 0 or 1.'
+if [[ -v SEATLY_RENDER_DIR ]]; then
+  [[ "$dry_run" == 0 ]] || fail 'SEATLY_RENDER_DIR requires SEATLY_DRY_RUN=0.'
+  check_directory "$SEATLY_RENDER_DIR" SEATLY_RENDER_DIR
+fi
+
+tmp="$(mktemp -d)"
 jobs=(migrate-event migrate-booking migrate-payment seed-events)
 cleanup() {
   local file name
@@ -34,29 +72,41 @@ cleanup() {
 trap cleanup EXIT
 k() { kubectl --kubeconfig "$SEATLY_KUBECONFIG" --request-timeout=60s -n seatly-prod "$@"; }
 
-allowed=$(k auth can-i create deployments.apps | tr -d '\r') && [[ $allowed == yes ]] ||
+allowed="$(k auth can-i create deployments.apps | tr -d '\r')" && [[ "$allowed" == yes ]] ||
   fail 'Preflight failed: create deployments.apps must return yes.'
 # A denied can-i normally returns exit status 1 along with its answer.
 rc=0
-allowed=$(k auth can-i get secrets | tr -d '\r') || rc=$?
-[[ $allowed != yes ]] || fail 'Refusing deployment: an over-privileged credential was supplied.'
-[[ $allowed == no && $rc -le 1 ]] || fail 'Preflight failed: get secrets must return no.'
-if [[ $dry_run == 1 ]]; then
+allowed="$(k auth can-i get secrets | tr -d '\r')" || rc="$?"
+[[ "$allowed" != yes ]] || fail 'Refusing deployment: an over-privileged credential was supplied.'
+[[ "$allowed" == no && "$rc" -le 1 ]] || fail 'Preflight failed: get secrets must return no.'
+if [[ "$dry_run" == 1 ]]; then
   for permission in 'create jobs.batch' 'delete jobs.batch' 'patch cronjobs.batch' 'get pods'; do
     read -r verb resource <<< "$permission"
-    allowed=$(k auth can-i "$verb" "$resource" | tr -d '\r') && [[ $allowed == yes ]] ||
+    allowed="$(k auth can-i "$verb" "$resource" | tr -d '\r')" && [[ "$allowed" == yes ]] ||
       fail "Preflight failed: $permission must return yes."
   done
 fi
 
 template='{{range .items}}{{with index .spec.template.metadata.labels "seatly/revision"}}{{.}}{{"\n"}}{{end}}{{end}}'
-live=$(k get deployments -o go-template="$template" | tr -d '\r' | sort -u | paste -sd, -)
-printf 'Live revision(s): %s\nRequested revision %s (tag %s)\n' "${live:-none}" "$revision" "$tag"
+live="$(k get deployments -o go-template="$template" | tr -d '\r' | sort -u | paste -sd, -)"
+printf 'Live revision(s): %s\n' "${live:-none}"
+if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+  if [[ -v SEATLY_RELEASE_TAG ]]; then
+    printf 'Rolling back from tag %s\n' "$SEATLY_RELEASE_TAG"
+  fi
+  printf 'Rolling back to revision %s (tag %s)\n' "$revision" "$tag"
+else
+  printf 'Requested revision %s (tag %s)\n' "$revision" "$tag"
+fi
 
 # kubectl versions can render either a List or a stream of JSON objects.
 render_list() {
   k create --dry-run=client -o json -k "$1" > "$2"
-  python3 - "$2" <<'PY'
+  validate_list "$2"
+}
+
+validate_list() {
+  python3 - "$1" <<'PY'
 import json
 import sys
 
@@ -108,51 +158,75 @@ with open(output, "w", encoding="utf-8", newline="\n") as stream:
 PY
 }
 
-kubectl kustomize "$overlay" > "$tmp/app.yaml"
-render_list "$overlay" "$tmp/app.json"
-if [[ $dry_run == 1 ]]; then
-  k apply --dry-run=server -f "$tmp/app.json"
-  render_list "$overlay/jobs" "$tmp/jobs.json"
-  for name in "${jobs[@]}"; do
-    manifest=$tmp/job-$name.json
-    extract_job "$name" "$manifest"
-    k create --dry-run=server -f "$manifest"
+if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+  cp -- "$SEATLY_ROLLBACK_DIR/app.json" "$tmp/app.json"
+  validate_list "$tmp/app.json"
+else
+  kubectl kustomize "$overlay" > "$tmp/app.yaml"
+  render_list "$overlay" "$tmp/app.json"
+fi
+if [[ -v SEATLY_RENDER_DIR ]]; then
+  for file in app.json kustomization.yaml; do
+    [[ ! -e "$SEATLY_RENDER_DIR/$file" && ! -L "$SEATLY_RENDER_DIR/$file" ]] ||
+      fail "Render destination already exists: $SEATLY_RENDER_DIR/$file"
   done
+  cp -- "$tmp/app.json" "$SEATLY_RENDER_DIR/app.json"
+  cp -- "$release/kustomization.yaml" "$SEATLY_RENDER_DIR/kustomization.yaml"
+fi
+if [[ "$dry_run" == 1 ]]; then
+  k apply --dry-run=server -f "$tmp/app.json"
+  label='dry run'
+  if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+    label='rollback dry run'
+  else
+    render_list "$overlay/jobs" "$tmp/jobs.json"
+    for name in "${jobs[@]}"; do
+      manifest="$tmp/job-$name.json"
+      extract_job "$name" "$manifest"
+      k create --dry-run=server -f "$manifest"
+    done
+  fi
   k patch cronjob expire-holds --type=merge -p '{"spec":{"suspend":false}}' --dry-run=server
-  printf 'PROD dry run passed for %s (%s): nothing was changed.\n' "$revision" "$tag"
+  printf 'PROD %s passed for %s (%s): nothing was changed.\n' "$label" "$revision" "$tag"
   exit 0
 fi
 k apply -f "$tmp/app.json"
 for db in postgres redis; do
   k rollout status "statefulset/$db" --timeout=5m
 done
-render_list "$overlay/jobs" "$tmp/jobs.json"
-for name in "${jobs[@]}"; do
-  manifest=$tmp/job-$name.json
-  extract_job "$name" "$manifest"
-  k delete job "$name" --ignore-not-found --wait=true
-  k create -f "$manifest"
-  if ! k wait --for=condition=complete "job/$name" --timeout=4m; then
-    k logs "job/$name" --tail=50 >&2 || true
-    fail "Job $name did not complete."
-  fi
-done
+if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+  for name in "${jobs[@]}"; do
+    k delete job "$name" --ignore-not-found --wait=true
+  done
+else
+  render_list "$overlay/jobs" "$tmp/jobs.json"
+  for name in "${jobs[@]}"; do
+    manifest="$tmp/job-$name.json"
+    extract_job "$name" "$manifest"
+    k delete job "$name" --ignore-not-found --wait=true
+    k create -f "$manifest"
+    if ! k wait --for=condition=complete "job/$name" --timeout=4m; then
+      k logs "job/$name" --tail=50 >&2 || true
+      fail "Job $name did not complete."
+    fi
+  done
+fi
 k patch cronjob expire-holds --type=merge -p '{"spec":{"suspend":false}}'
 for name in event-service booking-service booking-relay payment-service ticket-worker seatly-web; do
   k rollout status "deployment/$name" --timeout=5m
 done
 
-k get pods -o json > "$tmp/pods.json"
-mkdir -p ci-results/prod
-evidence=$root/ci-results/prod/deploy-$revision.txt
-python3 - "$tmp/pods.json" "$release/kustomization.yaml" "$revision" "$evidence" <<'PY'
+verify_pods() {
+  local revision="$1" tag="$2" kustomization="$3" evidence="$4" label="$5"
+  k get pods -o json > "$tmp/pods.json"
+  mkdir -p ci-results/prod
+  python3 - "$tmp/pods.json" "$kustomization" "$revision" "$tag" "$evidence" "$label" <<'PY'
 import json
-import os
 import re
 import sys
 from datetime import datetime, timezone
 
-pods_path, release_path, revision, evidence_path = sys.argv[1:]
+pods_path, release_path, revision, tag, evidence_path, label = sys.argv[1:]
 services = {"event-service", "booking-service", "payment-service", "ticket-worker", "seatly-web"}
 images = {}
 with open(release_path, encoding="ascii") as source:
@@ -218,8 +292,17 @@ if missing := expected.keys() - seen:
     sys.exit("Missing running pods for " + ", ".join(sorted(missing)))
 timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 with open(evidence_path, "w", encoding="utf-8", newline="\n") as output:
-    output.write(f"Revision {revision} (tag {os.environ['SEATLY_RELEASE_TAG']}) {timestamp}\n")
+    output.write(f"{label} {revision} (tag {tag}) {timestamp}\n")
     output.write("pod\tcontainer\tspec image\timageID\n")
     output.writelines(row + "\n" for row in sorted(rows))
 PY
-printf 'PROD deploy %s (%s) complete; evidence: %s\n' "$revision" "$tag" "$evidence"
+}
+if [[ -v SEATLY_ROLLBACK_DIR ]]; then
+  evidence="$root/ci-results/prod/rollback-$revision.txt"
+  verify_pods "$revision" "$tag" "$SEATLY_ROLLBACK_DIR/kustomization.yaml" "$evidence" 'Rollback to revision'
+  printf 'PROD rollback to %s (%s) complete; evidence: %s\n' "$revision" "$tag" "$evidence"
+else
+  evidence="$root/ci-results/prod/deploy-$revision.txt"
+  verify_pods "$revision" "$tag" "$release/kustomization.yaml" "$evidence" 'Revision'
+  printf 'PROD deploy %s (%s) complete; evidence: %s\n' "$revision" "$tag" "$evidence"
+fi
