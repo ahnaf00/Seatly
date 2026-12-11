@@ -35,6 +35,10 @@ if [[ $mode != publish ]]; then
       -t "$repo:$revision" "$tmp/src/$context"
     docker image inspect --format '{{.Id}}' "$repo:$revision" > "$tmp/$name.id"
   done
+  # Builds use --no-cache, so the build cache is never reused: drop it and any untagged images
+  # to keep the Jenkins VM disk from filling up.
+  docker builder prune --all --force >/dev/null
+  docker image prune --force >/dev/null
   mv "$tmp"/*.id "$release/"
   printf '%s\n' "$commit" > "$release/build.commit"
 fi
