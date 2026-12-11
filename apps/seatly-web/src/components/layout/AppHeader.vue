@@ -43,7 +43,7 @@ const links = /** @type {const} */ ([
       <div class="top-plate__brand">
         <RouterLink to="/" class="top-plate__wordmark" aria-label="Seatly home">
           <SeatlyMark />
-          <span>Seatly</span>
+          <span>Seatlyy</span>
         </RouterLink>
         <span
           v-if="environment"
