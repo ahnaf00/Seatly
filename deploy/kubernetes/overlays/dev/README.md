@@ -27,8 +27,11 @@ cd ../..
 
 The build uses the committed application sources from the mounted checkout.
 It publishes five linux/amd64 images tagged with the short commit SHA and reads
-each manifest digest from the private registry. It resolves exact upstream
-version tags for PostgreSQL, Redis and the nginx exporter to linux/amd64 manifests.
+each manifest digest from the private registry. If a tag for the commit is
+already in the registry, the build pulls that image instead of rebuilding it, so
+a second run of the same commit reuses the tested images and never replaces
+them. It resolves exact upstream version tags for PostgreSQL, Redis and the
+nginx exporter to linux/amd64 manifests.
 The ignored `release/` directory contains the Kustomize image substitutions and
 `APP_REVISION`. Build once before invoking `kubectl apply -k`. The DEV workload
 overlay and the release Jobs use the same component. A fresh checkout can

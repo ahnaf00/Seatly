@@ -22,6 +22,7 @@ names=(event-service booking-service payment-service ticket-worker seatly-web)
 mkdir -p "$release"
 tmp=$(mktemp -d "$release/.build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
 if [[ $mode != publish ]]; then
   mkdir "$tmp/src"
   # Extract with normal modes whatever the caller's umask (Jenkins uses 0077): the
@@ -31,8 +32,22 @@ if [[ $mode != publish ]]; then
     context=services/$name
     [[ $name != seatly-web ]] || context=apps/$name
     repo="$registry/trainee-30248-seatly-$name"
-    docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
-      -t "$repo:$revision" "$tmp/src/$context"
+    uri="http://$registry/v2/${repo#*/}/manifests/$revision"
+    status=$(curl -sS -o /dev/null -w '%{http_code}' -H "$accept" "$uri")
+    # Pull the image an earlier run published for this commit so Trivy scans it.
+    # A --no-cache rebuild would give new image IDs and publish would refuse
+    # to overwrite the tested tag.
+    case "$status" in
+      200)
+        echo "Reusing published image $repo:$revision" >&2
+        docker pull --platform linux/amd64 "$repo:$revision"
+        ;;
+      404)
+        docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
+          -t "$repo:$revision" "$tmp/src/$context"
+        ;;
+      *) echo "Registry returned HTTP $status for $name" >&2; exit 1 ;;
+    esac
     docker image inspect --format '{{.Id}}' "$repo:$revision" > "$tmp/$name.id"
   done
   # Builds use --no-cache, so the build cache is never reused: drop it and any untagged images
@@ -46,7 +61,6 @@ fi
 [[ $(cat "$release/build.commit") == "$commit" ]]
 mkdir "$tmp/manifests"
 printf 'apiVersion: kustomize.config.k8s.io/v1alpha1\nkind: Component\nimages:\n' > "$tmp/kustomization.yaml"
-accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
 # Docker reports the config digest as the image ID with the classic store and the
 # manifest digest with the containerd image store; accept either for the same image.
 matches_image() { [[ $2 == "$1" ]] || jq -e --arg id "$1" '.config.digest == $id' "$3" >/dev/null; }
