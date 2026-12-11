@@ -31,10 +31,14 @@ if [[ $mode != publish ]]; then
     context=services/$name
     [[ $name != seatly-web ]] || context=apps/$name
     repo="$registry/trainee-30248-seatly-$name"
-    docker build --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
+    docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
       -t "$repo:$revision" "$tmp/src/$context"
     docker image inspect --format '{{.Id}}' "$repo:$revision" > "$tmp/$name.id"
   done
+  # Builds use --no-cache, so the build cache is never reused: drop it and any untagged images
+  # to keep the Jenkins VM disk from filling up.
+  docker builder prune --all --force >/dev/null
+  docker image prune --force >/dev/null
   mv "$tmp"/*.id "$release/"
   printf '%s\n' "$commit" > "$release/build.commit"
 fi

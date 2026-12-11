@@ -4,7 +4,7 @@
 
 **Owns:** PROD runtime configuration, the PROD seed Job and the generated release component.
 
-**Talks to:** The PROD K3s API through an SSM port-forward, ECR for application images and SSM Parameter Store through the node bootstrap.
+**Talks to:** The PROD K3s API through SSM Run Command (Jenkins) or an SSM port-forward (operator), ECR for application images and SSM Parameter Store through the node bootstrap.
 
 **Tech:** K3s v1.37.3+k3s1 with secrets encryption, Kustomize.
 
@@ -43,7 +43,25 @@ git tag -a v1.0.0 -m "Seatly v1.0.0"
 git push origin v1.0.0
 ```
 
-### Open the API tunnel
+### Deploy from Jenkins
+
+Set up two Jenkins credentials once. See [Jenkins CI user](../../../../infra/terraform/prod/README.md#jenkins-ci-user-660605).
+
+- `seatly-aws-ci` (Username with password). Use the CI user's access key ID as the username and its secret access key as the password.
+- `seatly-prod-instance` (Secret text). Use the Terraform `instance_id` output.
+
+Run during working hours while the PROD node is running.
+
+1. Tag the release commit and push the tag. Pushing a tag alone does not start a build.
+2. In the `seatly-dev` job, choose **Build with Parameters**. Run `PROD_MODE=dry-run` first. The tag is optional for this build.
+3. Jenkins tests and builds the images, deploys DEV, copies the images to ECR and writes the release record. At the approval prompt, type the release revision shown. The dry-run copies images to ECR for real and only adds immutable tags. On PROD it runs server-side dry runs and makes one synthetic booking on the live release.
+4. After the dry-run passes, start another build with `PROD_MODE=deploy` and set `PROD_RELEASE_TAG` to the tag you pushed. Type the revision at the approval prompt to deploy.
+
+Jenkins archives the promotion record and smoke log under `ci-results/prod`. A deploy also archives the deploy record there.
+
+### Manual deploy: open the API tunnel
+
+Use this operator path when Jenkins is unavailable.
 
 From the workstation, forward local port 16443 to the K3s API through Session Manager. Port 6443 stays closed at the security group.
 

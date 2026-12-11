@@ -41,6 +41,14 @@ The registry listens at `http://192.168.56.10:5000` and stores images under
 The host admin kubeconfig is `infra/vagrant/.kube/seatly-dev.yaml` relative to
 the repo root. Provisioning replaces it after a rebuild. Keep it private.
 
+### NAT network
+
+The base provisioner turns off IPv6 on the VirtualBox NAT interface and sets its DNS
+servers to 8.8.8.8 and 1.1.1.1. VirtualBox NAT advertises IPv6 without a working
+route, and DHCP can supply DNS servers from a previous host network. These conditions
+caused intermittent Docker Hub image pull failures. The changes take effect at runtime,
+and the generated Netplan configuration takes full effect at the next boot.
+
 ## Rebuild and measure
 
 From `infra/vagrant`, run `.\scripts\rebuild.ps1`. It destroys the managed VM,

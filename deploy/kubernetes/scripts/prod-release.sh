@@ -36,8 +36,10 @@ mkdir "$tmp/release"
 export AWS_REGION=ap-southeast-1
 export AWS_DEFAULT_REGION=$AWS_REGION
 arn=$(aws sts get-caller-identity --query Arn --output text)
-if [[ ! $arn =~ ^arn:aws:sts::([0-9]{12}):assumed-role/trainee-30248-seatly-role-pipeline/[^/]+$ ]]; then
-  echo 'Assume the Seatly pipeline role with MFA before writing a PROD release.' >&2
+# The CI user is the Jenkins identity limited by the trainee boundary (#660605).
+if [[ ! $arn =~ ^arn:aws:sts::([0-9]{12}):assumed-role/trainee-30248-seatly-role-pipeline/[^/]+$ &&
+      ! $arn =~ ^arn:aws:iam::([0-9]{12}):user/trainee-30248-seatly-user-ci$ ]]; then
+  echo 'Use the MFA pipeline role or the Jenkins CI user before writing a PROD release.' >&2
   exit 1
 fi
 registry="${BASH_REMATCH[1]}.dkr.ecr.$AWS_REGION.amazonaws.com"
