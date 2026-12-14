@@ -123,7 +123,7 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 | `trainee-30248-seatly-event-service` | `php:8.3-fpm-alpine`, nginx, supervisord | `8080` API, `8081` management |
 | `trainee-30248-seatly-booking-service` | `php:8.3-fpm-alpine`, nginx, supervisord | API mode `8080` and `8081`; relay mode `8081` |
 | `trainee-30248-seatly-payment-service` | `node:22-alpine` without npm | `8081` |
-| `trainee-30248-seatly-ticket-worker` | `python:3.12-slim` without pip | `8081` |
+| `trainee-30248-seatly-ticket-worker` | `python:3.12-alpine` without pip | `8081` |
 | `trainee-30248-seatly-seatly-web` | `nginxinc/nginx-unprivileged:1.30-alpine` | `8080` app, `8081` management |
 
 Production images do not run migrations on start-up. Run them as a separate step, as described in each service's "Production image" section. Return to the dev images with `docker compose up -d --build`.
