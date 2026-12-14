@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.5 (v1, design) · 14 December 2026** · v1.5 describes the release flow as built (#660612), links DR-3 to its decision record and updates the cold-boot known gap.
+
 **Version 1.4 (v1, design) · 10 December 2026** · v1.4 adds the PROD baseline as implemented in Week 2 (#660605, #660606): cluster bootstrap, secrets, release, backup and power schedule. It also adds the AWS roles and the Jenkins CI user, the known gaps, and the measured capacity (D9-01, #660607), and corrects the SSM path of the admin API token (#660603).
 
 **Version 1.3 (v1, design) · 7 December 2026** · v1.3 records the production image design (WBS D5-02).
@@ -122,7 +124,7 @@ Each duty has its own role or user, all tagged and bound by `BJIT-ACADEMY-YSD6-D
 - Rotating an SSM secret updates the Kubernetes Secret at the next boot but does not restart the pods that use it.
 - The AWS CLI on the node comes from the snap store and is not version-pinned.
 - The rendered user data is close to the 16 KB EC2 limit. Another embedded unit needs compressed user data.
-- On a cold boot, booking-service can be restarted once. Its readiness check waits on PostgreSQL and holds both PHP-FPM workers (`PHP_FPM_MAX_CHILDREN=2`), so the liveness check times out and the container is stopped. It recovers without action; a database connect timeout or a longer startup window is follow-up work.
+- On a cold boot before v1.0.6, booking-service could be restarted once. Its readiness check waited on PostgreSQL and held both PHP-FPM workers (`PHP_FPM_MAX_CHILDREN=2`), so the liveness check timed out and the container was stopped. It recovered without action. v1.0.6 adds a 2-second connect timeout (`DB_CONNECT_TIMEOUT`). A cold boot without the restart still has to be observed.
 
 #### Measured capacity (D9-01)
 
@@ -143,9 +145,15 @@ Values come from the PROD node on 10 Dec 2026 (release v1.0.0, revision 471933b)
 
 ![Monitoring topology: Prometheus and Grafana on DEV scraping DEV and PROD, CloudWatch and SNS](diagrams/11_monitoring.svg)
 
-Jenkins polls Git from DEV. A merge identifies affected services and shared dependencies, runs their tests, builds minimal non-root linux/amd64 OCI images once, and archives their manifests. Trivy scans those images. Fail on a Critical or High finding until it is fixed or an explicitly approved, time-limited exception identifies the owner, exposure and compensating control. Archive finding, package, fixed version, decision, owner, due date and evidence in the triage table. Never continue past a failed gate.
+Jenkins polls Git from DEV. Every merge runs the tests of all five applications. A service whose source folder did not change keeps its published image and digest; only a changed service is built again, as a minimal non-root linux/amd64 OCI image. A release build of the same commit reuses the images that commit already published. Trivy scans all five images, also the reused ones. Fail on a Critical or High finding until it is fixed or an explicitly approved, time-limited exception identifies the owner, exposure and compensating control. Archive finding, package, fixed version, decision, owner, due date and evidence in the triage table. Never continue past a failed gate.
 
-Preserve the OCI manifest in a private DEV registry. Deploy by digest and verify rollout, readiness and synthetic checkout. Copy that manifest and its layers to one ECR repository per service after DEV passes, verify digest equality and retain the previous good digest. A `v1.0.x` tag looks up its passing commit and digest record. The lead's approval permits Jenkins to update only the changed workloads through the restricted PROD path. Verify actual running image IDs and business smoke tests. On failure, restore the previous digest and verify again. Use backward-compatible schema changes so the prior revision still serves. Archive continuous probe results through release and rollback.
+Preserve the OCI manifest in a private DEV registry. Deploy to DEV by digest and verify rollout, readiness and synthetic checkout. A polled build ends there.
+
+A PROD release is a separate build started by hand with `PROD_MODE=deploy` and a `v1.0.x` tag. The tag must point to the commit being built. Jenkins copies each manifest and its layers to one ECR repository per service, verifies that the ECR digests equal the DEV digests, and writes them to the release files. The pipeline then pauses for up to 30 minutes until the approver types the release revision.
+
+Jenkins applies the approved release over SSM Run Command with the namespace-scoped deploy account. Each release applies the whole PROD overlay and changes the revision label on the six application Deployments, so all application pods are replaced, but a service that did not change keeps its image digest. PostgreSQL and Redis do not get this label. The deploy compares the running image IDs with the release digests and runs a synthetic booking. A release that passes is saved on the node. If a later deploy fails, the node applies the saved release, runs the synthetic booking again, and the build stays failed. This automatic rollback has not yet been proven with a bad release (#660613).
+
+The diagram shows the target design. The manual rollback job and the alert on a failed release are not built yet. Use backward-compatible schema changes so the prior revision still serves. Archive continuous probe results through release and rollback.
 
 Prometheus scrapes DEV and, through the private monitored tunnel, PROD. Label targets by service, environment and owner. Grafana shows HTTP success/latency, readiness, pod restarts, PostgreSQL/Redis health, worker backlog and ticket age. Define availability as successful one-minute synthetic browse probes divided by scheduled probes in the agreed window. Count missing scheduled samples as failures or explicitly document an instrumentation incident. Proposed SLO is 99%. Alert on repeated probe failures and separately on collector/tunnel loss. Use an external CloudWatch system status-check recovery alarm with SNS for host failure, CPU monitoring and seven-day retention for the application log group. Capture both firing and resolved events.
 
@@ -220,7 +228,7 @@ Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, o
 | --- | --- | --- |
 | DR-1 · Kubernetes | K3s on both nodes simplifies reboot and parity. Kind adds a container-host layer. | Rebuild time, idle and loaded memory, restart behavior. |
 | DR-2 · Images and scan, recorded in [0004](adr/0004-images-and-scan.md) | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
-| DR-3 · Deployment access | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
+| DR-3 · Deployment access, recorded in [0003](adr/0003-production-access-model.md) | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
 | DR-4 · Monitoring | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
 | DR-5 · Recovery | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
 
