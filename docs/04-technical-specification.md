@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.4 (v1, design) · 10 December 2026** · v1.4 adds the PROD baseline as implemented in Week 2 (#660605, #660606): cluster bootstrap, secrets, release, backup and power schedule. It also adds the AWS roles and the Jenkins CI user, the known gaps, and the measured capacity (D9-01, #660607), and corrects the SSM path of the admin API token (#660603).
+
 **Version 1.3 (v1, design) · 7 December 2026** · v1.3 records the production image design (WBS D5-02).
 
 **Version 1.2 (v1, design) · 6 December 2026** · v1.2 adds the admin API contract and runtime web configuration (SRS CR-25).
