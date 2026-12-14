@@ -14,7 +14,7 @@ if [[ -n $("${git_cmd[@]}" status --porcelain -- services apps/seatly-web) ]]; t
   exit 1
 fi
 # Serialise local builds and registry tag checks across the operator and Jenkins.
-lock=/run/lock/seatly-dev-release
+lock=${SEATLY_RELEASE_LOCK:-/run/lock/seatly-dev-release}
 if [[ ! -d $lock ]]; then mkdir -m 0755 "$lock" 2>/dev/null || [[ -d $lock ]]; fi
 exec 9<"$lock"
 flock -x 9
@@ -23,6 +23,27 @@ mkdir -p "$release"
 tmp=$(mktemp -d "$release/.build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+# An unchanged service keeps its image. Picking up new base-image packages needs
+# a change in its directory (e.g. its Dockerfile). The Trivy gate still scans reused images.
+reusable_commit() {
+  local name=$1 context=services/$1 tree candidate earlier tag status
+  local manifests="http://$registry/v2/trainee-30248-seatly-$name/manifests"
+  [[ $name != seatly-web ]] || context=apps/$name
+  tree=$("${git_cmd[@]}" rev-parse "$commit:$context") || return 1
+  "${git_cmd[@]}" rev-list --first-parent --skip=1 "$commit" > "$tmp/parents" || return 1
+  while IFS= read -r candidate; do
+    earlier=$("${git_cmd[@]}" rev-parse --verify "$candidate:$context" 2>/dev/null) || return 0
+    [[ $earlier == "$tree" ]] || return 0
+    tag=$("${git_cmd[@]}" rev-parse --short "$candidate") || return 1
+    status=$(curl -sS -o "$tmp/earlier.json" -w '%{http_code}' -H "$accept" "$manifests/$tag") || {
+      echo "Registry lookup failed for $name at $candidate" >&2; return 1; }
+    case "$status" in
+      200) printf '%s\n' "$candidate"; return 0 ;;
+      404) ;;
+      *) echo "Registry returned HTTP $status for $name at $candidate" >&2; return 1 ;;
+    esac
+  done < "$tmp/parents"
+}
 if [[ $mode != publish ]]; then
   mkdir "$tmp/src"
   # Extract with normal modes whatever the caller's umask (Jenkins uses 0077): the
@@ -43,8 +64,16 @@ if [[ $mode != publish ]]; then
         docker pull --platform linux/amd64 "$repo:$revision"
         ;;
       404)
-        docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
-          -t "$repo:$revision" "$tmp/src/$context"
+        previous=$(reusable_commit "$name")
+        if [[ -n $previous ]]; then
+          tag=$("${git_cmd[@]}" rev-parse --short "$previous")
+          docker pull --platform linux/amd64 "$repo:$tag"
+          docker tag "$repo:$tag" "$repo:$revision"
+          echo "Reusing $name image from $previous" >&2
+        else
+          docker build --pull --no-cache --platform linux/amd64 --provenance=false --output type=docker,oci-mediatypes=true \
+            -t "$repo:$revision" "$tmp/src/$context"
+        fi
         ;;
       *) echo "Registry returned HTTP $status for $name" >&2; exit 1 ;;
     esac
@@ -73,19 +102,34 @@ for name in "${names[@]}"; do
   manifest="$tmp/manifests/$name.json"
   status=$(curl -sS -w '%{http_code}' -H "$accept" -o "$manifest" "$uri")
   case "$status" in
-    404) docker push --platform linux/amd64 "$image" ;;
+    404) ;;
     200) matches_image "$id" "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" "$manifest" || {
            echo "Refusing to overwrite tested tag $image" >&2; exit 1; } ;;
     *) echo "Registry returned HTTP $status for $name" >&2; exit 1 ;;
   esac
+  previous=$(reusable_commit "$name")
+  previous_digest=
+  if [[ -n $previous ]]; then
+    previous_digest="sha256:$(sha256sum "$tmp/earlier.json" | cut -d' ' -f1)"
+  fi
+  if [[ $status == 404 ]]; then
+    if [[ -n $previous ]] && matches_image "$id" "$previous_digest" "$tmp/earlier.json"; then
+      media_type=$(jq -er '.mediaType' "$tmp/earlier.json")
+      curl -fsS -X PUT -H "Content-Type: $media_type" --data-binary "@$tmp/earlier.json" "$uri" -o /dev/null
+    else
+      docker push --platform linux/amd64 "$image"
+    fi
+  fi
   curl -fsS -D "$tmp/headers" -H "$accept" "$uri" -o "$manifest"
   digest=$(tr -d '\r' < "$tmp/headers" | awk 'tolower($1)=="docker-content-digest:" {print $2}')
   [[ $digest == "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" ]]
   jq -e '.schemaVersion == 2' "$manifest" >/dev/null && matches_image "$id" "$digest" "$manifest" || {
     echo "Registry manifest for $image does not match the built image" >&2; exit 1; }
-  jq -n --arg commit "$commit" --arg build "${BUILD_NUMBER:-manual}" --arg service "$name" \
+  [[ $previous_digest == "$digest" ]] || previous=
+  jq -n --arg commit "$commit" --arg build "${BUILD_NUMBER:-manual}" --arg service "$name" --arg previous "$previous" \
     --arg repo "$repo" --arg digest "$digest" --arg time "$(docker image inspect --format '{{.Created}}' "$image")" \
-    '{commit:$commit,build:$build,service:$service,repository:$repo,digest:$digest,buildTime:$time}' >> "$tmp/records"
+    '{commit:$commit,build:$build,service:$service,repository:$repo,digest:$digest,buildTime:$time,
+      reusedFrom:($previous | select(length > 0) // null)}' >> "$tmp/records"
   printf '  - name: %s\n    newName: %s\n    digest: %s\n' "$name" "$repo" "$digest" >> "$tmp/kustomization.yaml"
 done
 for item in postgres:16.11-alpine redis:7.4.7-alpine nginx/nginx-prometheus-exporter:1.5.1; do
