@@ -177,6 +177,39 @@ final class BookingTest extends TestCase
         $this->postJson(self::MANAGEMENT.'/api/bookings')->assertNotFound();
     }
 
+    public function test_readiness_fails_fast_when_the_database_does_not_answer(): void
+    {
+        $originalDefault = config('database.default');
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $this->assertIsResource($socket);
+
+        try {
+            $address = stream_socket_get_name($socket, false);
+            $this->assertIsString($address);
+            [, $port] = explode(':', $address);
+            config([
+                'database.connections.silent' => array_merge(config('database.connections.pgsql'), [
+                    'url' => null,
+                    'host' => '127.0.0.1',
+                    'port' => $port,
+                ]),
+                'database.default' => 'silent',
+            ]);
+
+            $start = hrtime(true);
+            $response = $this->getJson(self::MANAGEMENT.'/ready');
+            $elapsedSeconds = (hrtime(true) - $start) / 1_000_000_000;
+
+            $response->assertStatus(503);
+            $this->assertLessThan(10, $elapsedSeconds);
+            $this->getJson(self::MANAGEMENT.'/health')->assertOk();
+        } finally {
+            config(['database.default' => $originalDefault]);
+            DB::purge('silent');
+            fclose($socket);
+        }
+    }
+
     public function test_pending_voided_payment_releases_before_expiry(): void
     {
         $this->open();
