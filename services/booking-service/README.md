@@ -92,7 +92,7 @@ docker compose exec -T ticket-worker python -c "from urllib.request import urlop
 
 Run `docker compose exec -T booking-service php artisan bookings:expire-pending` to expire lapsed unpaid bookings. The command processes up to 100 candidates per transaction, skips bookings locked by another sweep or checkout, and releases holds best-effort after commit. It prints the number expired. Run it again to revisit skipped bookings.
 
-Set `BOOKINGS_HOLD_TTL_SECONDS` for the hold lifetime. The Compose variables `BOOKINGS_EVENT_URL`, `BOOKINGS_PAYMENT_URL` and `BOOKINGS_TICKET_URL` select downstream listeners. `BOOKINGS_CONNECT_TIMEOUT` and `BOOKINGS_TIMEOUT` are seconds. `BOOKINGS_RETRIES` is capped at two and `BOOKINGS_BACKOFF_MS` sets the first delay, doubled for the second retry. Tests use `bookings_test`.
+Set `BOOKINGS_HOLD_TTL_SECONDS` for the hold lifetime. `DB_CONNECT_TIMEOUT` sets the PostgreSQL connect timeout in seconds and defaults to 2. The Compose variables `BOOKINGS_EVENT_URL`, `BOOKINGS_PAYMENT_URL` and `BOOKINGS_TICKET_URL` select downstream listeners. `BOOKINGS_CONNECT_TIMEOUT` and `BOOKINGS_TIMEOUT` are seconds. `BOOKINGS_RETRIES` is capped at two and `BOOKINGS_BACKOFF_MS` sets the first delay, doubled for the second retry. Tests use `bookings_test`.
 
 ## Production image
 
