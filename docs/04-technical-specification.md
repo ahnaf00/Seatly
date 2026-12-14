@@ -158,7 +158,7 @@ Each deployable has one multi-stage `Dockerfile` in its own directory. The build
 | `event-service` | PHP extensions → `composer install --no-dev`, cached routes and events | `php:8.3-fpm-alpine` with nginx and supervisord | supervisord runs php-fpm and nginx | `8080` public, `8081` management |
 | `booking-service` | As event-service, plus `pcntl` for a clean relay stop | `php:8.3-fpm-alpine` with nginx and supervisord | API mode by default; relay mode uses `supervisord-relay.conf` | API `8080` and `8081`; relay `8081` only |
 | `payment-service` | `npm ci --omit=dev` | `node:22-alpine` with npm, npx, corepack and yarn removed | `node` as PID 1 | `8081` only |
-| `ticket-worker` | Runtime requirements into `/opt/venv` | `python:3.12-slim` with pip removed | `python` as PID 1 | `8081` only |
+| `ticket-worker` | Runtime requirements into `/opt/venv` | `python:3.12-alpine` with pip removed | `python` as PID 1 | `8081` only |
 | `seatly-web` | `npm ci` and `vite build` | `nginxinc/nginx-unprivileged:1.30-alpine`, sample pages removed | `nginx` as PID 1 | `8080` app, `8081` management |
 
 Every image follows the same rules (NFR-SEC-02):
@@ -219,7 +219,7 @@ Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, o
 | Record | Options and proposed choice | Evidence required |
 | --- | --- | --- |
 | DR-1 · Kubernetes | K3s on both nodes simplifies reboot and parity. Kind adds a container-host layer. | Rebuild time, idle and loaded memory, restart behavior. |
-| DR-2 · Images and scan | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
+| DR-2 · Images and scan, recorded in [0004](adr/0004-images-and-scan.md) | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
 | DR-3 · Deployment access | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
 | DR-4 · Monitoring | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
 | DR-5 · Recovery | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
