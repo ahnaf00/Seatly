@@ -10,11 +10,8 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb
 
 # Serve only the built app: drop the base image's sample pages and site config.
 USER root
-# Seatly uses the built-in HTTP modules and the patched Alpine nginx package. Alpine keeps only the
-# newest revision of a package, so track the 1.30 stable line instead of one revision.
-RUN apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt nginx \
-    && apk add --no-cache 'nginx~1.30' \
-    && apk upgrade --no-cache
+# Gate demonstration for #660611: the package patches are left out on purpose, so Trivy must
+# block this image. Throwaway branch only: never merge it.
 RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/security-headers.conf /etc/nginx/security-headers.conf
