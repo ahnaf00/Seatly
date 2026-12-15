@@ -1,0 +1,13 @@
+# Grafana data source (#660615). Prometheus runs on the same host network.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: seatly-prometheus
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 30s

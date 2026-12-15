@@ -1,0 +1,27 @@
+# Blackbox Exporter on the DEV VM (#660615). Probes run every 60 s
+# (see blackbox-dev and blackbox-prod in prometheus/prometheus.yml).
+modules:
+  # DEV entry point, plain HTTP on the host-only network.
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+
+  # PROD entry point, https://prod.seatly.internal.
+  # Stated limit: PROD serves Traefik's default self-signed certificate, so
+  # this one probe does not verify the certificate. It still fails if the
+  # answer is not HTTPS. This is the same CP2 point as the smoke test.
+  # The Kubernetes API is always verified (see prometheus.yml).
+  http_2xx_prod_selfsigned:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      fail_if_not_ssl: true
+      tls_config:
+        insecure_skip_verify: true
