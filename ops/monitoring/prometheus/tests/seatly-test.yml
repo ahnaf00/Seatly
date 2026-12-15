@@ -1,0 +1,245 @@
+# Unit tests for prometheus/rules/seatly.yml (#660616).
+# Run: promtool test rules seatly-test.yml (50-monitoring.sh runs it on every provision).
+# Times are from the start of each test. Series are sampled every 30 s.
+rule_files:
+  - ../rules/seatly.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: DEV probe and target down for 3 minutes
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox-dev", env="dev", service="seatly-web", entry="home", instance="http://192.168.56.10/"}'
+        values: '1 1 0x10'
+      - series: 'probe_success{job="blackbox-dev", env="dev", service="event-service", entry="events", instance="http://192.168.56.10/api/events"}'
+        values: '1x12'
+      - series: 'up{job="dev-kubernetes", env="dev", service="seatly-web", instance="dev/seatly-dev/seatly-web"}'
+        values: '1 1 0x10'
+      - series: 'up{job="dev-kubernetes", env="dev", service="event-service", instance="dev/seatly-dev/event-service"}'
+        values: '1x12'
+      # A Blackbox job's up is the exporter itself: never a target alert.
+      - series: 'up{job="blackbox-dev", env="dev", service="seatly-web", instance="http://192.168.56.10/"}'
+        values: '1 1 0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SeatlyUnavailable
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: SeatlyUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-dev
+              env: dev
+              service: seatly-web
+              entry: home
+              instance: http://192.168.56.10/
+            exp_annotations:
+              summary: "dev home entry http://192.168.56.10/ fails its probe"
+      - eval_time: 3m
+        alertname: SeatlyTargetDown
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: SeatlyTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: dev-kubernetes
+              env: dev
+              service: seatly-web
+              instance: dev/seatly-dev/seatly-web
+            exp_annotations:
+              summary: "dev target dev/seatly-dev/seatly-web is down"
+
+  - name: PROD tunnel down, every PROD target fails
+    interval: 30s
+    input_series:
+      - series: 'up{job="prod-kubernetes", env="prod", service="seatly-web", instance="prod/seatly-prod/seatly-web"}'
+        values: '1 1 0x10'
+      - series: 'up{job="prod-traefik", env="prod", service="traefik", instance="prod/kube-system/traefik-metrics"}'
+        values: '1 1 0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SeatlyProdTunnelDown
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: SeatlyProdTunnelDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: prod
+              service: prod-tunnel
+            exp_annotations:
+              summary: "No PROD target answers through the tunnel"
+      # Prometheus still raises the single target alerts; Alertmanager hides them.
+      - eval_time: 4m30s
+        alertname: SeatlyTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: prod-kubernetes
+              env: prod
+              service: seatly-web
+              instance: prod/seatly-prod/seatly-web
+            exp_annotations:
+              summary: "prod target prod/seatly-prod/seatly-web is down"
+          - exp_labels:
+              severity: warning
+              job: prod-traefik
+              env: prod
+              service: traefik
+              instance: prod/kube-system/traefik-metrics
+            exp_annotations:
+              summary: "prod target prod/kube-system/traefik-metrics is down"
+
+  - name: One PROD target down is not a tunnel loss
+    interval: 30s
+    input_series:
+      - series: 'up{job="prod-kubernetes", env="prod", service="seatly-web", instance="prod/seatly-prod/seatly-web"}'
+        values: '1 1 0x10'
+      - series: 'up{job="prod-traefik", env="prod", service="traefik", instance="prod/kube-system/traefik-metrics"}'
+        values: '1x12'
+    alert_rule_test:
+      - eval_time: 4m30s
+        alertname: SeatlyProdTunnelDown
+        exp_alerts: []
+      - eval_time: 4m30s
+        alertname: SeatlyTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: prod-kubernetes
+              env: prod
+              service: seatly-web
+              instance: prod/seatly-prod/seatly-web
+            exp_annotations:
+              summary: "prod target prod/seatly-prod/seatly-web is down"
+
+  - name: No PROD target known at all
+    interval: 30s
+    input_series:
+      - series: 'up{job="dev-kubernetes", env="dev", service="seatly-web", instance="dev/seatly-dev/seatly-web"}'
+        values: '1x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SeatlyProdTunnelDown
+        exp_alerts: []
+      - eval_time: 3m30s
+        alertname: SeatlyProdTunnelDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: prod
+              service: prod-tunnel
+            exp_annotations:
+              summary: "No PROD target answers through the tunnel"
+
+  - name: CrashLoopBackOff, or more than 3 restarts in 15 minutes
+    interval: 30s
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{job="dev-kubernetes", env="dev", service="kube-state-metrics", instance="dev/monitoring/kube-state-metrics", namespace="seatly-dev", pod="seatly-web-1", container="seatly-web", reason="CrashLoopBackOff"}'
+        values: '1x4'
+      # 4 restarts within 2 minutes: alert.
+      - series: 'kube_pod_container_status_restarts_total{job="dev-kubernetes", env="dev", service="kube-state-metrics", instance="dev/monitoring/kube-state-metrics", namespace="seatly-dev", pod="payment-service-1", container="payment-service"}'
+        values: '0 1 2 3 4 4x40'
+      # Exactly 3 restarts: no alert.
+      - series: 'kube_pod_container_status_restarts_total{job="dev-kubernetes", env="dev", service="kube-state-metrics", instance="dev/monitoring/kube-state-metrics", namespace="seatly-dev", pod="booking-service-1", container="booking-service"}'
+        values: '0 1 2 3 3x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SeatlyPodCrashLoop
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: dev
+              namespace: seatly-dev
+              pod: seatly-web-1
+              container: seatly-web
+              service: seatly-web
+            exp_annotations:
+              summary: "dev seatly-dev/seatly-web-1 container seatly-web is crash-looping or restarting"
+      - eval_time: 2m
+        alertname: SeatlyPodCrashLoop
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: dev
+              namespace: seatly-dev
+              pod: seatly-web-1
+              container: seatly-web
+              service: seatly-web
+            exp_annotations:
+              summary: "dev seatly-dev/seatly-web-1 container seatly-web is crash-looping or restarting"
+          - exp_labels:
+              severity: warning
+              env: dev
+              namespace: seatly-dev
+              pod: payment-service-1
+              container: payment-service
+              service: payment-service
+            exp_annotations:
+              summary: "dev seatly-dev/payment-service-1 container payment-service is crash-looping or restarting"
+      # The restarts are older than 15 minutes and the back-off is over.
+      - eval_time: 20m
+        alertname: SeatlyPodCrashLoop
+        exp_alerts: []
+
+  - name: Node memory below 10 % for 5 minutes, or a container OOMKilled
+    interval: 30s
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="dev-kubernetes", env="dev", service="node-exporter", instance="dev/monitoring/node-exporter"}'
+        values: '4000 4000 500x16'
+      - series: 'node_memory_MemTotal_bytes{job="dev-kubernetes", env="dev", service="node-exporter", instance="dev/monitoring/node-exporter"}'
+        values: '8000x18'
+      - series: 'node_memory_MemAvailable_bytes{job="prod-kubernetes", env="prod", service="node-exporter", instance="prod/monitoring/node-exporter"}'
+        values: '3000x18'
+      - series: 'node_memory_MemTotal_bytes{job="prod-kubernetes", env="prod", service="node-exporter", instance="prod/monitoring/node-exporter"}'
+        values: '4000x18'
+      # OOMKilled at 60 s (test time).
+      - series: 'kube_pod_container_status_last_terminated_reason{job="prod-kubernetes", env="prod", service="kube-state-metrics", instance="prod/monitoring/kube-state-metrics", namespace="seatly-prod", pod="payment-service-2", container="payment-service", reason="OOMKilled"}'
+        values: '1x50'
+      - series: 'kube_pod_container_status_last_terminated_timestamp{job="prod-kubernetes", env="prod", service="kube-state-metrics", instance="prod/monitoring/kube-state-metrics", namespace="seatly-prod", pod="payment-service-2", container="payment-service"}'
+        values: '60x50'
+      # A normal exit at the same time: no alert.
+      - series: 'kube_pod_container_status_last_terminated_reason{job="prod-kubernetes", env="prod", service="kube-state-metrics", instance="prod/monitoring/kube-state-metrics", namespace="seatly-prod", pod="seatly-web-2", container="seatly-web", reason="Completed"}'
+        values: '1x50'
+      - series: 'kube_pod_container_status_last_terminated_timestamp{job="prod-kubernetes", env="prod", service="kube-state-metrics", instance="prod/monitoring/kube-state-metrics", namespace="seatly-prod", pod="seatly-web-2", container="seatly-web"}'
+        values: '60x50'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SeatlyHighMemory
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              env: prod
+              namespace: seatly-prod
+              pod: payment-service-2
+              container: payment-service
+              service: payment-service
+            exp_annotations:
+              summary: "prod seatly-prod/payment-service-2 container payment-service was OOMKilled"
+      - eval_time: 6m30s
+        alertname: SeatlyHighMemory
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: dev-kubernetes
+              env: dev
+              service: node-exporter
+              instance: dev/monitoring/node-exporter
+            exp_annotations:
+              summary: "dev node memory available is below 10 %"
+          - exp_labels:
+              severity: warning
+              env: prod
+              namespace: seatly-prod
+              pod: payment-service-2
+              container: payment-service
+              service: payment-service
+            exp_annotations:
+              summary: "prod seatly-prod/payment-service-2 container payment-service was OOMKilled"
+      # The OOM kill is older than 15 minutes and the node data has ended.
+      - eval_time: 20m
+        alertname: SeatlyHighMemory
+        exp_alerts: []
