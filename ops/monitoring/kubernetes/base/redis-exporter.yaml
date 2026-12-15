@@ -26,6 +26,13 @@ spec:
           env:
             - name: REDIS_USER
               value: probe
+            # Only a non-empty password triggers AUTH. Without it the exporter uses the disabled default user. The nopass probe accepts this placeholder.
+            - name: REDIS_PASSWORD
+              value: "probe-has-no-password"
+            - name: REDIS_EXPORTER_CONFIG_COMMAND
+              value: "-"
+            - name: REDIS_EXPORTER_SET_CLIENT_NAME
+              value: "false"
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
