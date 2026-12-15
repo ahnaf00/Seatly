@@ -5,3 +5,6 @@ allowed_ingress_cidrs = ["192.0.2.1/32"]
 secrets_version       = 1
 
 # Set app_secrets and databricks_token in secrets.tfvars.
+
+# Mailbox that receives PROD alerts. Confirm the subscription email after apply.
+alert_email           = "alerts@example.com"
