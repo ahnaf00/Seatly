@@ -1,6 +1,13 @@
 locals {
   instance_name = "trainee-30248-seatly-ec2-app-01"
   volume_name   = "trainee-30248-seatly-ebs-app-01"
+
+  # The PROD monitoring overlay and its base, written to the node at first boot.
+  monitoring_k8s = "${path.module}/../../../ops/monitoring/kubernetes"
+  monitoring_manifests = setunion(
+    fileset(local.monitoring_k8s, "base/*.yaml"),
+    fileset(local.monitoring_k8s, "overlays/prod/*.yaml"),
+  )
 }
 
 data "aws_ami" "ubuntu" {
@@ -78,6 +85,8 @@ resource "aws_launch_template" "app" {
     backup_bucket      = local.backup_bucket
     backup_role_arn    = aws_iam_role.backup.arn
     cloudwatch_agent   = file("${path.module}/bootstrap/cloudwatch-agent.sh")
+    monitoring_yaml    = { for f in local.monitoring_manifests : f => chomp(file("${local.monitoring_k8s}/${f}")) }
+    db_monitor         = file("${local.monitoring_k8s}/create-db-monitor.sh")
   }))
 
   lifecycle {
