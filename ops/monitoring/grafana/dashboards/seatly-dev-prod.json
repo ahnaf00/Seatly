@@ -330,7 +330,7 @@
       "id": 10,
       "type": "stat",
       "title": "DEV - Ready pods",
-      "description": "A finished CronJob pod counts in all but never becomes ready.",
+      "description": "Pods in the Running phase, and how many of them are ready. Finished Job and CronJob pods are left out.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -354,7 +354,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum(kube_pod_status_ready{env=\"dev\", namespace=\"seatly-dev\", condition=\"true\"})",
+          "expr": "sum(kube_pod_status_ready{env=\"dev\", namespace=\"seatly-dev\", condition=\"true\"} and on(namespace, pod) (kube_pod_status_phase{env=\"dev\", namespace=\"seatly-dev\", phase=\"Running\"} == 1)) or vector(0)",
           "legendFormat": "ready",
           "instant": true,
           "range": false,
@@ -366,8 +366,8 @@
             "uid": "seatly-prometheus"
           },
           "refId": "B",
-          "expr": "count(kube_pod_status_ready{env=\"dev\", namespace=\"seatly-dev\", condition=\"true\"})",
-          "legendFormat": "all",
+          "expr": "count(kube_pod_status_phase{env=\"dev\", namespace=\"seatly-dev\", phase=\"Running\"} == 1) or vector(0)",
+          "legendFormat": "running",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -389,7 +389,7 @@
       "id": 11,
       "type": "stat",
       "title": "PROD - Ready pods",
-      "description": "A finished CronJob pod counts in all but never becomes ready.",
+      "description": "Pods in the Running phase, and how many of them are ready. Finished Job and CronJob pods are left out.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -413,7 +413,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum(kube_pod_status_ready{env=\"prod\", namespace=\"seatly-prod\", condition=\"true\"})",
+          "expr": "sum(kube_pod_status_ready{env=\"prod\", namespace=\"seatly-prod\", condition=\"true\"} and on(namespace, pod) (kube_pod_status_phase{env=\"prod\", namespace=\"seatly-prod\", phase=\"Running\"} == 1)) or vector(0)",
           "legendFormat": "ready",
           "instant": true,
           "range": false,
@@ -425,8 +425,8 @@
             "uid": "seatly-prometheus"
           },
           "refId": "B",
-          "expr": "count(kube_pod_status_ready{env=\"prod\", namespace=\"seatly-prod\", condition=\"true\"})",
-          "legendFormat": "all",
+          "expr": "count(kube_pod_status_phase{env=\"prod\", namespace=\"seatly-prod\", phase=\"Running\"} == 1) or vector(0)",
+          "legendFormat": "running",
           "instant": true,
           "range": false,
           "format": "time_series"

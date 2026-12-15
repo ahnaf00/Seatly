@@ -227,7 +227,7 @@
       "id": 5,
       "type": "stat",
       "title": "Ready pods",
-      "description": "A finished CronJob pod counts in all but never becomes ready.",
+      "description": "Pods in the Running phase, and how many of them are ready. Finished Job and CronJob pods are left out.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -251,7 +251,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum(kube_pod_status_ready{env=\"$env\", namespace=\"seatly-$env\", condition=\"true\"})",
+          "expr": "sum(kube_pod_status_ready{env=\"$env\", namespace=\"seatly-$env\", condition=\"true\"} and on(namespace, pod) (kube_pod_status_phase{env=\"$env\", namespace=\"seatly-$env\", phase=\"Running\"} == 1)) or vector(0)",
           "legendFormat": "ready",
           "instant": true,
           "range": false,
@@ -263,8 +263,8 @@
             "uid": "seatly-prometheus"
           },
           "refId": "B",
-          "expr": "count(kube_pod_status_ready{env=\"$env\", namespace=\"seatly-$env\", condition=\"true\"})",
-          "legendFormat": "all",
+          "expr": "count(kube_pod_status_phase{env=\"$env\", namespace=\"seatly-$env\", phase=\"Running\"} == 1) or vector(0)",
+          "legendFormat": "running",
           "instant": true,
           "range": false,
           "format": "time_series"
