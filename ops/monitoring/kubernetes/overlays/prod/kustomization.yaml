@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - rbac.yaml
+  - network-policies.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: seatly-monitoring
+    includeTemplates: true
+    includeSelectors: false
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: kube-state-metrics
+      namespace: monitoring
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --namespaces=seatly-prod
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: postgres-exporter
+        namespace: monitoring
+      spec:
+        template:
+          spec:
+            containers:
+              - name: postgres-exporter
+                env:
+                  - name: DATA_SOURCE_URI
+                    value: postgres.seatly-prod.svc.cluster.local:5432/postgres?sslmode=disable
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: redis-exporter
+        namespace: monitoring
+      spec:
+        template:
+          spec:
+            containers:
+              - name: redis-exporter
+                env:
+                  - name: REDIS_ADDR
+                    value: redis://redis.seatly-prod.svc.cluster.local:6379

@@ -47,6 +47,7 @@ Thumbs.db
 !.vscode/extensions.json
 infra/vagrant/.vagrant/
 infra/vagrant/.kube/
+infra/vagrant/.monitoring/
 
 # DEV release inputs generated inside the VM
 secrets.env

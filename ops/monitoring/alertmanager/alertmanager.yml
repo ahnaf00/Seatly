@@ -1,0 +1,12 @@
+# Alertmanager on the DEV VM (#660615): routing only for now.
+# #660616 step B4 adds the SNS receiver, the PROD mute times and the
+# inhibit rule that hides single PROD target alerts while the tunnel is down.
+route:
+  receiver: "null"
+  group_by: [alertname, env, service]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: "null"

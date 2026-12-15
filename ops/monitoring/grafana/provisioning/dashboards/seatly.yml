@@ -1,0 +1,15 @@
+# Grafana dashboards (#660615). Step A9 adds the JSON files in
+# ops/monitoring/grafana/dashboards/, mounted read-only at /etc/grafana/dashboards.
+apiVersion: 1
+
+providers:
+  - name: seatly
+    orgId: 1
+    folder: Seatly
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
