@@ -1,0 +1,238 @@
+# Prometheus on the DEV VM (#660615).
+# DEV and PROD are scraped only through the Kubernetes API service proxy,
+# with the read-only prometheus-reader token of each cluster:
+#   DEV  API: https://127.0.0.1:6443  (the VM's own k3s)
+#   PROD API: https://127.0.0.1:16443 (the tunnel from ops/monitoring/prod-tunnel.sh)
+# Each cluster has its own CA file and token file under /etc/prometheus/k8s/<env>/.
+# The API certificate is always verified: no insecure_skip_verify here.
+# No metrics port is published by Seatly (PLT-MH5-06).
+# Every target carries the labels service, env (dev or prod) and owner.
+# Exporters that already have a "service" label (Traefik, kube_service_*)
+# keep theirs as exported_service.
+
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  evaluation_interval: 30s
+
+# Keep 15 days of samples, or less if the TSDB reaches 2 GB first.
+storage:
+  tsdb:
+    retention:
+      time: 15d
+      size: 2GB
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  # ---------- DEV cluster ----------
+  - job_name: dev-kubernetes
+    scheme: https
+    fallback_scrape_protocol: PrometheusText0.0.4
+    sample_limit: 20000
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/k8s/dev/token
+    tls_config:
+      ca_file: /etc/prometheus/k8s/dev/ca.crt
+    kubernetes_sd_configs:
+      - role: service
+        api_server: https://127.0.0.1:6443
+        authorization:
+          type: Bearer
+          credentials_file: /etc/prometheus/k8s/dev/token
+        tls_config:
+          ca_file: /etc/prometheus/k8s/dev/ca.crt
+        namespaces:
+          names: [seatly-dev, monitoring]
+    relabel_configs:
+      # Keep only the ports prometheus-reader may proxy to.
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_service_port_name]
+        regex: (seatly-dev;(event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web);management|monitoring;(kube-state-metrics;http-metrics|node-exporter;metrics|postgres-exporter;metrics|redis-exporter;metrics))
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_service_port_name]
+        regex: (.+);(.+);(.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/namespaces/${1}/services/${2}:${3}/proxy/metrics
+      - target_label: __address__
+        replacement: 127.0.0.1:6443
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name]
+        regex: (.+);(.+)
+        target_label: instance
+        replacement: dev/${1}/${2}
+      - source_labels: [__meta_kubernetes_service_name]
+        target_label: service
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: kubernetes_namespace
+      - target_label: env
+        replacement: dev
+      - target_label: owner
+        replacement: trainee-30248
+
+  - job_name: dev-traefik
+    scheme: https
+    metrics_path: /api/v1/namespaces/kube-system/services/traefik-metrics:metrics/proxy/metrics
+    fallback_scrape_protocol: PrometheusText0.0.4
+    sample_limit: 20000
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/k8s/dev/token
+    tls_config:
+      ca_file: /etc/prometheus/k8s/dev/ca.crt
+    static_configs:
+      - targets: ["127.0.0.1:6443"]
+        labels:
+          service: traefik
+          kubernetes_namespace: kube-system
+          env: dev
+          owner: trainee-30248
+    relabel_configs:
+      - target_label: instance
+        replacement: dev/kube-system/traefik-metrics
+
+  # ---------- PROD cluster (through the tunnel) ----------
+  - job_name: prod-kubernetes
+    scheme: https
+    fallback_scrape_protocol: PrometheusText0.0.4
+    sample_limit: 20000
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/k8s/prod/token
+    tls_config:
+      ca_file: /etc/prometheus/k8s/prod/ca.crt
+    kubernetes_sd_configs:
+      - role: service
+        api_server: https://127.0.0.1:16443
+        authorization:
+          type: Bearer
+          credentials_file: /etc/prometheus/k8s/prod/token
+        tls_config:
+          ca_file: /etc/prometheus/k8s/prod/ca.crt
+        namespaces:
+          names: [seatly-prod, monitoring]
+    relabel_configs:
+      # Keep only the ports prometheus-reader may proxy to.
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_service_port_name]
+        regex: (seatly-prod;(event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web);management|monitoring;(kube-state-metrics;http-metrics|node-exporter;metrics|postgres-exporter;metrics|redis-exporter;metrics))
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_service_port_name]
+        regex: (.+);(.+);(.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/namespaces/${1}/services/${2}:${3}/proxy/metrics
+      - target_label: __address__
+        replacement: 127.0.0.1:16443
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name]
+        regex: (.+);(.+)
+        target_label: instance
+        replacement: prod/${1}/${2}
+      - source_labels: [__meta_kubernetes_service_name]
+        target_label: service
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: kubernetes_namespace
+      - target_label: env
+        replacement: prod
+      - target_label: owner
+        replacement: trainee-30248
+
+  - job_name: prod-traefik
+    scheme: https
+    metrics_path: /api/v1/namespaces/kube-system/services/traefik-metrics:metrics/proxy/metrics
+    fallback_scrape_protocol: PrometheusText0.0.4
+    sample_limit: 20000
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/k8s/prod/token
+    tls_config:
+      ca_file: /etc/prometheus/k8s/prod/ca.crt
+    static_configs:
+      - targets: ["127.0.0.1:16443"]
+        labels:
+          service: traefik
+          kubernetes_namespace: kube-system
+          env: prod
+          owner: trainee-30248
+    relabel_configs:
+      - target_label: instance
+        replacement: prod/kube-system/traefik-metrics
+
+  # ---------- Customer entry points (Blackbox, every 60 s) ----------
+  - job_name: blackbox-dev
+    scrape_interval: 60s
+    scrape_timeout: 15s
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["http://192.168.56.10/"]
+        labels:
+          service: seatly-web
+          entry: home
+          env: dev
+          owner: trainee-30248
+      - targets: ["http://192.168.56.10/api/events"]
+        labels:
+          service: event-service
+          entry: events
+          env: dev
+          owner: trainee-30248
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # prod.seatly.internal resolves through a small hosts file mounted only
+  # into the Blackbox container, so the daily public IP is never in config.
+  - job_name: blackbox-prod
+    scrape_interval: 60s
+    scrape_timeout: 15s
+    metrics_path: /probe
+    params:
+      module: [http_2xx_prod_selfsigned]
+    static_configs:
+      - targets: ["https://prod.seatly.internal/"]
+        labels:
+          service: seatly-web
+          entry: home
+          env: prod
+          owner: trainee-30248
+      - targets: ["https://prod.seatly.internal/api/events"]
+        labels:
+          service: event-service
+          entry: events
+          env: prod
+          owner: trainee-30248
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # ---------- The monitoring stack itself (on the DEV VM) ----------
+  - job_name: monitoring-stack
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+        labels:
+          service: prometheus
+          env: dev
+          owner: trainee-30248
+      - targets: ["127.0.0.1:9093"]
+        labels:
+          service: alertmanager
+          env: dev
+          owner: trainee-30248
+      - targets: ["127.0.0.1:9115"]
+        labels:
+          service: blackbox-exporter
+          env: dev
+          owner: trainee-30248

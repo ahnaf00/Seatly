@@ -18,7 +18,7 @@ Vagrant.configure("2") do |config|
   config.vm.hostname = VM_NAME
   if Vagrant::Util::Platform.windows?
     config.trigger.before :up do |trigger|
-      trigger.name = "Protect generated SSH and Kubernetes credentials"
+      trigger.name = "Protect generated SSH, Kubernetes and monitoring credentials"
       trigger.ruby do |_env, machine|
         script = File.expand_path("scripts/protect-local-state.ps1", __dir__)
         ok = system("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
@@ -49,10 +49,11 @@ Vagrant.configure("2") do |config|
     "20-registry" => { "REGISTRY_IMAGE" => REGISTRY_IMAGE },
     "30-k3s" => { "INSTALL_K3S_VERSION" => K3S_VERSION },
     "40-jenkins" => {},
+    "50-monitoring" => {},
     "90-verify" => { "SMOKE_IMAGE" => SMOKE_IMAGE }
   }
   scripts.each do |script, env|
-    config.vm.provision "shell", path: "provision/#{script}.sh", privileged: true,
+    config.vm.provision script, type: "shell", path: "provision/#{script}.sh", privileged: true,
                         env: env.merge("PRIVATE_IP" => PRIVATE_IP)
   end
 end

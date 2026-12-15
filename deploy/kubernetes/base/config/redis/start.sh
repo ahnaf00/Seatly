@@ -14,7 +14,7 @@ cat > /run/seatly/users.acl <<EOF
 user default off resetpass -@all
 user booking_producer on #$(hash_password "$REDIS_BOOKING_PRODUCER_PASSWORD") ~$stream -@all +xadd +ping
 user ticket_worker on #$(hash_password "$REDIS_TICKET_WORKER_PASSWORD") -@all +ping (~$stream +xreadgroup +xack +xautoclaim +xgroup|create +xinfo|groups +xpending +xlen) (~ticket:* +hset +hsetnx +hgetall +exists)
-user probe on nopass -@all +ping
+user probe on nopass -@all +ping +info
 EOF
 chown redis:redis /run/seatly/users.acl
 unset REDIS_BOOKING_PRODUCER_PASSWORD REDIS_TICKET_WORKER_PASSWORD
