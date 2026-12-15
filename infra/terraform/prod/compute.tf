@@ -66,7 +66,8 @@ resource "aws_launch_template" "app" {
     tags          = merge(local.common_tags, { Name = "trainee-30248-seatly-eni-app-01" })
   }
 
-  user_data = base64encode(templatefile("${path.module}/bootstrap/node.sh.tftpl", {
+  # Gzip keeps the user data under the 16 KB AWS limit; cloud-init unpacks it.
+  user_data = base64gzip(templatefile("${path.module}/bootstrap/node.sh.tftpl", {
     # Match the version pinned in infra/vagrant/Vagrantfile.
     k3s_version        = "v1.37.3+k3s1"
     k3s_install_sha256 = "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b" # SHA-256 of the official install.sh at that tag; change it together with k3s_version.
@@ -76,6 +77,7 @@ resource "aws_launch_template" "app" {
     backup_script      = file("${path.module}/../../../ops/recovery/backup.sh")
     backup_bucket      = local.backup_bucket
     backup_role_arn    = aws_iam_role.backup.arn
+    cloudwatch_agent   = file("${path.module}/bootstrap/cloudwatch-agent.sh")
   }))
 
   lifecycle {
