@@ -64,6 +64,7 @@ groups:
         for: 5m
         labels:
           severity: warning
+          cause: node-memory
         annotations:
           summary: "{{ $labels.env }} node memory available is below 10 %"
 
@@ -80,5 +81,6 @@ groups:
           )
         labels:
           severity: warning
+          cause: oomkilled
         annotations:
           summary: "{{ $labels.env }} {{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} was OOMKilled"

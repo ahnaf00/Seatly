@@ -212,6 +212,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              cause: oomkilled
               env: prod
               namespace: seatly-prod
               pod: payment-service-2
@@ -224,6 +225,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              cause: node-memory
               job: dev-kubernetes
               env: dev
               service: node-exporter
@@ -232,6 +234,7 @@ tests:
               summary: "dev node memory available is below 10 %"
           - exp_labels:
               severity: warning
+              cause: oomkilled
               env: prod
               namespace: seatly-prod
               pod: payment-service-2
