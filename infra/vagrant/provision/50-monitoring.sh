@@ -235,7 +235,7 @@ ensure seatly-blackbox "$(digest "$etc/blackbox/blackbox.yml")" \
   --web.listen-address=127.0.0.1:9115
 
 ensure seatly-grafana "$(digest "$etc/grafana/provisioning")" \
-  "${hardening[@]}" --memory 256m --memory-swap 256m --user "$grafana_uid:0" \
+  "${hardening[@]}" --memory 512m --memory-swap 512m --user "$grafana_uid:0" \
   -e GF_SERVER_HTTP_ADDR="$PRIVATE_IP" \
   -e GF_SERVER_HTTP_PORT=3000 \
   -e GF_SERVER_ROOT_URL="http://$PRIVATE_IP:3000/" \

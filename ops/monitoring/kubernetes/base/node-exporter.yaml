@@ -12,8 +12,6 @@ spec:
       labels:
         app.kubernetes.io/name: node-exporter
     spec:
-      hostNetwork: false
-      hostPID: false
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

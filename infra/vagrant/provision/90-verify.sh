@@ -39,13 +39,19 @@ timeout 360 bash -euc '
 
 # Monitoring (#660615): the containers made by 50-monitoring.sh.
 etc=/etc/seatly-monitoring
-declare -A memory=([seatly-prometheus]=419430400 [seatly-grafana]=268435456
+declare -A memory=([seatly-prometheus]=419430400 [seatly-grafana]=536870912
   [seatly-alertmanager]=67108864 [seatly-blackbox]=50331648)
 for name in seatly-prometheus seatly-grafana seatly-alertmanager seatly-blackbox; do
   state=$(docker inspect --format \
     '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.NetworkMode}} {{.HostConfig.Memory}}' "$name")
   [[ $state == "true always host ${memory[$name]}" ]] || { echo "$name: $state" >&2; exit 1; }
-  echo "$name: running, restart always, host network, memory limit ${memory[$name]} bytes"
+  # Docker clears OOMKilled when it restarts a container, so count restarts instead.
+  restarts=$(docker inspect --format '{{.RestartCount}}' "$name")
+  [[ $restarts == 0 ]] || {
+    echo "$name restarted $restarts times; look for an out-of-memory kill: journalctl -k | grep -i 'out of memory'" >&2
+    exit 1
+  }
+  echo "$name: running, restart always, host network, memory limit ${memory[$name]} bytes, no restarts"
 done
 for url in http://127.0.0.1:9090/-/ready "http://$PRIVATE_IP:9090/-/ready" \
   http://127.0.0.1:9093/-/ready "http://$PRIVATE_IP:9093/-/ready" \
