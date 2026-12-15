@@ -1,0 +1,1234 @@
+{
+  "id": null,
+  "uid": "seatly-dev-prod",
+  "title": "Seatly DEV and PROD",
+  "editable": false,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "tags": [
+    "seatly",
+    "660615"
+  ],
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "DEV (left) and PROD (right), same time range",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "DEV - Request rate per service",
+      "description": "Health, ready and metrics routes are excluded. Event and booking counters restart from zero when their pod restarts; rate() handles the reset.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (service) (rate(http_requests_total{env=\"dev\", route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "PROD - Request rate per service",
+      "description": "Health, ready and metrics routes are excluded. Event and booking counters restart from zero when their pod restarts; rate() handles the reset.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (service) (rate(http_requests_total{env=\"prod\", route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "DEV - Error rate per service (5xx share)",
+      "description": "Share of answers with a 5xx status. Health, ready and metrics routes are excluded. Counters restart from zero with their pod.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum by (service) (rate(http_requests_total{env=\"dev\", route!~\"/?(health|ready|metrics)\", status=~\"5..\"}[5m])) or sum by (service) (rate(http_requests_total{env=\"dev\", route!~\"/?(health|ready|metrics)\"}[5m])) * 0) / sum by (service) (rate(http_requests_total{env=\"dev\", route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "PROD - Error rate per service (5xx share)",
+      "description": "Share of answers with a 5xx status. Health, ready and metrics routes are excluded. Counters restart from zero with their pod.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum by (service) (rate(http_requests_total{env=\"prod\", route!~\"/?(health|ready|metrics)\", status=~\"5..\"}[5m])) or sum by (service) (rate(http_requests_total{env=\"prod\", route!~\"/?(health|ready|metrics)\"}[5m])) * 0) / sum by (service) (rate(http_requests_total{env=\"prod\", route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "DEV - p95 latency per service",
+      "description": "ticket-worker has no request-duration metric, so it has no latency line. Health, ready and metrics routes are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"dev\", route!~\"/?(health|ready|metrics)\"}[5m])))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "PROD - p95 latency per service",
+      "description": "ticket-worker has no request-duration metric, so it has no latency line. Health, ready and metrics routes are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"prod\", route!~\"/?(health|ready|metrics)\"}[5m])))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "DEV - Web traffic through Traefik",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (exported_service) (rate(traefik_service_requests_total{env=\"dev\"}[5m]))",
+          "legendFormat": "{{exported_service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "PROD - Web traffic through Traefik",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (exported_service) (rate(traefik_service_requests_total{env=\"prod\"}[5m]))",
+          "legendFormat": "{{exported_service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "DEV - Ready pods",
+      "description": "A finished CronJob pod counts in all but never becomes ready.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(kube_pod_status_ready{env=\"dev\", namespace=\"seatly-dev\", condition=\"true\"})",
+          "legendFormat": "ready",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "count(kube_pod_status_ready{env=\"dev\", namespace=\"seatly-dev\", condition=\"true\"})",
+          "legendFormat": "all",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "PROD - Ready pods",
+      "description": "A finished CronJob pod counts in all but never becomes ready.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(kube_pod_status_ready{env=\"prod\", namespace=\"seatly-prod\", condition=\"true\"})",
+          "legendFormat": "ready",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "count(kube_pod_status_ready{env=\"prod\", namespace=\"seatly-prod\", condition=\"true\"})",
+          "legendFormat": "all",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "DEV - PostgreSQL up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 38
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "pg_up{env=\"dev\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "PROD - PostgreSQL up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 38
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "pg_up{env=\"prod\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "DEV - Redis up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "redis_up{env=\"dev\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "PROD - Redis up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "redis_up{env=\"prod\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "DEV - Node memory available",
+      "description": "NFR-PERF-02: at least 10 % of memory must stay available.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 10
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "100 * node_memory_MemAvailable_bytes{env=\"dev\"} / node_memory_MemTotal_bytes{env=\"dev\"}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "PROD - Node memory available",
+      "description": "NFR-PERF-02: at least 10 % of memory must stay available.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 10
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "100 * node_memory_MemAvailable_bytes{env=\"prod\"} / node_memory_MemTotal_bytes{env=\"prod\"}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "DEV - Container restarts per pod",
+      "description": "Restart count of each running container. The count starts again at zero when a pod is replaced.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (pod, container) (kube_pod_container_status_restarts_total{env=\"dev\", namespace=\"seatly-dev\"})",
+          "legendFormat": "{{pod}} / {{container}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Value": "Restarts"
+            }
+          }
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Restarts",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "PROD - Container restarts per pod",
+      "description": "Restart count of each running container. The count starts again at zero when a pod is replaced.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (pod, container) (kube_pod_container_status_restarts_total{env=\"prod\", namespace=\"seatly-prod\"})",
+          "legendFormat": "{{pod}} / {{container}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "Value": "Restarts"
+            }
+          }
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Restarts",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "DEV - Outbox pending",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 65
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_pending{env=\"dev\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "PROD - Outbox pending",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 65
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_pending{env=\"prod\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "DEV - Oldest pending outbox row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 73
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_oldest_pending_seconds{env=\"dev\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "PROD - Oldest pending outbox row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 73
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_oldest_pending_seconds{env=\"prod\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "DEV - Ticket stream lag and pending",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 81
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "stream_group_lag{env=\"dev\"}",
+          "legendFormat": "lag",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "stream_group_pending{env=\"dev\"}",
+          "legendFormat": "pending",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "PROD - Ticket stream lag and pending",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 81
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "stream_group_lag{env=\"prod\"}",
+          "legendFormat": "lag",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "stream_group_pending{env=\"prod\"}",
+          "legendFormat": "pending",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "DEV - p95 ticket issue latency",
+      "description": "Time from booking confirmation to ticket issue, 95th percentile over 15 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 89
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ticket_issue_latency_seconds_bucket{env=\"dev\"}[15m])))",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "PROD - p95 ticket issue latency",
+      "description": "Time from booking confirmation to ticket issue, 95th percentile over 15 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 89
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ticket_issue_latency_seconds_bucket{env=\"prod\"}[15m])))",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ]
+    }
+  ]
+}
