@@ -1,12 +1,51 @@
-# Alertmanager on the DEV VM (#660615): routing only for now.
-# #660616 step B4 adds the SNS receiver, the PROD mute times and the
-# inhibit rule that hides single PROD target alerts while the tunnel is down.
+# Alertmanager on the DEV VM (#660615, #660616).
+# Mail goes out through the SNS topic trainee-30248-seatly-sns-alerts (D5):
+# no SMTP, no mailbox password. 50-monitoring.sh replaces the topic_arn
+# placeholder with the ARN from the ignored infra/vagrant/.monitoring/alerts/topic-arn,
+# so no account ID is in the repository. The access key of
+# trainee-30248-seatly-user-alerts (sns:Publish only) is read by the AWS SDK
+# from the file in AWS_SHARED_CREDENTIALS_FILE, never from this file.
 route:
-  receiver: "null"
+  receiver: sns
   group_by: [alertname, env, service]
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
+  routes:
+    # PROD runs Mon-Fri 09:00-18:00 Dhaka, so PROD alerts are sent only
+    # inside working hours and never on holidays (D7). DEV is never muted.
+    - matchers: ['env="prod"']
+      receiver: sns
+      active_time_intervals: [prod-working-hours]
+      mute_time_intervals: [prod-holidays]
+
+# Times are UTC (Alertmanager's default). Dhaka is UTC+6 all year.
+time_intervals:
+  # Mon-Fri 09:10-17:55 Dhaka = 03:10-11:55 UTC, same day.
+  - name: prod-working-hours
+    time_intervals:
+      - weekdays: ['monday:friday']
+        times:
+          - start_time: '03:10'
+            end_time: '11:55'
+  # 16 Dec (Victory Day) and 25 Dec. The UTC day covers the whole
+  # 03:10-11:55 UTC window of the same Dhaka date.
+  - name: prod-holidays
+    time_intervals:
+      - months: ['december']
+        days_of_month: ['16', '25']
+
+# While no PROD target answers, only the tunnel alert is sent.
+inhibit_rules:
+  - source_matchers: ['alertname="SeatlyProdTunnelDown"']
+    target_matchers: ['env="prod"', 'alertname=~"SeatlyTargetDown|SeatlyUnavailable"']
+    equal: [env]
 
 receivers:
-  - name: "null"
+  - name: sns
+    sns_configs:
+      - topic_arn: SEATLY_SNS_TOPIC_ARN
+        send_resolved: true
+        sigv4:
+          region: ap-southeast-1
+        subject: 'Seatly {{ .Status | toUpper }}: {{ .CommonLabels.alertname }} env={{ .CommonLabels.env }} service={{ .CommonLabels.service }}'

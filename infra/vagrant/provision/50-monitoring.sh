@@ -44,13 +44,14 @@ alertmanager=${image[ALERTMANAGER_IMAGE]}
 blackbox=${image[BLACKBOX_IMAGE]}
 grafana=${image[GRAFANA_IMAGE]}
 
-install -d -m 0755 "$etc" "$etc/prometheus" "$etc/prometheus/rules" "$etc/alertmanager" \
+install -d -m 0755 "$etc" "$etc/prometheus" "$etc/prometheus/rules" "$etc/prometheus/tests" "$etc/alertmanager" \
   "$etc/blackbox" "$etc/grafana" "$etc/grafana/provisioning" \
   "$etc/grafana/provisioning/datasources" "$etc/grafana/provisioning/dashboards" \
   "$etc/grafana/provisioning/plugins" "$etc/grafana/provisioning/alerting" \
   "$etc/grafana/dashboards" "$data"
 install -d -m 0700 "$etc/secrets"
 install -d -m 0500 -o "$nobody" -g "$nobody" "$etc/secrets/k8s" "$etc/secrets/k8s/dev" "$etc/secrets/k8s/prod"
+install -d -m 0500 -o "$nobody" -g "$nobody" "$etc/secrets/alertmanager"
 install -d -m 0700 -o "$nobody" -g "$nobody" "$data/prometheus" "$data/alertmanager"
 install -d -m 0700 -o "$grafana_uid" -g 0 "$data/grafana"
 
@@ -77,7 +78,7 @@ sync_dir() {
 }
 sync_file "$ops/prometheus/prometheus.yml" "$etc/prometheus/prometheus.yml"
 sync_dir "$ops/prometheus/rules" '*.yml' "$etc/prometheus/rules"
-sync_file "$ops/alertmanager/alertmanager.yml" "$etc/alertmanager/alertmanager.yml"
+sync_dir "$ops/prometheus/tests" '*.yml' "$etc/prometheus/tests"
 sync_file "$ops/blackbox/blackbox.yml" "$etc/blackbox/blackbox.yml"
 sync_dir "$ops/grafana/provisioning/datasources" '*.yml' "$etc/grafana/provisioning/datasources"
 sync_dir "$ops/grafana/provisioning/dashboards" '*.yml' "$etc/grafana/provisioning/dashboards"
@@ -144,6 +145,40 @@ else
   echo "No PROD token yet in $prod. PROD targets stay down until token and ca.crt are there and this script runs again."
 fi
 
+# SNS access for Alertmanager is created by hand into the ignored
+# infra/vagrant/.monitoring/alerts/ (step B4): topic-arn holds the topic ARN and
+# credentials holds the access key of trainee-30248-seatly-user-alerts as an AWS
+# shared credentials file. The ARN is put into alertmanager.yml here, so the
+# account ID stays out of the repository.
+alerts=$src/.monitoring/alerts
+arn='^arn:aws:sns:ap-southeast-1:[0-9]{12}:trainee-30248-seatly-sns-alerts$'
+if [[ -s $alerts/topic-arn && -s $alerts/credentials ]]; then
+  topic=$(tr -d '\r\n' < "$alerts/topic-arn")
+  [[ $topic =~ $arn ]] || { echo "$alerts/topic-arn is not the ARN of trainee-30248-seatly-sns-alerts in ap-southeast-1" >&2; exit 1; }
+  tr -d '\r' < "$alerts/credentials" > "$work/aws-credentials"
+  if ! grep -qx '\[default\]' "$work/aws-credentials" ||
+    ! grep -Eqx 'aws_access_key_id ?= ?AKIA[A-Z0-9]{16}' "$work/aws-credentials" ||
+    ! grep -Eqx 'aws_secret_access_key ?= ?[A-Za-z0-9/+]{40}' "$work/aws-credentials"; then
+    echo "$alerts/credentials needs [default], aws_access_key_id and aws_secret_access_key (plain ASCII: no BOM, not UTF-16)" >&2
+    exit 1
+  fi
+  if ! cmp -s "$work/aws-credentials" "$etc/secrets/alertmanager/credentials"; then
+    install -m 0400 -o "$nobody" -g "$nobody" "$work/aws-credentials" "$etc/secrets/alertmanager/credentials"
+    echo "Installed the SNS access key for Alertmanager"
+  fi
+elif [[ -e $alerts/topic-arn || -e $alerts/credentials ]]; then
+  echo "SNS access is incomplete: $alerts needs both topic-arn and credentials" >&2
+  exit 1
+else
+  topic=arn:aws:sns:ap-southeast-1:000000000000:trainee-30248-seatly-sns-alerts
+  rm -f -- "$etc/secrets/alertmanager/credentials"
+  echo "No SNS access yet in $alerts. Alerts show in Alertmanager, but no email is sent until topic-arn and credentials are there and this script runs again."
+fi
+[[ $(grep -c SEATLY_SNS_TOPIC_ARN "$ops/alertmanager/alertmanager.yml") == 1 ]] ||
+  { echo 'alertmanager.yml must hold the SEATLY_SNS_TOPIC_ARN placeholder exactly once' >&2; exit 1; }
+sed "s|SEATLY_SNS_TOPIC_ARN|$topic|" "$ops/alertmanager/alertmanager.yml" > "$work/alertmanager.yml"
+sync_file "$work/alertmanager.yml" "$etc/alertmanager/alertmanager.yml"
+
 # Grafana admin password: made once, root-only on the host, read by Grafana as a file.
 admin=$etc/secrets/grafana-admin
 if [[ ! -s $admin ]]; then
@@ -168,6 +203,16 @@ if ((${#rules[@]})); then
   docker run --rm --network none --user "$nobody:$nobody" --entrypoint /bin/promtool \
     -v "$etc/prometheus/rules:/etc/prometheus/rules:ro" "$prometheus" check rules "${rules[@]}"
 fi
+tests=()
+for file in "$etc"/prometheus/tests/*.yml; do
+  if [[ -f $file ]]; then tests+=("/etc/prometheus/tests/${file##*/}"); fi
+done
+if ((${#tests[@]})); then
+  docker run --rm --network none --user "$nobody:$nobody" --entrypoint /bin/promtool \
+    -v "$etc/prometheus/rules:/etc/prometheus/rules:ro" \
+    -v "$etc/prometheus/tests:/etc/prometheus/tests:ro" \
+    "$prometheus" test rules "${tests[@]}"
+fi
 docker run --rm --network none --user "$nobody:$nobody" --entrypoint /bin/amtool \
   -v "$etc/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
   "$alertmanager" check-config /etc/alertmanager/alertmanager.yml
@@ -177,6 +222,7 @@ docker run --rm --network none --user "$nobody:$nobody" \
 
 # Hash of the files a container reads at start. Tokens are left out: Prometheus
 # reads them on every request. CA files are in: Prometheus reads them at start.
+# The SNS access key is in: the AWS SDK in Alertmanager keeps it after the first read.
 digest() {
   find "$@" -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum | cut -d' ' -f1
 }
@@ -214,9 +260,12 @@ ensure seatly-prometheus "$(digest "$etc/prometheus" "$etc/secrets/k8s" \( -name
   --web.listen-address="$PRIVATE_IP:9090" \
   --web.external-url="http://$PRIVATE_IP:9090/"
 
-ensure seatly-alertmanager "$(digest "$etc/alertmanager")" \
+ensure seatly-alertmanager "$(digest "$etc/alertmanager" "$etc/secrets/alertmanager")" \
   "${hardening[@]}" --memory 64m --memory-swap 64m --user "$nobody:$nobody" --read-only \
+  -e AWS_SHARED_CREDENTIALS_FILE=/etc/alertmanager/aws/credentials \
+  -e AWS_EC2_METADATA_DISABLED=true \
   -v "$etc/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+  -v "$etc/secrets/alertmanager:/etc/alertmanager/aws:ro" \
   -v "$data/alertmanager:/alertmanager" \
   "$alertmanager" \
   --config.file=/etc/alertmanager/alertmanager.yml \

@@ -147,3 +147,10 @@ systemctl enable --now seatly-secrets-sync.service
 systemctl is-active seatly-secrets-sync.service
 systemctl enable --now seatly-backup.timer
 systemctl is-active seatly-backup.timer
+
+# Application logs to CloudWatch Logs: the 7-day log group is in iam.tf.
+cat > /usr/local/sbin/seatly-cloudwatch-agent <<'SEATLY_CLOUDWATCH_SH'
+${cloudwatch_agent}
+SEATLY_CLOUDWATCH_SH
+chmod 0700 /usr/local/sbin/seatly-cloudwatch-agent
+/usr/local/sbin/seatly-cloudwatch-agent
