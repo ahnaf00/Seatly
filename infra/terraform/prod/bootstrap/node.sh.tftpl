@@ -154,3 +154,20 @@ ${cloudwatch_agent}
 SEATLY_CLOUDWATCH_SH
 chmod 0700 /usr/local/sbin/seatly-cloudwatch-agent
 /usr/local/sbin/seatly-cloudwatch-agent
+
+# PROD monitoring (#660615): the namespace, exporters and read-only scrape identity
+# from ops/monitoring/kubernetes/overlays/prod. Prometheus runs on the DEV VM.
+monitoring=/var/lib/seatly/monitoring
+install -d -m 0700 "$monitoring/base" "$monitoring/overlays/prod"
+%{ for name, body in monitoring_yaml ~}
+cat > "$monitoring/${name}" <<'SEATLY_MONITORING_YAML'
+${body}
+SEATLY_MONITORING_YAML
+%{ endfor ~}
+k3s kubectl apply -k "$monitoring/overlays/prod"
+
+# Run once Postgres is Ready after the first deploy: seatly-db-monitor seatly-prod
+cat > /usr/local/sbin/seatly-db-monitor <<'SEATLY_DB_MONITOR_SH'
+${db_monitor}
+SEATLY_DB_MONITOR_SH
+chmod 0700 /usr/local/sbin/seatly-db-monitor
