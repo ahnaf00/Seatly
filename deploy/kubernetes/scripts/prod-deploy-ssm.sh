@@ -7,8 +7,20 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 repo=$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 cd "$repo"
 # Jenkins PROD deploy through SSM Run Command, no tunnel or MFA (#660605), with automatic rollback (#660611).
+# SEATLY_ROLLBACK=1 runs the manual rollback job (#660613) to the previous release saved on the node.
 source "$repo/deploy/kubernetes/scripts/prod-gate.sh"
-prod_gate
+rollback="${SEATLY_ROLLBACK:-0}"
+[[ $rollback == 0 || $rollback == 1 ]] || fail 'SEATLY_ROLLBACK must be 0 or 1.'
+if [[ $rollback == 1 ]]; then
+  mode="${SEATLY_DRY_RUN:-0}"
+  [[ $mode == 0 || $mode == 1 ]] || fail 'SEATLY_DRY_RUN must be 0 or 1.'
+  revision="${SEATLY_CONFIRM_REVISION:-}"
+  [[ $revision =~ ^[a-f0-9]{7,40}$ ]] ||
+    fail 'Set SEATLY_CONFIRM_REVISION to the previous release revision to approve the rollback.'
+  tag=''
+else
+  prod_gate
+fi
 [[ $# == 0 ]] || fail 'Configure this script through environment variables only.'
 export AWS_REGION=ap-southeast-1 AWS_DEFAULT_REGION=ap-southeast-1 AWS_PAGER=''
 for tool in aws jq tar base64 python3; do
@@ -39,9 +51,14 @@ for ((i=0; i<${#b64}; i+=4000)); do
 done
 commands+=(
   'base64 -d "$d/bundle.b64" | tar -xzf - -C "$d"'
-  "SEATLY_RELEASE_TAG=$tag SEATLY_DRY_RUN=$mode bash \"\$d/deploy/kubernetes/scripts/prod-node-run.sh\""
 )
-comment="Seatly PROD deploy $revision $tag mode $mode"
+if [[ $rollback == 1 ]]; then
+  commands+=("SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION=$revision SEATLY_DRY_RUN=$mode bash \"\$d/deploy/kubernetes/scripts/prod-node-run.sh\"")
+  comment="Seatly PROD rollback to $revision mode $mode"
+else
+  commands+=("SEATLY_RELEASE_TAG=$tag SEATLY_DRY_RUN=$mode bash \"\$d/deploy/kubernetes/scripts/prod-node-run.sh\"")
+  comment="Seatly PROD deploy $revision $tag mode $mode"
+fi
 jq -n --arg instance "$instance" --arg comment "${comment:0:99}" --args '{
   DocumentName: "AWS-RunShellScript",
   InstanceIds: [$instance],
@@ -50,11 +67,19 @@ jq -n --arg instance "$instance" --arg comment "${comment:0:99}" --args '{
   Parameters: {commands: $ARGS.positional, executionTimeout: ["7200"]}
 }' "${commands[@]}" > "$tmp/params.json"
 
-action=deploy
-if [[ $mode == 1 ]]; then
-  action='dry run'
+if [[ $rollback == 1 ]]; then
+  action='manual rollback'
+  if [[ $mode == 1 ]]; then
+    action='manual rollback dry run'
+  fi
+  printf 'Sending PROD %s to %s to the node over SSM.\n' "$action" "$revision"
+else
+  action=deploy
+  if [[ $mode == 1 ]]; then
+    action='dry run'
+  fi
+  printf 'Sending PROD %s for %s (%s) to the node over SSM.\n' "$action" "$revision" "$tag"
 fi
-printf 'Sending PROD %s for %s (%s) to the node over SSM.\n' "$action" "$revision" "$tag"
 command_id=$(aws ssm send-command --cli-input-json "file://$tmp/params.json" --query Command.CommandId --output text 2>"$tmp/send.err") || fail 'SSM send-command failed.'
 [[ $command_id =~ ^[0-9a-f-]{36}$ ]] || fail 'Invalid command ID from SSM.'
 
@@ -128,24 +153,47 @@ for line in lines:
             ok = True
 sys.exit(0 if ok else 1)
 PY
-marker="$(jq -r '
+markers='^SEATLY-(ROLLED-BACK [a-f0-9]{7,40} v1\.0\.[0-9]+|ROLLBACK-FAILED|ROLLBACK-UNAVAILABLE no saved release)$'
+if [[ $rollback == 1 ]]; then
+  markers='^SEATLY-(MANUAL-ROLLED-BACK [a-f0-9]{7,40} v1\.0\.[0-9]+|ROLLBACK-RESTORED [a-f0-9]{7,40} v1\.0\.[0-9]+|ROLLBACK-FAILED|ROLLBACK-UNAVAILABLE no previous release)$'
+fi
+marker="$(jq -r --arg markers "$markers" '
   .StandardOutputContent | split("\n")
-  | map(select(test("^SEATLY-(ROLLED-BACK [a-f0-9]{7,40} v1\\.0\\.[0-9]+|ROLLBACK-FAILED|ROLLBACK-UNAVAILABLE no saved release)$")))
+  | map(select(test($markers)))
   | last // empty
 ' "$tmp/result.json")"
-case "$marker" in
-  'SEATLY-ROLLED-BACK '*)
-    read -r _ rolled_revision rolled_tag <<< "$marker"
-    printf 'PROD deploy of %s (%s) failed; PROD was rolled back automatically to %s (%s) and the smoke test passed. The build stays red.\n' \
-      "$revision" "$tag" "$rolled_revision" "$rolled_tag" >&2 ;;
-  'SEATLY-ROLLBACK-FAILED')
-    printf 'PROD deploy of %s (%s) failed and the automatic rollback also failed. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
-  'SEATLY-ROLLBACK-UNAVAILABLE no saved release')
-    printf 'PROD deploy of %s (%s) failed and no saved release exists to roll back to. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
-esac
+if [[ $rollback == 1 ]]; then
+  case "$marker" in
+    'SEATLY-ROLLBACK-RESTORED '*)
+      read -r _ restored_revision restored_tag <<< "$marker"
+      printf 'PROD manual rollback to %s failed; PROD was restored to %s (%s) and the smoke test passed. The build stays red.\n' \
+        "$revision" "$restored_revision" "$restored_tag" >&2 ;;
+    'SEATLY-ROLLBACK-FAILED')
+      printf 'PROD manual rollback to %s failed and restoring the live release also failed. PROD needs manual action; see ci-results/prod.\n' "$revision" >&2 ;;
+    'SEATLY-ROLLBACK-UNAVAILABLE no previous release')
+      printf 'PROD manual rollback refused: no previous release is saved on the node; nothing was changed.\n' >&2 ;;
+  esac
+else
+  case "$marker" in
+    'SEATLY-ROLLED-BACK '*)
+      read -r _ rolled_revision rolled_tag <<< "$marker"
+      printf 'PROD deploy of %s (%s) failed; PROD was rolled back automatically to %s (%s) and the smoke test passed. The build stays red.\n' \
+        "$revision" "$tag" "$rolled_revision" "$rolled_tag" >&2 ;;
+    'SEATLY-ROLLBACK-FAILED')
+      printf 'PROD deploy of %s (%s) failed and the automatic rollback also failed. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
+    'SEATLY-ROLLBACK-UNAVAILABLE no saved release')
+      printf 'PROD deploy of %s (%s) failed and no saved release exists to roll back to. PROD needs manual action; see ci-results/prod.\n' "$revision" "$tag" >&2 ;;
+  esac
+fi
 [[ $status == Success ]] || fail "SSM command ended with status $status."
 [[ $filter_failed == 0 ]] || fail 'Node output was incomplete (missing SEATLY-NODE-RUN-OK).'
-if [[ $mode == 1 ]]; then
+if [[ $rollback == 1 && $mode == 1 ]]; then
+  printf 'PROD manual rollback dry run over SSM passed for %s: nothing was changed; the smoke made one synthetic booking on the live release.\n' "$revision"
+elif [[ $rollback == 1 ]]; then
+  [[ $marker == "SEATLY-MANUAL-ROLLED-BACK $revision "* ]] ||
+    fail 'Node output was incomplete (missing SEATLY-MANUAL-ROLLED-BACK).'
+  printf 'PROD manual rollback over SSM passed: PROD now runs %s (%s).\n' "$revision" "${marker##* }"
+elif [[ $mode == 1 ]]; then
   printf 'PROD dry run over SSM passed for %s: cluster objects unchanged; the smoke made one synthetic booking on the live release.\n' "$revision"
 else
   printf 'PROD deploy over SSM passed for %s (%s).\n' "$revision" "$tag"

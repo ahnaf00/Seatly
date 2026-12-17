@@ -6,8 +6,8 @@ pipeline {
         timeout(time: 150, unit: 'MINUTES')
     }
     parameters {
-        choice(name: 'PROD_MODE', choices: ['off', 'dry-run', 'deploy'], description: 'off: DEV only (polled builds). dry-run: real ECR copy and release record, then a server-side dry run on PROD plus one synthetic booking on the live release. deploy: deploy the tagged release to PROD.')
-        string(name: 'PROD_RELEASE_TAG', defaultValue: '', trim: true, description: 'v1.0.<n> tag on this commit. Required for deploy, optional for dry-run.')
+        choice(name: 'PROD_MODE', choices: ['off', 'dry-run', 'deploy', 'rollback-dry-run', 'rollback'], description: 'off: DEV only (polled builds). dry-run: real ECR copy and release record, then a server-side dry run on PROD plus one synthetic booking on the live release. deploy: deploy the tagged release to PROD. rollback-dry-run: check the manual rollback to the previous release saved on the PROD node, without changing PROD. rollback: manual rollback, re-apply the previous release saved on the PROD node (#660613).')
+        string(name: 'PROD_RELEASE_TAG', defaultValue: '', trim: true, description: 'v1.0.<n> tag on this commit. Required for deploy, optional for dry-run, must be empty for rollback-dry-run and rollback.')
     }
     stages {
         stage('Checkout') {
@@ -26,6 +26,7 @@ pipeline {
             }
         }
         stage('Tests') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps {
                 sh 'bash infra/vagrant/jenkins/test.sh'
                 sh 'for suite in event-service booking-service payment-service ticket-worker seatly-web; do test -s "ci-results/tests/$suite.xml" || exit 1; done'
@@ -40,13 +41,16 @@ pipeline {
             }
         }
         stage('Build once') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps { sh 'bash deploy/kubernetes/scripts/dev-build-push.sh build' }
         }
         stage('Trivy gate') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps { sh 'python3 infra/vagrant/jenkins/scan.py' }
             post { always { archiveArtifacts artifacts: 'ci-results/trivy/*,infra/vagrant/jenkins/triage.json' } }
         }
         stage('Publish and preserve manifests') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps {
                 script {
                     if (env.JOB_NAME != 'seatly-dev') error('Gate demonstration jobs cannot publish')
@@ -56,6 +60,7 @@ pipeline {
             }
         }
         stage('DEV deploy') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps {
                 withCredentials([string(credentialsId: 'seatly-deploy', variable: 'SEATLY_TOKEN')]) {
                     sh 'bash infra/vagrant/jenkins/with-kube.sh bash deploy/kubernetes/scripts/dev-deploy.sh pipeline'
@@ -63,6 +68,7 @@ pipeline {
             }
         }
         stage('DEV smoke and digest trace') {
+            when { expression { !(params.PROD_MODE in ['rollback-dry-run', 'rollback']) } }
             steps {
                 withCredentials([string(credentialsId: 'seatly-deploy', variable: 'SEATLY_TOKEN')]) {
                     sh 'bash infra/vagrant/jenkins/with-kube.sh python3 infra/vagrant/jenkins/smoke.py'
@@ -130,6 +136,43 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'seatly-aws-ci', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY'), string(credentialsId: 'seatly-prod-instance', variable: 'SEATLY_PROD_INSTANCE')]) {
                     withEnv(["SEATLY_DRY_RUN=${params.PROD_MODE == 'dry-run' ? '1' : '0'}", "SEATLY_RELEASE_TAG=${params.PROD_RELEASE_TAG ?: ''}"]) {
+                        sh 'bash deploy/kubernetes/scripts/prod-deploy-ssm.sh'
+                    }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'ci-results/prod/*', allowEmptyArchive: true
+                }
+            }
+        }
+        stage('PROD rollback preflight') {
+            when { expression { params.PROD_MODE in ['rollback-dry-run', 'rollback'] } }
+            steps {
+                sh '''
+                    if [ -n "$PROD_RELEASE_TAG" ]; then
+                        echo 'The manual rollback takes no PROD_RELEASE_TAG; leave it empty.' >&2
+                        exit 1
+                    fi
+                    echo "PROD mode $PROD_MODE: re-apply the previous release saved on the PROD node"
+                '''
+            }
+        }
+        stage('PROD rollback approval') {
+            when { expression { params.PROD_MODE in ['rollback-dry-run', 'rollback'] } }
+            steps {
+                script {
+                    timeout(time: 30, unit: 'MINUTES') {
+                        env.SEATLY_CONFIRM_REVISION = input(message: "Approve PROD ${params.PROD_MODE} to the previous release?", ok: 'Approve', parameters: [string(name: 'CONFIRM_REVISION', defaultValue: '', trim: true, description: 'Type the revision to roll back to: the previous release revision saved on the PROD node.')])
+                    }
+                }
+            }
+        }
+        stage('PROD manual rollback over SSM') {
+            when { expression { params.PROD_MODE in ['rollback-dry-run', 'rollback'] } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'seatly-aws-ci', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY'), string(credentialsId: 'seatly-prod-instance', variable: 'SEATLY_PROD_INSTANCE')]) {
+                    withEnv(['SEATLY_ROLLBACK=1', "SEATLY_DRY_RUN=${params.PROD_MODE == 'rollback-dry-run' ? '1' : '0'}"]) {
                         sh 'bash deploy/kubernetes/scripts/prod-deploy-ssm.sh'
                     }
                 }

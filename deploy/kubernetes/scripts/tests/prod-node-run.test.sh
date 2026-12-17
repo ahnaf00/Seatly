@@ -41,7 +41,7 @@ clear_run() {
       render/app.json render/kustomization.yaml report evidence.out; do
     rm -f -- "$run/$file" || true
   done
-  for file in deploy-1.txt rollback-2.txt smoke-1.log smoke-2.log x-full.txt y-over.txt z-last.txt; do
+  for file in deploy-1.txt rollback-1.txt rollback-2.txt smoke-1.log smoke-2.log x-full.txt y-over.txt z-last.txt; do
     rm -f -- "$results/$file" || true
   done
   remove_dirs "$run/bin" "$run/render" "$run" "$results" "$root/ci-results"
@@ -109,6 +109,7 @@ if [[ -v SEATLY_ROLLBACK_DIR ]]; then
   rollback=set
   kind=rollback
   rc="${FAKE_ROLLBACK_FAIL:-0}"
+  if [[ "${FAKE_ROLLBACK_FAIL_SLOT:-}" == "${SEATLY_ROLLBACK_DIR##*/}" ]]; then rc=1; fi
 fi
 printf 'apply dry=%s render=%s rollback=%s tag=%s\n' "$SEATLY_DRY_RUN" "$render" "$rollback" \
   "${SEATLY_RELEASE_TAG:-none}" >> "$FAKE_CALLS"
@@ -332,6 +333,118 @@ for test_store in "$scratch/bad-parent/releases" "$scratch/bad-parent"; do
   [[ ! -s "$calls" ]]
   if grep -Fq 'FAKE-TOKEN-SECRET' "$out"; then fail; fi
 done
+pass
+
+unset test_store
+
+name='p - manual rollback refuses a revision that is not the previous release'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev3"
+failed
+line "Previous release: $rev1 (v1.0.5)."
+line "The approved revision $rev3 is not the previous release; nothing was changed."
+[[ ! -s "$calls" ]]
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+name='q - manual rollback input validation'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=2 SEATLY_ROLLBACK_REVISION="$rev1"
+failed
+line 'SEATLY_ROLLBACK must be 0 or 1.'
+[[ ! -s "$calls" ]]
+run_node 0 v1.0.7 "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1"
+failed
+line 'The manual rollback takes no SEATLY_RELEASE_TAG.'
+[[ ! -s "$calls" ]]
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION=XYZ
+failed
+line 'Invalid SEATLY_ROLLBACK_REVISION.'
+[[ ! -s "$calls" ]]
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+manual='apply dry=0 render=unset rollback=set tag=v1.0.6'
+restore='apply dry=0 render=unset rollback=set tag=v1.0.5'
+name='r - manual rollback dry run changes nothing'
+run_node 1 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1"
+ok
+expect_calls token 'apply dry=1 render=unset rollback=set tag=v1.0.6' "slot previous $rev1" smoke
+line "PROD manual rollback dry run passed for $rev1 (v1.0.5): nothing was changed."
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+name='s - failed manual rollback apply restores the current release'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1" FAKE_ROLLBACK_FAIL_SLOT=previous
+failed
+line 'The manual rollback apply failed on the node.'
+line "SEATLY-ROLLBACK-RESTORED $rev2 v1.0.6"
+expect_calls token "$manual" "slot previous $rev1" token "$restore" "slot current $rev2" smoke
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+name='t - failed manual rollback smoke restores the current release'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1" FAKE_SMOKE=fail,ok
+failed
+line 'PROD synthetic booking failed during the manual rollback.'
+line "SEATLY-ROLLBACK-RESTORED $rev2 v1.0.6"
+expect_calls token "$manual" "slot previous $rev1" smoke token "$restore" "slot current $rev2" smoke
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+name='u - failed manual rollback and failed restore'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1" FAKE_ROLLBACK_FAIL=1
+failed
+line 'SEATLY-ROLLBACK-FAILED'
+expect_calls token "$manual" "slot previous $rev1" token "$restore" "slot current $rev2"
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1" FAKE_SMOKE=fail,fail
+failed
+line 'SEATLY-ROLLBACK-FAILED'
+[[ "$(snapshot)" == "$saved" ]]
+pass
+
+name='v - store update failure after a manual rollback fails the run'
+mkdir -- "$store/candidate"
+: > "$store/candidate/.unexpected"
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1"
+failed
+line 'PROD was rolled back but the release store could not be updated; do not deploy until it is fixed.'
+expect_calls token "$manual" "slot previous $rev1" smoke
+check_slot current "$rev2" v1.0.6
+check_slot previous "$rev1" v1.0.5
+rm -f -- "$store/candidate/.unexpected"
+rmdir -- "$store/candidate"
+pass
+
+name='w - manual rollback makes the previous release current'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1"
+ok
+line "SEATLY-MANUAL-ROLLED-BACK $rev1 v1.0.5"
+line 'SEATLY-FILE-BEGIN rollback-1.txt'
+expect_calls token "$manual" "slot previous $rev1" smoke
+check_slot current "$rev1" v1.0.5
+[[ ! -e "$store/previous" && ! -e "$store/candidate" ]]
+pass
+
+name='x - a second manual rollback is unavailable'
+run_node 0 '' "$rev3" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1"
+failed
+line 'SEATLY-ROLLBACK-UNAVAILABLE no previous release'
+[[ ! -s "$calls" ]]
+check_slot current "$rev1" v1.0.5
+pass
+
+name='z - manual rollback refused while another PROD run holds the lock'
+exec 8>>"$scratch/var/deploy.lock"
+flock -n 8
+run_node 0 '' "$rev1" SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION="$rev1" 8>&-
+exec 8>&-
+failed
+line 'Another PROD run is in progress on this node.'
+[[ ! -s "$calls" ]]
+check_slot current "$rev1" v1.0.5
+pass
+
+name='y - token secrecy in manual rollback runs'
+if grep -Fq 'FAKE-TOKEN-SECRET' "${outputs[@]}"; then fail; fi
 pass
 
 printf 'All prod-node-run tests passed.\n'

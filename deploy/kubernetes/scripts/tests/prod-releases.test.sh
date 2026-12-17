@@ -201,4 +201,39 @@ if [[ -L "$scratch/link" ]]; then
   pass
 fi
 
+name='restore the previous release byte for byte'
+release_discard candidate
+release_discard current
+release_discard previous
+release_stage "$rev1" "$tag1" "$scratch/app1" "$kust"
+release_promote
+release_stage "$rev2" "$tag2" "$scratch/app2" "$kust"
+release_promote
+release_restore_previous
+[[ "$(release_info current)" == "$rev1 $tag1" ]]
+cmp -s -- "$scratch/app1" "$(release_file current app.json)" || fail
+[[ ! -e "$store/previous" && ! -e "$store/candidate" ]] || fail
+pass
+
+name='restore refuses without a previous release'
+returns_one release_restore_previous
+[[ "$(release_info current)" == "$rev1 $tag1" ]]
+release_discard current
+returns_one release_restore_previous
+[[ ! -e "$store/current" && ! -e "$store/previous" ]] || fail
+pass
+
+name='restore refuses an incomplete previous release and changes nothing'
+release_stage "$rev1" "$tag1" "$scratch/app1" "$kust"
+release_promote
+release_stage "$rev3" "$tag3" "$scratch/app3" "$kust"
+release_promote
+rm -f -- "$store/previous/tag"
+returns_one release_restore_previous
+[[ "$(release_info current)" == "$rev3 $tag3" ]]
+[[ -f "$store/previous/revision" && ! -e "$store/previous/tag" ]] || fail
+printf '%s\n' "$tag1" > "$store/previous/tag"
+[[ "$(release_info previous)" == "$rev1 $tag1" ]]
+pass
+
 printf 'All prod-releases tests passed.\n'

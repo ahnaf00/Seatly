@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by prod-node-run.sh to keep the last good PROD release for automatic rollback (#660611).
+# Sourced by prod-node-run.sh to keep the last good PROD release for automatic rollback (#660611) and the manual rollback job (#660613).
 
 _release_error() {
   printf '%s\n' "$1" >&2
@@ -155,4 +155,35 @@ release_promote() {
       _release_error 'Could not promote the candidate release.'
     fi
   fi
+}
+
+# Manual rollback (#660613): previous becomes current; the release rolled back from is discarded.
+release_restore_previous() {
+  local store="${SEATLY_RELEASES_DIR:-/var/lib/seatly/releases}"
+  if ! release_has current; then
+    _release_error 'No current release is saved.'
+    return 1
+  fi
+  if ! release_has previous; then
+    _release_error 'No previous release to restore.'
+    return 1
+  fi
+  if ! _release_slot_safe "$store/current" || ! _release_slot_safe "$store/previous" ||
+    ! _release_slot_safe "$store/candidate"; then
+    _release_error 'Unsafe release slot.'
+    return 1
+  fi
+  release_discard candidate || return 1
+  mv -T -- "$store/current" "$store/candidate" 2>/dev/null ||
+    { _release_error 'Could not set aside the current release.'; return 1; }
+  if ! mv -T -- "$store/previous" "$store/current" 2>/dev/null; then
+    if mv -T -- "$store/candidate" "$store/current" 2>/dev/null; then
+      _release_error 'Could not restore the previous release.'
+    else
+      _release_error 'Restore failed and the current release remains in candidate.'
+    fi
+    return 1
+  fi
+  release_discard candidate || true
+  return 0
 }
