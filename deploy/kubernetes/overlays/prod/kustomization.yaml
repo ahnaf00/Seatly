@@ -5,6 +5,22 @@ resources:
   - "../../base"
 components:
   - release
+# Deliberately failing release for #660613, acceptance re-run (v1.0.9). The
+# seatly-web readiness check points at a path that does not exist, so the new
+# pod never becomes Ready on PROD, the v1.0.8 pod keeps serving, and the node
+# rolls back automatically to v1.0.8. The next release removes this patch.
+# DEV is unchanged.
+patches:
+  - target:
+      kind: Deployment
+      name: seatly-web
+    patch: |-
+      - op: test
+        path: /spec/template/spec/containers/0/name
+        value: seatly-web
+      - op: replace
+        path: /spec/template/spec/containers/0/readinessProbe/httpGet/path
+        value: /not-ready-660613
 labels:
   - pairs:
       app.kubernetes.io/part-of: seatly
