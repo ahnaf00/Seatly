@@ -67,6 +67,6 @@ The CSV adds release evidence between the one-minute Blackbox probes (#660613).
 
 - Targets, dashboards and access limits: Redmine #660615. Alert firing and resolution by email: Redmine #660616.
 - The PROD probe does not verify the certificate, because PROD serves Traefik's self-signed default certificate. It still fails if the answer is not HTTPS. The Kubernetes API certificate is always verified.
-- The Redis exporter reaches PROD Redis only from release v1.0.7, which grants the `probe` user `+info`.
+- The Redis exporter reaches PROD Redis only from release v1.0.8, which grants the `probe` user `+info`.
 - The PROD bootstrap path is proved at the rebuild #660626. The running node ignores user-data changes.
 - The SLI report, the live tunnel-loss test and the runbook entries are #660617.
