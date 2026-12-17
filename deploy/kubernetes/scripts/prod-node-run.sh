@@ -5,6 +5,7 @@ umask 077
 
 # Runs on the PROD node through SSM Run Command (#660605); prod-deploy-ssm.sh sends it.
 # Deploy saves the last good release and rolls back to it automatically on failure.
+# SEATLY_ROLLBACK=1 is the manual rollback job (#660613): it re-applies the previous release.
 apply_ok_limit=4000
 apply_fail_limit=6000
 rollback_limit=4000
@@ -20,8 +21,16 @@ cd "$root"
 mode="${SEATLY_DRY_RUN:-0}"
 tag="${SEATLY_RELEASE_TAG:-}"
 [[ "$mode" == 0 || "$mode" == 1 ]] || fail 'SEATLY_DRY_RUN must be 0 or 1.'
-[[ "$tag" =~ ^(v1\.0\.[0-9]+|dry-run)$ ]] || fail 'Invalid SEATLY_RELEASE_TAG.'
-[[ "$tag" != dry-run || "$mode" == 1 ]] || fail 'The dry-run tag requires SEATLY_DRY_RUN=1.'
+rollback="${SEATLY_ROLLBACK:-0}"
+[[ "$rollback" == 0 || "$rollback" == 1 ]] || fail 'SEATLY_ROLLBACK must be 0 or 1.'
+if [[ "$rollback" == 1 ]]; then
+  [[ -z "$tag" ]] || fail 'The manual rollback takes no SEATLY_RELEASE_TAG.'
+  target="${SEATLY_ROLLBACK_REVISION:-}"
+  [[ "$target" =~ ^[a-f0-9]{7,40}$ ]] || fail 'Invalid SEATLY_ROLLBACK_REVISION.'
+else
+  [[ "$tag" =~ ^(v1\.0\.[0-9]+|dry-run)$ ]] || fail 'Invalid SEATLY_RELEASE_TAG.'
+  [[ "$tag" != dry-run || "$mode" == 1 ]] || fail 'The dry-run tag requires SEATLY_DRY_RUN=1.'
+fi
 source "$root/deploy/kubernetes/scripts/prod-releases.sh"
 
 store="${SEATLY_RELEASES_DIR:-/var/lib/seatly/releases}"
@@ -33,7 +42,7 @@ mkdir -p -- "$parent" || fail "$store_error"
 exec 9>>"$lock" || fail 'Could not open the PROD deploy lock.'
 flock -n 9 || fail 'Another PROD run is in progress on this node.'
 
-if [[ "$mode" == 0 ]]; then
+if [[ "$mode" == 0 && "$rollback" == 0 ]]; then
   release_store_init || fail "$store_error"
   revision="$(sed -n 's/\r$//;s/^APP_REVISION=//p' "$root/deploy/kubernetes/overlays/prod/release/revision.env")" &&
     [[ "$revision" =~ ^[a-f0-9]{7,40}$ ]] || fail 'Invalid APP_REVISION in the PROD release.'
@@ -156,6 +165,61 @@ run_release() {
   printf 'SEATLY-ROLLBACK-FAILED\n'
 }
 
+run_manual_rollback() {
+  local info cur_rev cur_tag prev_rev prev_tag applied=0 restored=0
+  if ! release_has current || ! release_has previous; then
+    printf 'SEATLY-ROLLBACK-UNAVAILABLE no previous release\n'
+    failure='No previous release is saved on the node; nothing was changed.'
+    return
+  fi
+  info="$(release_info current)"
+  read -r cur_rev cur_tag <<< "$info"
+  info="$(release_info previous)"
+  read -r prev_rev prev_tag <<< "$info"
+  printf 'Current release: %s (%s).\n' "$cur_rev" "$cur_tag"
+  printf 'Previous release: %s (%s).\n' "$prev_rev" "$prev_tag"
+  if [[ "$target" != "$prev_rev" ]]; then
+    failure="The approved revision $target is not the previous release; nothing was changed."
+    return
+  fi
+  if ! write_kubeconfig; then
+    failure='Could not write the seatly-deployer kubeconfig.'
+    return
+  fi
+  tag="$cur_tag"
+  SEATLY_ROLLBACK_DIR="$store/previous" apply_release > "$run/apply.log" 2>&1 && applied=1
+  if [[ "$applied" == 1 ]]; then
+    show_apply_log "$run/apply.log" "$apply_ok_limit"
+    if smoke "$run/smoke.out"; then
+      if [[ "$mode" == 1 ]]; then
+        printf 'PROD manual rollback dry run passed for %s (%s): nothing was changed.\n' "$prev_rev" "$prev_tag"
+      elif release_restore_previous; then
+        printf 'SEATLY-MANUAL-ROLLED-BACK %s %s\n' "$prev_rev" "$prev_tag"
+      else
+        failure='PROD was rolled back but the release store could not be updated; do not deploy until it is fixed.'
+      fi
+      return
+    fi
+    failure='PROD synthetic booking failed during the manual rollback.'
+  else
+    show_apply_log "$run/apply.log" "$apply_fail_limit"
+    failure='The manual rollback apply failed on the node.'
+  fi
+  [[ "$mode" == 0 ]] || return 0
+  printf 'Manual rollback to %s (%s) failed; restoring %s (%s).\n' \
+    "$prev_rev" "$prev_tag" "$cur_rev" "$cur_tag"
+  tag="$prev_tag"
+  if write_kubeconfig; then
+    SEATLY_ROLLBACK_DIR="$store/current" apply_release > "$run/rollback.log" 2>&1 && restored=1
+    show_apply_log "$run/rollback.log" "$rollback_limit"
+    if [[ "$restored" == 1 ]] && smoke "$run/smoke-rollback.out"; then
+      printf 'SEATLY-ROLLBACK-RESTORED %s %s\n' "$cur_rev" "$cur_tag"
+      return
+    fi
+  fi
+  printf 'SEATLY-ROLLBACK-FAILED\n'
+}
+
 emit_evidence() {
   local LC_ALL=C f name bytes encoded remaining="$evidence_limit"
   shopt -s nullglob dotglob
@@ -178,9 +242,13 @@ emit_evidence() {
   return 0
 }
 
-if [[ "$mode" == 0 ]]; then mkdir -- "$run/render"; fi
+if [[ "$mode" == 0 && "$rollback" == 0 ]]; then mkdir -- "$run/render"; fi
 failure=''
-run_release > "$run/report"
+if [[ "$rollback" == 1 ]]; then
+  run_manual_rollback > "$run/report"
+else
+  run_release > "$run/report"
+fi
 emit_evidence > "$run/evidence.out" || fail 'Invalid evidence filename.'
 evidence_bytes="$(wc -c < "$run/evidence.out")"
 final_line="${failure:-SEATLY-NODE-RUN-OK}"

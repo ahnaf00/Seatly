@@ -39,7 +39,7 @@ cleanup() {
   for file in "${copied[@]}" prod-gate.sh prod-instance.sh; do
     rm -f -- "$scripts/$file" || true
   done
-  for file in "$bin/git" "$bin/aws" "$bin/sleep" "$scratch/aws.log" "$scratch/params.json" \
+  for file in "$bin/git" "$bin/aws" "$bin/sleep" "$scratch/aws.log" "$scratch/gate.log" "$scratch/params.json" \
       "$node_out" "$out" "$err" "$scripts/__pycache__/x.pyc" "$k8s/base/kustomization.yaml" \
       "$overlay/kustomization.yaml" "$overlay/NOTES.md" "$overlay/release/revision.env"; do
     rm -f -- "$file" || true
@@ -62,6 +62,7 @@ printf 'excluded\n' > "$overlay/NOTES.md"
 printf 'excluded\n' > "$scripts/__pycache__/x.pyc"
 cat > "$scripts/prod-gate.sh" <<'SH'
 prod_gate() {
+  printf 'gate\n' >> "$HOME/gate.log"
   revision=abcdef1234567
   tag="${SEATLY_RELEASE_TAG:-dry-run}"
   mode="$SEATLY_DRY_RUN"
@@ -116,6 +117,32 @@ run_deploy() {
       FAKE_STDOUT="$node_out" FAKE_RESULT_FAIL="$result_fail" bash deploy/kubernetes/scripts/prod-deploy-ssm.sh
   ) > "$out" 2> "$err" || rc="$?"
 }
+run_rollback() {
+  local status="$1" dry="$2" confirm="$3" rollback="${4:-1}"
+  clear_evidence
+  rm -f -- "$scratch/gate.log" "$scratch/aws.log" "$scratch/params.json"
+  rc=0
+  (
+    cd "$root" || exit 1
+    env -i PATH="$bin:$PATH" HOME="$scratch" SEATLY_ROLLBACK="$rollback" SEATLY_DRY_RUN="$dry" \
+      SEATLY_CONFIRM_REVISION="$confirm" FAKE_ROOT="$root" FAKE_STATUS="$status" \
+      FAKE_STDOUT="$node_out" FAKE_RESULT_FAIL=0 bash deploy/kubernetes/scripts/prod-deploy-ssm.sh
+  ) > "$out" 2> "$err" || rc="$?"
+}
+check_request() {
+  python3 - "$scratch/params.json" "$1" "$2" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+request = json.loads(Path(sys.argv[1]).read_text())
+commands = request["Parameters"]["commands"]
+assert commands[-1] == sys.argv[2], commands[-1]
+assert request["Comment"] == sys.argv[3], request["Comment"]
+assert not any("SEATLY_RELEASE_TAG" in command for command in commands)
+PY
+}
+no_aws_call() { [[ ! -e "$scratch/aws.log" && ! -e "$scratch/params.json" && ! -e "$scratch/gate.log" ]]; }
 write_evidence() {
   printf 'SEATLY-FILE-BEGIN evidence-a.txt\n'
   printf 'sample evidence\n' | base64
@@ -215,6 +242,118 @@ run_deploy Success 0 v1.0.5 1
 [[ "$rc" != 0 ]]
 grep -Fxq 'Could not read the SSM command result.' "$err"
 if grep -Fq 'SECRET-AWS-ERROR' "$out" "$err"; then fail; fi
+pass
+
+name='j - manual rollback skips the gate and sends the rollback command'
+write_evidence > "$node_out"
+printf '%s\n' 'SEATLY-MANUAL-ROLLED-BACK 1234567 v1.0.4' 'SEATLY-NODE-RUN-OK' >> "$node_out"
+run_rollback Success 0 1234567
+[[ "$rc" == 0 ]]
+[[ ! -e "$scratch/gate.log" ]]
+check_request 'SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION=1234567 SEATLY_DRY_RUN=0 bash "$d/deploy/kubernetes/scripts/prod-node-run.sh"' \
+  'Seatly PROD rollback to 1234567 mode 0'
+grep -Fxq 'Sending PROD manual rollback to 1234567 to the node over SSM.' "$out"
+grep -Fxq 'PROD manual rollback over SSM passed: PROD now runs 1234567 (v1.0.4).' "$out"
+check_evidence
+pass
+
+name='k - manual rollback dry run'
+printf 'SEATLY-NODE-RUN-OK\n' > "$node_out"
+run_rollback Success 1 1234567
+[[ "$rc" == 0 ]]
+[[ ! -e "$scratch/gate.log" ]]
+check_request 'SEATLY_ROLLBACK=1 SEATLY_ROLLBACK_REVISION=1234567 SEATLY_DRY_RUN=1 bash "$d/deploy/kubernetes/scripts/prod-node-run.sh"' \
+  'Seatly PROD rollback to 1234567 mode 1'
+grep -Fxq 'PROD manual rollback dry run over SSM passed for 1234567: nothing was changed; the smoke made one synthetic booking on the live release.' "$out"
+pass
+
+name='l - manual rollback success needs the matching marker'
+printf 'SEATLY-NODE-RUN-OK\n' > "$node_out"
+run_rollback Success 0 1234567
+[[ "$rc" != 0 ]]
+grep -Fxq 'Node output was incomplete (missing SEATLY-MANUAL-ROLLED-BACK).' "$err"
+if grep -Fq 'over SSM passed' "$out"; then fail; fi
+printf '%s\n' 'SEATLY-MANUAL-ROLLED-BACK 7654321 v1.0.4' 'SEATLY-NODE-RUN-OK' > "$node_out"
+run_rollback Success 0 1234567
+[[ "$rc" != 0 ]]
+grep -Fxq 'Node output was incomplete (missing SEATLY-MANUAL-ROLLED-BACK).' "$err"
+pass
+
+name='m - failed manual rollback restored the live release'
+write_evidence > "$node_out"
+printf '%s\n' 'SEATLY-ROLLBACK-RESTORED abcdef1234567 v1.0.5' 'The manual rollback apply failed on the node.' >> "$node_out"
+run_rollback Failed 0 1234567
+[[ "$rc" != 0 ]]
+grep -Fxq 'PROD manual rollback to 1234567 failed; PROD was restored to abcdef1234567 (v1.0.5) and the smoke test passed. The build stays red.' "$err"
+check_evidence
+if grep -Fq 'over SSM passed' "$out"; then fail; fi
+pass
+
+name='n - failed manual rollback and failed restore'
+printf '%s\n' 'SEATLY-ROLLBACK-RESTORED abcdef1234567 v1.0.5' 'SEATLY-ROLLBACK-FAILED' > "$node_out"
+run_rollback Failed 0 1234567
+[[ "$rc" != 0 ]]
+grep -Fxq 'PROD manual rollback to 1234567 failed and restoring the live release also failed. PROD needs manual action; see ci-results/prod.' "$err"
+if grep -Fq 'was restored to' "$err"; then fail; fi
+pass
+
+name='o - manual rollback without a previous release'
+printf 'SEATLY-ROLLBACK-UNAVAILABLE no previous release\n' > "$node_out"
+run_rollback Failed 0 1234567
+[[ "$rc" != 0 ]]
+grep -Fxq 'PROD manual rollback refused: no previous release is saved on the node; nothing was changed.' "$err"
+pass
+
+name='p - markers are read only in their own mode'
+printf 'SEATLY-ROLLED-BACK 1234567 v1.0.4\n' > "$node_out"
+run_rollback Failed 0 1234567
+no_rollback_message
+printf 'SEATLY-ROLLBACK-UNAVAILABLE no saved release\n' > "$node_out"
+run_rollback Failed 0 1234567
+no_rollback_message
+for marker in 'SEATLY-ROLLBACK-RESTORED 1234567 v1.0.4' 'SEATLY-ROLLBACK-UNAVAILABLE no previous release' \
+    'SEATLY-MANUAL-ROLLED-BACK 1234567 v1.0.4'; do
+  printf '%s\n' "$marker" > "$node_out"
+  run_deploy Failed
+  no_rollback_message
+done
+pass
+
+name='q - invalid manual rollback input is refused before any AWS call'
+printf 'SEATLY-NODE-RUN-OK\n' > "$node_out"
+for confirm in '' ABCDEF1 abc123 'abc1234 x' 'abc1234;id' "$(printf 'a%.0s' {1..41})"; do
+  run_rollback Success 0 "$confirm"
+  [[ "$rc" != 0 ]]
+  cmp -- "$err" <(printf 'Set SEATLY_CONFIRM_REVISION to the previous release revision to approve the rollback.\n')
+  no_aws_call
+done
+run_rollback Success 0 1234567 2
+[[ "$rc" != 0 ]]
+cmp -- "$err" <(printf 'SEATLY_ROLLBACK must be 0 or 1.\n')
+no_aws_call
+run_rollback Success 2 1234567
+[[ "$rc" != 0 ]]
+cmp -- "$err" <(printf 'SEATLY_DRY_RUN must be 0 or 1.\n')
+no_aws_call
+pass
+
+name='r - deploy mode still uses the gate and the deploy command'
+printf 'SEATLY-NODE-RUN-OK\n' > "$node_out"
+rm -f -- "$scratch/gate.log"
+run_deploy Success
+[[ "$rc" == 0 ]]
+[[ "$(< "$scratch/gate.log")" == gate ]]
+python3 - "$scratch/params.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+request = json.loads(Path(sys.argv[1]).read_text())
+assert request["Parameters"]["commands"][-1] == 'SEATLY_RELEASE_TAG=v1.0.5 SEATLY_DRY_RUN=0 bash "$d/deploy/kubernetes/scripts/prod-node-run.sh"'
+assert request["Comment"] == "Seatly PROD deploy abcdef1234567 v1.0.5 mode 0"
+assert not any("SEATLY_ROLLBACK" in command for command in request["Parameters"]["commands"])
+PY
+grep -Fxq 'Sending PROD deploy for abcdef1234567 (v1.0.5) to the node over SSM.' "$out"
 pass
 
 printf 'All prod-deploy-ssm tests passed.\n'
