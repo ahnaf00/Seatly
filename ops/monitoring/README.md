@@ -56,6 +56,13 @@ Rules are in `prometheus/rules/seatly.yml`, with unit tests in `prometheus/tests
 
 Alertmanager (`alertmanager/alertmanager.yml`) sends firing and resolved messages by email through the SNS topic `trainee-30248-seatly-sns-alerts`, signed with SigV4: there is no SMTP server and no mailbox password. The topic ARN and the publish-only access key are read from the ignored `infra/vagrant/.monitoring/alerts/`. Alerts are grouped by `alertname`, `env` and `service` (wait 30 s, interval 5 min, repeat 4 h). PROD alerts are sent only Monday to Friday 09:10–17:55 Dhaka (03:10–11:55 UTC) and never on 16 or 25 December, because PROD is stopped outside those hours. DEV alerts are never muted. While `SeatlyProdTunnelDown` fires, the single PROD `SeatlyTargetDown` and `SeatlyUnavailable` alerts are held back.
 
+## Release probe
+
+`release-probe.sh` checks `/` and `/api/events` every 2 s by default and writes one CSV row per check. Ctrl+C prints and saves a summary.
+Run it in the DEV VM with `bash /seatly/ops/monitoring/release-probe.sh prod <file.csv>`.
+For PROD, keep `prod-tunnel.sh` running. The probe reads the address from the Blackbox hosts file and never prints it.
+The CSV adds release evidence between the one-minute Blackbox probes (#660613).
+
 ## Evidence and limits
 
 - Targets, dashboards and access limits: Redmine #660615. Alert firing and resolution by email: Redmine #660616.
