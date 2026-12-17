@@ -52,6 +52,11 @@ spec:
               containerPort: 8080
             - name: management
               containerPort: 8081
+          # Keep serving for 10 s after leaving the Service endpoints (#660613).
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           readinessProbe:
             httpGet:
               path: /ready
