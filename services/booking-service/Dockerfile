@@ -4,7 +4,8 @@ FROM php:8.3-fpm-alpine AS php-base
 # PHPIZE_DEPS is a space-separated list supplied by the PHP base image.
 # pcntl lets the relay finish its current row on SIGTERM.
 # hadolint ignore=DL3018,SC2086
-RUN apk add --no-cache libpq \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache libpq \
     && apk add --no-cache --virtual .php-build-deps $PHPIZE_DEPS libpq-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache pcntl \
     && pecl install apcu \
