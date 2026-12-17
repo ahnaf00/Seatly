@@ -1,10 +1,10 @@
 # Monitoring
 
-**Version 1.0 · 15 December 2026** · #660615 (stack) and #660616 (alerts).
+**Version 1.1 · 17 December 2026** · #660615 (stack), #660616 (alerts) and #660617 (availability report).
 
 **Purpose:** Measure customer-facing availability of DEV and PROD and alert the operator by email when a probe, a target or the PROD path fails.
 
-**Requirements:** PLT-MH5-01, PLT-MH5-02, PLT-MH5-03 and PLT-MH5-06. PLT-MH5-04 (CloudWatch) is in `infra/terraform/prod`. PLT-MH5-05 (measured SLI) is #660617.
+**Requirements:** PLT-MH5-01, PLT-MH5-02, PLT-MH5-03, PLT-MH5-05 and PLT-MH5-06. PLT-MH5-04 (CloudWatch) is in `infra/terraform/prod`.
 
 ## Where it runs
 
@@ -63,10 +63,17 @@ Run it in the DEV VM with `bash /seatly/ops/monitoring/release-probe.sh prod <fi
 For PROD, keep `prod-tunnel.sh` running. The probe reads the address from the Blackbox hosts file and never prints it.
 The CSV adds release evidence between the one-minute Blackbox probes (#660613).
 
+## Availability report
+
+`sli-report.sh` reports the availability SLI against the 99 % SLO for one day or a range of up to 15 days. It counts the scheduled one-minute probes of `/` and `/api/events` in the service window (Monday to Friday, 09:10–17:55 Dhaka, not on 16 or 25 December), with the numerator, the denominator, missing samples, failed probes and the alerts that fired.
+Run it in the DEV VM after the window has closed, with `bash /seatly/ops/monitoring/sli-report.sh prod <YYYY-MM-DD>[..YYYY-MM-DD] [report.txt]`.
+The definition and the procedure for gaps are in the runbook, `docs/06-runbook.md`.
+
 ## Evidence and limits
 
 - Targets, dashboards and access limits: Redmine #660615. Alert firing and resolution by email: Redmine #660616.
 - The PROD probe does not verify the certificate, because PROD serves Traefik's self-signed default certificate. It still fails if the answer is not HTTPS. The Kubernetes API certificate is always verified.
 - The Redis exporter reaches PROD Redis only from release v1.0.8, which grants the `probe` user `+info`.
 - The PROD bootstrap path is proved at the rebuild #660626. The running node ignores user-data changes.
-- The SLI report, the live tunnel-loss test and the runbook entries are #660617.
+- Prometheus keeps 15 days of data, so an availability report must be run within 15 days.
+- The availability reports and the live tunnel-loss test: Redmine #660617.
