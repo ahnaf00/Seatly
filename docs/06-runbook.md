@@ -4,6 +4,8 @@
 
 **Purpose:** Let an operator who has never seen Seatly run it, measure it and recover it.
 
+For the Checkpoint 4 recovery drills and their results, see the [Recovery Plan and Test Report](07-recovery.md).
+
 ## Service level
 
 **Requirements:** NFR-AVL-01, PLT-MH5-05, NFR-OBS-02 and AS-08.
