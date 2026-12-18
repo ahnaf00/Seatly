@@ -23,7 +23,7 @@ Each document starts with its version and date and is updated whenever the platf
 | 5 | Decision Records | [adr/](adr/) | As decided, all by CP4 |
 | 6 | Operations Runbook | [06-runbook.md](06-runbook.md) | CP4 · Thu 24 Dec |
 | 7 | Recovery Plan and Test Report | `07-recovery.md` | CP4 · Thu 24 Dec |
-| 8 | Cost Report | `08-cost-report.md` | CP4 · Thu 24 Dec |
+| 8 | Cost Report | [08-cost-report.md](08-cost-report.md) | CP4 · Thu 24 Dec |
 | 9 | Release Declaration | `09-release-declaration.md` | Final freeze · Thu 24 Dec, 17:00 |
 
 Slides (at most eight) and the clean-up proof with reflection are submitted on Redmine, not stored here.
