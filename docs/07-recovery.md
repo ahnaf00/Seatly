@@ -1,12 +1,14 @@
 # Seatly recovery plan and test report
 
+**Version 0.2 · 18 December 2026** · v0.2 adds the single-node replacement procedure for D16-01 (#660626).
+
 **Version 0.1 · 18 December 2026** · v0.1 adds the drill sheet for D15-01 (#660625).
 
 **Purpose:** Measure how long PROD takes to recover from each incident and which confirmed bookings survive it.
 
 ## Scope
 
-On Tuesday 22 December, the PROD owner will run three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. Full node replacement and restore belong to #660626. That procedure and its results will be added by Wednesday 23 December.
+On Tuesday 22 December, the PROD owner will run three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. See [Single-node replacement](#single-node-replacement) for the full rebuild and restore on Wednesday 23 December (#660626).
 
 **Requirements:** PLT-MH6-03 requires timings and RTO/RPO for each incident. PLT-MH6-04 requires a procedure for each failure class. The [SRS](srs/SRS.md) sets the recovery criteria. The [technical specification](04-technical-specification.md) defines the recovery evidence.
 
@@ -110,3 +112,166 @@ Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` 
 | Pod kill | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
 | Database restart | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
 | Node reboot | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
+
+## Single-node replacement
+
+On Wednesday 23 December, the PROD owner will test complete node loss within the one-instance limit. Recover the last verified business records and issue a ticket for a fresh booking.
+
+| SRS requirement | Recovery criterion |
+| --- | --- |
+| PLT-MH6-02 | “Restore shall be proven into isolated DBs and verified: booking IDs, counts, sums, ticket↔payment agreement.” |
+| PLT-MH6-03 | “Each is timed and its RTO/RPO recorded in the Recovery Test Report.” This includes “full rebuild + restore”. |
+| PLT-MH6-04 | “A Recovery Plan shall document the step-by-step procedure for each failure class.” |
+| NFR-REL-02 | “Full PROD rebuild plus restore, **RTO ≤ 60 min** *(proposal)*, measured from loss to a successful end-to-end probe.” |
+| NFR-REL-03 | “**RPO ≤ 1 scheduled working day** (daily backup before stop). Measured as the newest verified recovered transaction.” |
+
+### Before replacement
+
+1. Obtain the PROD owner’s approval. Check that Monday 21 December’s isolated restore passed on #660624 and its tooling is merged. Reserve the five-hour ticket window inside the [drill alert hours](#drill-conditions-and-criteria). Agree a stop time clear of the export, backup and power schedules. Allow 60 minutes from replacement apply through verified service recovery. Confirm no release is in progress.
+2. Before 23 December, rehearse the serving-store procedure in steps 2 through 9 of [Deploy, restore and book](#deploy-restore-and-book) on DEV with a DEV backup. Use `SEATLY_BACKUP_NAMESPACE=seatly-dev SEATLY_BACKUP_UPLOAD=0` as in the #660624 README. Use the DEV namespace in `k` throughout. Rehearse from writer suspension through comparison and resumption. Record the checksums, comparison and return to service on #660626. Defer PROD replacement if the rehearsal fails. Monday’s isolated restore on #660624 supplies the PLT-MH6-02 proof.
+3. Confirm the owner can invoke the SSM deploy script alone in an authorised Jenkins workspace with the archived release and the stage’s bindings. A normal `PROD_MODE=deploy` run builds and promotes images. Rollback needs release files on the lost node. Defer if the standalone invocation in step 1 of [Deploy, restore and book](#deploy-restore-and-book) is unavailable.
+4. Start the DEV observer as in [Timing and probes](#timing-and-probes), using `/tmp/660626-rebuild.csv`. Check the clocks, tunnel and healthy baseline. Record just the five service names and running image digests. Match them to the approved Jenkins promotion record, release component, tag and revision. Confirm those images are retained in ECR.
+5. Confirm a booking, drain checkouts and pause new confirmations as in [Last durable booking](#last-durable-booking). Also stop the generator and let payments, ticket work and other writes finish before taking the backup. Save the baseline SQL output off-node, including the original latest ID, `confirmed_at`, sorted rows, counts and sums by currency. Keep customer writes paused through restore verification.
+6. Start `seatly-backup.service` on the host. It runs `ops/recovery/backup.sh`. Wait for upload of the three database archives, roles, Redis data, manifest and final `SHA256SUMS`. On the isolated restore host, set `SEATLY_RESTORE_ROOT` to a short, canonical directory owned by the unprivileged operator with mode 0700. Use a separate reader for the dated `<backup-prefix>`. Run `ops/recovery/restore.sh` with `--s3 '<backup-prefix>' --target drill-rebuild-check --target-isolated --verify-only`. Use a fresh target under the private restore root. Require all six checksums and the manifest checks to pass. Match the manifest’s latest booking and totals to the baseline. Keep the checked download for the restore.
+7. Confirm the remote Terraform state is available and protected. Confirm the dated raw export and its manifest are retained in private S3 and the Databricks Volume with matching checksums. Preserve both copies, the backup, ECR images and SSM Parameter Store values including the ticket signing key. Compare node identities privately before and after replacement. In evidence use only `<old-node>` and `<new-node>` and record whether the identity changed.
+
+### Replace and bootstrap
+
+1. On the day, use the assigned provisioning session from the repository root with the existing PROD backend and inputs. The launch template defines one encrypted 30 GiB gp3 root volume, deleted on termination. There is no separate data volume. The instance ignores launch-template and user-data drift. Confirm the approved template version already contains the required bootstrap and monitoring overlay. Leave bucket protections in place.
+2. Plan the explicit replacement of `aws_instance.app` and review the saved plan privately. Stop on any command error. Require one instance destroyed **before** one is created (`-/+`), with no other resource changes. A targeted plan can include dependencies. Reject any other action or order.
+
+   ```powershell
+   terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' '-target=aws_instance.app' '-replace=aws_instance.app' '-out=terraform.tfstate.rebuild-plan'
+   if ($LASTEXITCODE -ne 0) { throw 'Replacement plan failed.' }
+   terraform -chdir=infra/terraform/prod show terraform.tfstate.rebuild-plan
+   ```
+
+3. After approval, record **failure start** in UTC immediately before applying this saved plan. The old node and its local data are gone before the new node comes up.
+
+   ```powershell
+   terraform -chdir=infra/terraform/prod apply '-var-file=terraform.tfvars' '-var-file=secrets.tfvars' terraform.tfstate.rebuild-plan
+   ```
+
+4. Wait for cloud-init from `bootstrap/node.sh.tftpl`. It verifies the installer, enables pinned K3s, creates the PROD namespace and deployer permissions, syncs secrets from Parameter Store and installs the backup timer and PROD monitoring overlay. Reconnect through Session Manager. Record the single new node’s Ready time. Verify bootstrap completed and the required units are active.
+5. Review a full follow-up plan with the owner. The targeted apply omits dependants. The Jenkins SSM policy, power function and its policy, and instance alarm dimensions refer to the old node. Review and reconcile just the expected reference changes before relying on deployment, alarms or scheduled shutdown. Stop on unrelated drift. Refresh the deployment target and the DEV tunnel and public probe address mappings privately. Renew the scrape access per the [runbook](06-runbook.md) and confirm monitoring targets as workloads return.
+
+### Deploy, restore and book
+
+1. **Deploy approved digests.** In a clean Jenkins workspace at the approved tagged commit, reinstate the archived `deploy/kubernetes/overlays/prod/release/`. Match all five image digests to the pre-failure record. Use the AWS credential binding from **PROD deploy over SSM** and set `SEATLY_PROD_INSTANCE` to the replacement target. Set `tag` to the recorded local release tag and `revision` to the exact `APP_REVISION` approved by the owner. From the repository root run the stage’s script with no positional arguments:
+
+   ```sh
+   SEATLY_ROLLBACK=0 SEATLY_DRY_RUN=0 SEATLY_RELEASE_TAG="$tag" SEATLY_CONFIRM_REVISION="$revision" \
+     bash deploy/kubernetes/scripts/prod-deploy-ssm.sh
+   ```
+
+   The deploy smoke makes a synthetic booking on the fresh, initially empty stores after migrations and seeding. Step 4 discards that booking. The ticket requires a fresh checkout after restore in step 10. Require a successful deploy, Ready workloads and the recorded running digests. Keep customer traffic paused.
+
+2. **Stop writers.** In a Bash session on the replacement node, define the namespace helper again. Stop on any error. Save the live replica counts in a private file before scaling anything.
+
+   ```sh
+   set -euo pipefail
+   umask 077
+   k() { sudo k3s kubectl -n seatly-prod "$@"; }
+   work=$(mktemp -d)
+   writers=(booking-service payment-service event-service booking-relay ticket-worker)
+   k get deployment "${writers[@]}" -o custom-columns=NAME:.metadata.name,COUNT:.spec.replicas --no-headers > "$work/replicas"
+   k patch cronjob expire-holds --type=merge -p '{"spec":{"suspend":true}}'
+   ```
+
+   Let any active expire-holds Job finish. Confirm no migration or seed Job is running. Run `k scale deployment "${writers[@]}" --replicas=0`. Check `k get pods` until all five Deployments’ pods have terminated. Keep the CronJob suspended through step 8.
+
+3. **Transfer the verified set.** Copy the contents of `$SEATLY_RESTORE_ROOT/drill-rebuild-check/set` from the verification host over the approved private channel into a new `$work/set` directory on the replacement node. Restrict the directory to the owner. Compare the copied `SHA256SUMS` with the one retained on the verification host. Run `cd "$work/set"` and `sha256sum --check SHA256SUMS`. Require all six entries to pass.
+
+4. **Restore PostgreSQL.** Replay the password-free roles file as the init administrator. Capture diagnostics privately. Review every error before proceeding. Accept only duplicate-role errors for roles already created at initialization. The existing logins retain their init passwords.
+
+   ```sh
+   k exec -i postgres-0 -c postgres -- sh -c 'exec psql -X -U "$POSTGRES_USER" -d postgres' \
+     < roles.sql > "$work/roles.log" 2>&1
+   ```
+
+   After review, restore each custom archive into its init-created database. Keep the archived ownership and grants. Each restore replaces the dumped objects in one transaction, including the tables containing the deploy-smoke rows.
+
+   ```sh
+   for db in events_db bookings_db payments_db; do
+     k exec -i postgres-0 -c postgres -- sh -c \
+       'exec pg_restore -U "$POSTGRES_USER" -d "$1" --clean --if-exists --single-transaction' \
+       sh "$db" < "$db.dump"
+   done
+   ```
+
+5. **Restore Redis.** Confirm `redis-0` mounts the Bound claim `data-redis-0` at `/data`. Create a one-off helper Pod using the Redis image from the StatefulSet. The helper inherits its security context and mounts only the existing data claim. It starts a shell utility instead of the serving process.
+
+   ```sh
+   k get statefulset redis -o json | python3 -c '
+   import json, sys
+   spec = json.load(sys.stdin)["spec"]["template"]["spec"]
+   container = next(c for c in spec["containers"] if c["name"] == "redis")
+   helper = {"name": "redis", "image": container["image"], "command": ["sleep", "7200"],
+             "securityContext": container["securityContext"], "volumeMounts": [{"name": "data", "mountPath": "/data"}]}
+   print(json.dumps({"apiVersion": "v1", "kind": "Pod", "metadata": {"generateName": "redis-restore-"},
+       "spec": {"restartPolicy": "Never", "automountServiceAccountToken": False,
+                "securityContext": spec["securityContext"], "containers": [helper],
+                "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-redis-0"}}]}}))
+   ' > "$work/helper.json"
+   k scale statefulset redis --replicas=0
+   k wait --for=delete pod/redis-0 --timeout=180s
+   helper=$(k create -f "$work/helper.json" -o name)
+   k wait --for=condition=Ready "$helper" --timeout=180s
+   k exec "$helper" -c redis -- find /data -mindepth 1 -depth -delete
+   k exec -i "$helper" -c redis -- sh -ec '
+     stage=$(mktemp -d /data/.restore.XXXXXX)
+     tar -C "$stage" -xf -
+     for entry in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+       [ -e "$entry" ] || continue
+       mv "$entry" /data/
+     done
+     rmdir "$stage"
+   ' < redis-data.tar
+   ```
+
+6. **Check the AOF or convert the RDB.** The serving config sets `appendonly yes`. For a multipart AOF, require a nonempty `/data/appendonlydir/appendonly.aof.manifest` and run `k exec "$helper" -c redis -- redis-check-aof /data/appendonlydir/appendonly.aof.manifest`. Stop on an incomplete or invalid AOF. For a `dump.rdb`-only backup, first convert the restored snapshot inside the helper. Run the following against its private socket:
+
+   ```sh
+   k exec "$helper" -c redis -- sh -ec '
+     cd /data
+     test ! -e appendonlydir && test -s dump.rdb || exit 1
+     sock=/data/restore.sock
+     redis-server --dir /data --port 0 --unixsocket "$sock" --appendonly no --save "" --daemonize yes --pidfile /data/restore.pid
+     test "$(redis-cli -s "$sock" CONFIG SET appendonly yes)" = OK
+     redis-cli -s "$sock" INFO persistence
+   '
+   ```
+
+   Poll `k exec "$helper" -c redis -- redis-cli -s /data/restore.sock INFO persistence`. Require `aof_enabled:1`, no rewrite scheduled or in progress and `aof_last_bgrewrite_status:ok`. Run `k exec "$helper" -c redis -- redis-cli -s /data/restore.sock SHUTDOWN NOSAVE`. Check the generated manifest with `k exec "$helper" -c redis -- redis-check-aof /data/appendonlydir/appendonly.aof.manifest`.
+7. **Delete the helper and start Redis.** After the AOF check passes, run `k delete "$helper" --wait=true` for the helper created in step 5. Run `k scale statefulset redis --replicas=1` and `k rollout status statefulset/redis`. Confirm `redis-0` is Ready on the same claim. Check its startup log for a successful AOF load. Stop on truncation or load errors.
+8. **Compare and record the watermark and RPO.** On the serving `bookings_db`, repeat [Last durable booking](#last-durable-booking) with failure start as the cutoff. Compare the sorted rows, confirmed counts and minor-unit sums per currency with the saved baseline. Run the booking summary SELECT from `ops/recovery/backup.sh` on the same database. Match all five fields to `manifest.txt`: `bookings_total`, `bookings_confirmed`, `confirmed_amount_minor`, `latest_confirmed_booking_id` and `latest_confirmed_at`. The #660624 `verify-restore.sql` uses session-local tables prepared by the isolated restore script. Record the recovered latest ID and confirmation UTC as the **recovered watermark**. List any differences and calculate RPO. Keep writers stopped on a mismatch. Record restore finished UTC when the comparison passes. Record the first healthy browse pair and any probe gap by the shared timing rules.
+
+9. **Resume writers after step 8 passes.** Restore the saved counts and wait for readiness. Then unsuspend the CronJob. Keep customer traffic paused for the controlled checkout.
+
+   ```sh
+   while read -r name count; do
+     k scale "deployment/$name" --replicas="$count"
+   done < "$work/replicas"
+   for name in "${writers[@]}"; do k rollout status "deployment/$name"; done
+   k patch cronjob expire-holds --type=merge -p '{"spec":{"suspend":false}}'
+   ```
+
+10. **Run a fresh checkout and record RTO.** Allow one synthetic checkout on the restored service. Hold a seat, pay, confirm the booking and verify its issued ticket. Record completion UTC and the new booking ID beside the original latest ID. In Elapsed RTO, label both intervals from failure start. Record the browse RTO at the first healthy pair as defined above. Record the full rebuild RTO at the first successful post-restore checkout through ticket. Evaluate the proposed 60-minute target against the latter. The owner resumes normal traffic after the comparison, ticket and monitoring checks pass.
+
+### Stop and fallback
+
+Defer before apply if any preservation, deployment or restore precondition fails. After apply, stop at the agreed stop time or on failed bootstrap, deploy, restore, record comparison or checkout. Keep customer writes paused. Record the failed step, times, probe bounds and last known good data. Hand the single replacement node, backup and diagnostic evidence to the PROD owner. Preserve the checked set, serving-store diagnostics and both raw copies for an authorised retry. Mark a missed target or data mismatch as failed and missing evidence as incomplete. Record subsequent recovery separately.
+
+### Rebuild evidence and results
+
+Attach one set to #660626 with prefix `660626-rebuild`. Save `.csv`, `-summary.txt`, `-excerpt.csv`, `-before.txt`, `-after.txt` and a cropped `-ready.png` as for the other drills. Include the redacted checksum and restore result, raw retention check, masked identity change, approved digests, timeline and fresh booking and ticket proof. Record probe gaps, manual interventions and corrective actions. Keep plans, connection details and backup contents off the ticket.
+
+| Date | Failure start (UTC) | Node ready (UTC) | Service healthy (UTC) | Restore finished (UTC) | First fresh booking (UTC) | Elapsed RTO | Original latest booking ID | Recovered watermark | New booking ID | RPO | Record comparison | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec |
+
+### Corrective actions
+
+| Finding | Action | Owner | Status |
+| --- | --- | --- | --- |
+| To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec |
