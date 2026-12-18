@@ -1,0 +1,152 @@
+{
+  "datasets": [
+    {
+      "name": "gold_daily_sales",
+      "displayName": "Gold daily sales",
+      "queryLines": [
+        "SELECT sales_date, event_title, currency, confirmed_count, amount_minor FROM workspace.seatly.gold_daily_event_sales"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "daily_sales",
+      "displayName": "Daily sales",
+      "layout": [
+        {
+          "widget": {
+            "name": "business_date",
+            "queries": [
+              {
+                "name": "business_dates",
+                "query": {
+                  "datasetName": "gold_daily_sales",
+                  "fields": [
+                    {
+                      "name": "sales_date",
+                      "expression": "`sales_date`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "sales_date",
+                    "displayName": "Sales date",
+                    "queryName": "business_dates"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Business date (Asia/Dhaka)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "sales_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "All data comes from the Gold table `workspace.seatly.gold_daily_event_sales`. Amounts are in minor units. Each sales date is the Asia/Dhaka date of `confirmed_at`."
+              ]
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "confirmed_sales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "gold_daily_sales",
+                  "fields": [
+                    {
+                      "name": "sales_date",
+                      "expression": "`sales_date`"
+                    },
+                    {
+                      "name": "event_title",
+                      "expression": "`event_title`"
+                    },
+                    {
+                      "name": "currency",
+                      "expression": "`currency`"
+                    },
+                    {
+                      "name": "confirmed_count",
+                      "expression": "`confirmed_count`"
+                    },
+                    {
+                      "name": "amount_minor",
+                      "expression": "`amount_minor`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "sales_date",
+                    "displayName": "Sales date"
+                  },
+                  {
+                    "fieldName": "event_title",
+                    "displayName": "Event title"
+                  },
+                  {
+                    "fieldName": "currency",
+                    "displayName": "Currency"
+                  },
+                  {
+                    "fieldName": "confirmed_count",
+                    "displayName": "Confirmed count"
+                  },
+                  {
+                    "fieldName": "amount_minor",
+                    "displayName": "Amount (minor units)"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Confirmed sales by event (minor units)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

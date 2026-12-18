@@ -9,8 +9,18 @@ variables:
   volume_root:
     description: Root path of the orders folder in the private UC Volume.
     default: /Volumes/workspace/seatly/raw/orders
+  warehouse_id:
+    description: SQL warehouse for the daily sales dashboard (one 2X-Small serverless warehouse).
+    lookup:
+      warehouse: Serverless Starter Warehouse
 
 resources:
+  dashboards:
+    seatly_daily_sales:
+      display_name: Seatly daily sales
+      file_path: ./daily-sales.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
   jobs:
     seatly_w1_smoke:
       name: seatly_w1_smoke
@@ -29,6 +39,12 @@ resources:
         - task_key: verify_batch
           notebook_task:
             notebook_path: ./smoke.py
+          max_retries: 0
+        - task_key: build_report
+          depends_on:
+            - task_key: verify_batch
+          notebook_task:
+            notebook_path: ./daily_report.py
           max_retries: 0
 
 targets:
