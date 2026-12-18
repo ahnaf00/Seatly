@@ -7,9 +7,11 @@ RUN npm ci --omit=dev --no-audit --no-fund \
 
 FROM node:22-alpine AS runtime
 
+# Rebuilt on 18 Dec 2026: apk upgrade picks up the busybox fix (CVE-2026-124747).
 # The service only needs the node binary. Removing npm, npx, corepack and yarn takes them (and
 # their bundled dependencies) out of the running filesystem and the vulnerability scan.
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
         /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
     && addgroup -S -g 10001 seatly \
     && adduser -S -D -H -u 10001 -G seatly seatly
