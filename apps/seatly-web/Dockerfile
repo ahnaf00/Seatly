@@ -10,6 +10,7 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb
 
 # Serve only the built app: drop the base image's sample pages and site config.
 USER root
+# Rebuilt on 18 Dec 2026 to pick up the busybox fixes (CVE-2026-124747, CVE-2026-38754).
 # Seatly uses the built-in HTTP modules and the patched Alpine nginx package. Alpine keeps only the
 # newest revision of a package, so track the 1.30 stable line instead of one revision.
 RUN apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt nginx \

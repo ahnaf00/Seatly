@@ -25,12 +25,14 @@ groups:
 
       # No PROD target behind the tunnel answers (127.0.0.1:16443).
       # Alertmanager hides the single PROD target alerts while this one fires.
+      # It keeps firing for 2 minutes after the tunnel returns to hold back alerts as targets recover.
       - alert: SeatlyProdTunnelDown
         expr: |
           sum(up{env="prod", job=~"prod-kubernetes|prod-traefik"}) == 0
           or
           absent(up{env="prod", job=~"prod-kubernetes|prod-traefik"})
         for: 3m
+        keep_firing_for: 2m
         labels:
           env: prod
           service: prod-tunnel

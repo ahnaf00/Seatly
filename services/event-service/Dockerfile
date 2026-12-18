@@ -29,6 +29,7 @@ RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --no-dev --classmap-author
 
 FROM php-base AS runtime
 
+# Rebuilt on 18 Dec 2026 to pick up the busybox fix (CVE-2026-124747); php-base runs apk upgrade.
 # hadolint ignore=DL3018
 RUN apk add --no-cache nginx supervisor \
     && addgroup -S -g 10001 seatly \
