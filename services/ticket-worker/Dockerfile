@@ -10,6 +10,7 @@ RUN /opt/venv/bin/pip install -r requirements.txt \
 FROM python:3.12-alpine@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612 AS runtime
 
 # Rebuilt on 17 Dec 2026 to pick up the krb5-libs and sqlite-libs fixes (CVE-2026-137717, CVE-2026-119586).
+# Rebuilt again on 18 Dec 2026 to pick up the busybox fix (CVE-2026-124747).
 # Drop the base image's pip as well; the worker never installs packages at runtime.
 RUN apk upgrade --no-cache \
     && python -m pip uninstall -y pip \
