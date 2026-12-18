@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.7 (v2 draft) · 18 December 2026** · v1.7 adds architecture v2 as built, the hardening roadmap, the scan triage summary and links DR-5 to its proposed decision record (#660629).
+
 **Version 1.6 (v1, design) · 17 December 2026** · v1.6 links DR-4 to its decision record (#660617).
 
 **Version 1.5 (v1, design) · 14 December 2026** · v1.5 describes the release flow as built (#660612), links DR-3 to its decision record and updates the cold-boot known gap.
@@ -29,6 +31,96 @@
 | AWS production | Assigned account → VPC `10.15.0.0/16` → public subnet `10.15.1.0/24` → one EC2 node → `seatly-prod` | Internet gateway and route provide outbound access. The node has one encrypted gp3 allocation up to 30 GB total for OS, images and persistent data. |
 | Operations | DEV collector → authenticated SSM tunnel → private PROD scrape endpoint. EC2 → CloudWatch → SNS. Backup job → private S3. | Keep monitoring available when PROD fails. Alert separately on missing monitoring data. |
 | Business data | Booking database → dated incremental file → private S3 raw object → same bytes via Files API → private Unity Catalog Volume → Bronze → Silver → Gold → AI/BI dashboard | The platform initiates the upload. Source totals and a run identifier travel with the batch. |
+
+## Architecture v2 (as built)
+
+DEV and PROD each run a single K3s node. They share the workload definitions and tested images. PROD seeds its own catalogue. The web UI, event and booking APIs, payment service, ticket worker, booking relay and hold-expiry job run alongside PostgreSQL and Redis. PostgreSQL holds the three service databases. Both stores use local-path volumes, so pod recovery still depends on the node. Namespace policy denies incoming connections by default and permits the documented service paths. The relay publishes booking confirmations to Redis for the ticket worker. (`deploy/kubernetes/base/kustomization.yaml:3`, `deploy/kubernetes/base/postgres.yaml:100`, `deploy/kubernetes/base/redis.yaml:94`, `deploy/kubernetes/base/network-policies.yaml:4`, `docs/04-technical-specification.md:28`, `docs/04-technical-specification.md:195`)
+
+**DEV.** The workstation reaches Traefik through local port forwards to the Vagrant Ubuntu VM. The VM hosts the DEV registry and runs Jenkins as a host service. The registry stores images on the guest disk. (`infra/vagrant/README.md:9`, `infra/vagrant/README.md:35`, `infra/vagrant/README.md:83`)
+
+![DEV deployment on the workstation VM](diagrams/07_deployment_dev.svg)
+
+*DEV deployment. Source: [`diagrams/07_deployment_dev.mmd`](diagrams/07_deployment_dev.mmd).*
+
+**PROD.** Terraform provisions one t3a.medium EC2 instance with a 30 GB encrypted gp3 root volume in the public subnet of the project VPC. The subnet has an internet gateway route. The security group admits HTTPS on 443 from approved networks and permits outbound HTTPS and HTTP for package mirrors. Operators reach the Kubernetes API through an SSM port-forward. IMDSv2 with hop limit 1 keeps ordinary pods off the instance role. At boot the host reads SSM SecureStrings into Kubernetes Secrets. K3s encrypts Secrets at rest. External scheduling starts and stops the node on working days. (`infra/terraform/prod/compute.tf:26`, `infra/terraform/prod/compute.tf:37`, `infra/terraform/prod/compute.tf:46`, `infra/terraform/prod/network.tf:13`, `infra/terraform/prod/security.tf:14`, `docs/adr/0003-production-access-model.md:11`, `docs/04-technical-specification.md:191`, `docs/04-technical-specification.md:197`)
+
+![PROD deployment on the single K3s node](diagrams/14_deployment_prod.svg)
+
+![AWS network and access paths](diagrams/08_aws_network.svg)
+
+*PROD deployment and network design. The private CA, scheduled generator and scheduled export shown in the design remain open. The host runs the backup. Sources: [`14_deployment_prod.mmd`](diagrams/14_deployment_prod.mmd), [`08_aws_network.mmd`](diagrams/08_aws_network.mmd).*
+
+**Delivery.** Jenkins on DEV polls Git, runs tests, builds changed images and scans all five before publishing to the DEV registry. After the DEV smoke test and digest check, a release build verifies the tag and copies the tested manifests to ECR by digest. An approver confirms the revision before Jenkins invokes SSM Run Command. The node applies the release with a namespace-scoped identity. A failed release triggers rollback when a last good release exists. (`docs/04-technical-specification.md:242`, `Jenkinsfile:28`, `Jenkinsfile:70`, `Jenkinsfile:106`, `Jenkinsfile:123`, `docs/adr/0004-images-and-scan.md:11`, `docs/adr/0003-production-access-model.md:13`, `deploy/kubernetes/scripts/prod-node-run.sh:154`)
+
+![Delivery from commit to verified PROD release](diagrams/09_cicd_pipeline.svg)
+
+*Release flow. Jenkins deploys by Run Command. The port-forward is the operator path. Source: [`diagrams/09_cicd_pipeline.mmd`](diagrams/09_cicd_pipeline.mmd).*
+
+**Monitoring.** Prometheus, Grafana, Alertmanager and Blackbox Exporter run on the DEV VM outside both clusters. Prometheus scrapes DEV directly and reads PROD metrics through the API-server proxy over SSM. The minute-by-minute HTTPS probes run independently of that tunnel. CloudWatch host alarms reach SNS even if DEV is down. The [operations runbook](06-runbook.md) explains how to count missing probes. (`docs/adr/0005-monitoring-placement.md:13`, `docs/adr/0005-monitoring-placement.md:18`, `docs/06-runbook.md:58`)
+
+![Monitoring paths from DEV and independent host alarms](diagrams/11_monitoring.svg)
+
+*Monitoring and alert delivery. Source: [`diagrams/11_monitoring.mmd`](diagrams/11_monitoring.mmd).*
+
+**Backup and recovery.** On weekdays the PROD host takes database dumps, role definitions and Redis files at 17:30 Dhaka time, before the 18:00 stop. It assumes the backup role and uploads the checksums last to mark a complete set in the private backup bucket. The isolated restore and timed drills are open. RTO and RPO for the Recovery Plan and Test Report (`07-recovery.md`): To record at Checkpoint 4. (`ops/recovery/README.md:17`, `ops/recovery/README.md:25`, `ops/recovery/README.md:42`, `docs/02-wbs.md:83`)
+
+![Off-node backup, isolated restore and rebuild](diagrams/12_backup_recovery.svg)
+
+*Daily backup and the planned restore and rebuild checks. Source: [`diagrams/12_backup_recovery.mmd`](diagrams/12_backup_recovery.mmd).*
+
+**Data export.** The manual export path reads a consistent booking snapshot. It verifies the batch in the raw bucket and the private Unity Catalog Volume via the Files API before advancing the timestamp and booking-ID watermark. The reporting job retains batch lineage in Bronze, removes customer identifiers from Silver and publishes Gold only after five checks pass. The dashboard reads Gold. The daily generator and export schedule remain open. (`data/export/README.md:33`, `data/export/README.md:52`, `data/databricks/README.md:29`, `data/databricks/README.md:48`, `docs/04-technical-specification.md:217`)
+
+### Changes from v1
+
+| Boundary | As-built difference | Source |
+| --- | --- | --- |
+| Release access | Jenkins uses SSM Run Command with a dedicated CI identity. The MFA role remains available for manual promotion. | `docs/adr/0002-jenkins-ci-user.md:15`, `docs/adr/0002-jenkins-ci-user.md:23` |
+| Public TLS | Traefik serves its default self-signed certificate. Private CA issuance is open. | `docs/adr/0003-production-access-model.md:31` |
+| Batch jobs | The host performs both the backup and its upload. Booking exports have a manual runner. The planned daily export is open. | `ops/recovery/README.md:17`, `data/export/README.md:52`, `docs/04-technical-specification.md:217` |
+
+### Future high-availability design (not built)
+
+After handover, three K3s server nodes could run in private subnets across three availability zones, with one quorum member per zone and web and API replicas spread across zones. An ALB with ACM would front the replicas. RDS Multi-AZ and replicated ElastiCache would move database and Redis failover off the application nodes. A NAT gateway per zone would provide outbound access. This proposal extends the SRS multi-zone option beyond the current single-node allocation. (`docs/srs/SRS.md:676`)
+
+For comparison with the project plan, assume 20 service days × 8 hours = 160 running hours per node. Budget one public IPv4 each for the ALB and NAT in each zone, retained for a full 30-day month (720 hours). Private nodes need no public address. These are USD planning allowances. (`docs/03-project-plan.md:55`)
+
+| Component | Quantity and duration | Monthly allowance |
+| --- | --- | --- |
+| EC2 | 3 nodes × 160 h × $0.060/h | $28.80 |
+| Public IPv4 | 3 zones × 2 addresses × 720 h × $0.005/h | $21.60 |
+| gp3 | 3 volumes × 30 GB × 720 h / 720 h per planning month × $0.12 per GB-month | $10.80 |
+| Priced subtotal | EC2, public IPv4 and gp3 | $61.20 |
+| ALB, ACM, NAT, RDS, ElastiCache, storage outside gp3, monitoring, messaging and transfer | Additional service and usage charges | Rate to confirm |
+
+Actual usage and spend for the Cost Report (`08-cost-report.md`): To record at Checkpoint 4. (`docs/03-project-plan.md:75`)
+
+## Hardening roadmap
+
+The targets below identify the existing task for verification or the proposed work after handover. The WBS assigns the export check, reboot drill and security review. This draft supports D16-02 and PLT-MH10-01. The final specification is due at Checkpoint 4. (`docs/02-wbs.md:60`, `docs/02-wbs.md:83`, `docs/02-wbs.md:84`, `docs/02-wbs.md:86`, `docs/srs/SRS.md:633`, `docs/03-project-plan.md:95`)
+
+| Item | Current state and source | Action | Requirement | Target |
+| --- | --- | --- | --- | --- |
+| Release approval | Polled builds leave PROD off. A parameterized release requires a matching tag and typed revision. `docs/04-technical-specification.md:213` | Retain the approval and verify the selected revision against the release record. | PLT-MH4-04 | D17-01 |
+| CI access | Jenkins holds a long-lived key. Rotation is due every 90 days and the key is disabled between release windows. `docs/adr/0002-jenkins-ci-user.md:37` | Review rotation and deactivation evidence. Evaluate short-lived credentials when a CA is available. | PLT-MH7-03 | D15-02 for review · After handover for replacement |
+| Remote deployment | The allowed SSM document runs arbitrary shell commands as root on the one node. CloudTrail records calls. `docs/adr/0002-jenkins-ci-user.md:31` | Restrict the document to the deploy script and verify other commands are denied. | PLT-MH7-03 | After handover |
+| DEV build access | Docker group membership gives Jenkins root-equivalent access on DEV. `infra/vagrant/README.md:83` | Review who can change jobs and trusted branches. | PLT-MH4-06 | D15-02 |
+| TLS trust | Traefik serves a self-signed certificate and the PROD smoke probe skips verification. `docs/adr/0003-production-access-model.md:31`, `deploy/kubernetes/scripts/prod-smoke.py:23` | Keep the root offline, issue a certificate for the current address at boot and enable chain and hostname verification. | PLT-MH7-05 | D15-02 for review |
+| Scheduled activity and export | Both schedules are open. The first scheduled export is a recorded defect. `docs/04-technical-specification.md:217` | Schedule the generator and incremental extract before shutdown. Verify both uploads before committing the watermark. | FR-GEN-01, PLT-MH8-01 | D8-02 |
+| Secret rotation | Boot sync updates Kubernetes Secrets. Running consumers keep their old values. `docs/04-technical-specification.md:218` | Roll affected workloads after rotation and verify readiness with the new values. | PLT-MH7-01 | D15-02 for review |
+| Bootstrap dependencies | The host installs an unpinned AWS CLI snap. Rendered user data is near the EC2 size limit. `infra/terraform/prod/bootstrap/node.sh.tftpl:66`, `docs/04-technical-specification.md:220` | Pin a tested CLI revision. Check rendered size and compress user data before adding another unit. | PLT-MH2-03 | After handover |
+| Cold boot | The booking service has a database connect timeout. A restart-free cold boot still needs observation. `docs/04-technical-specification.md:221` | Reboot and check booking readiness, restart counts and an end-to-end probe. | NFR-AVL-03 | D15-01 |
+| Image review | The gate rescans running image versions only on a subsequent build. `docs/adr/0004-images-and-scan.md:27` | Schedule rescans of deployed digests and review new Critical or High findings. | PLT-MH4-03 | After handover |
+
+## Scan triage
+
+Trivy scans all five service images before publication. One unapproved Critical or High finding blocks the build. An exception must identify the finding, its exposure, owner, expiry, evidence and compensating control. Incomplete or expired approvals fail the gate. (`docs/adr/0004-images-and-scan.md:12`, `infra/vagrant/jenkins/scan.py:13`, `infra/vagrant/jenkins/scan.py:56`)
+
+| Run | Findings | Outcome |
+| --- | --- | --- |
+| 8 December · DEV build 2 | 87 total · 33 web, 54 ticket worker | Package patches fixed the web findings. Switching the worker base from Debian to Alpine fixed the remaining 54. No exception was approved. (`docs/adr/0004-images-and-scan.md:34`) |
+| 14 December · gate demonstration | 33 web · 5 Critical, 28 High | Removing the web patches triggered the gate. The image never reached the DEV registry. (`docs/adr/0004-images-and-scan.md:33`) |
+
+The [exception table](../infra/vagrant/jenkins/triage.json) is empty. No exception owner, expiry or compensating control applies. Jenkins archives the table and `ci-results/trivy/*` with the build, including on gate failure. The release build also archives the promotion record and `deploy/kubernetes/overlays/prod/release/*`. Ticket #660611 holds the recorded triage table and logs. (`infra/vagrant/jenkins/triage.json:1`, `Jenkinsfile:50`, `Jenkinsfile:120`, `docs/adr/0004-images-and-scan.md:37`)
 
 ## Application contracts
 
@@ -232,6 +324,6 @@ Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, o
 | DR-2 · Images and scan, recorded in [0004](adr/0004-images-and-scan.md) | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
 | DR-3 · Deployment access, recorded in [0003](adr/0003-production-access-model.md) | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
 | DR-4 · Monitoring, recorded in [0005](adr/0005-monitoring-placement.md) | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
-| DR-5 · Recovery | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
+| DR-5 · Recovery, proposed in [0006](adr/0006-recovery-backups.md) | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
 
 **Design authorities.** Final Project Handbook (December 2026 update), §§3–6 · AWS Guideline · Data Engineering Guideline · Documentation Guideline, §1.
