@@ -1,6 +1,6 @@
 # Seatly operations runbook
 
-**Version 0.1 · 17 December 2026** · v0.1 adds the service-level section (#660617). Start, stop, deploy, roll back and rebuild, the action for each alert and re-running the data job are added by Checkpoint 4 (Thursday 24 December).
+**Version 0.2 · 18 December 2026** · v0.2 adds reporting re-run, backfill and rebuild (#660623). Checkpoint 4 (Thursday 24 December) adds procedures to start, stop, deploy, roll back and rebuild the services, plus the action for each alert.
 
 **Purpose:** Let an operator who has never seen Seatly run it, measure it and recover it.
 
@@ -82,3 +82,19 @@ To test the tunnel alert (NFR-OBS-02), during the PROD alert hours: close `prod-
 ### Evidence
 
 The SLI reports and the live tunnel-loss test are on Redmine #660617. The alert tests are on #660616.
+
+## Reporting re-run, backfill and rebuild
+
+**Requirements:** PLT-MH8-05, PLT-MH8-07 and PLT-MH8-08.
+
+1. **Re-run one date.** Save the current Gold result from step 5. In Jobs, open `seatly_w1_smoke` and choose **Run now with different parameters**. Use the original `business_date` (YYYY-MM-DD) and `batch_id` from the successful `workspace.seatly.report_runs` row. Together they select the retained CSV and manifest under `volume_root/date=YYYY-MM-DD/`. Let the job supply a new run ID. Repeat with the same inputs after the first run succeeds. Each replay replaces the affected sales dates. The new run changes `run_id` and `published_at`. Compare `event_title` and the columns in step 5 with the baseline. All six business columns and the totals must match.
+2. **Backfill a past date.** Select the past export's business date and batch UUID and run the same job. If the day has several batches, run each accepted batch in its original export order. Check the affected Dhaka sales dates and confirm unrelated dates still match the baseline. The export folder uses the business date. Gold groups bookings by the Dhaka date of confirmation, which can differ.
+3. **Rebuild Silver and Gold.** For a clean rebuild use an isolated reporting workspace with empty or absent `workspace.seatly.silver_bookings` and `workspace.seatly.gold_daily_event_sales`. Make the retained CSV/manifest pairs available at the private Volume path there. Use the original successful run history to list each distinct accepted batch needed for the comparison range, including earlier bookings and later updates affecting those dates. Run each pair as in step 1 in original export order, waiting for success between batches. The job creates the tables and rebuilds them from those files.
+4. **Check a failure and recover.** Supply the deployment recipient through `BUNDLE_VAR_failure_recipient`. For the fault drill use a separate test batch for a day with a good report. Keep the CSV and its hash intact and change a per-currency amount in the test manifest's `confirmed_amounts_by_currency`. Keep `confirmed_amount_minor` unchanged so the Week 1 batch verification passes and the reporting check fails. Check that the job fails and the received email contains `day=YYYY-MM-DD step=check:totals_match reason=...` with the differing totals. Match it to `business_date`, `failed_step` and `reason` in the failed run's history row. Compare Gold with the saved good result. Correct the test input and re-run the accepted batch for that day.
+5. **Compare totals and link evidence.** Run the query below before the drill and after each run. Save the ordered rows for the same sales dates each time. Each date, event and currency must have one row. Compare both count and amount for every key, including missing or extra keys. Link the baseline, failed run, received email, replay runs, backfill and clean rebuild comparisons on #660623.
+
+   ```sql
+   SELECT sales_date, event_id, event_title, currency, confirmed_count, amount_minor
+   FROM workspace.seatly.gold_daily_event_sales
+   ORDER BY sales_date, event_id, currency
+   ```

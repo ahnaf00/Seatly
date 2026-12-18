@@ -6,6 +6,8 @@ sync:
     - tests/**
 
 variables:
+  failure_recipient:
+    description: Recipient for reporting job failure notifications.
   volume_root:
     description: Root path of the orders folder in the private UC Volume.
     default: /Volumes/workspace/seatly/raw/orders
@@ -24,6 +26,9 @@ resources:
   jobs:
     seatly_w1_smoke:
       name: seatly_w1_smoke
+      email_notifications:
+        on_failure:
+          - ${var.failure_recipient}
       max_concurrent_runs: 1
       timeout_seconds: 900
       parameters:

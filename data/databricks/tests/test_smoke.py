@@ -1,7 +1,9 @@
 import hashlib
 import json
+import runpy
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -54,3 +56,15 @@ def test_smoke_rejects_modified_csv(files):
     csv_path.write_bytes(b"status,amount_minor\r\nCONFIRMED,100\r\n")
     with pytest.raises(ValueError, match="SHA-256"):
         smoke.verify_batch(VOLUME, DAY, BATCH)
+
+
+def test_smoke_notebook_failure_line(monkeypatch):
+    dbutils = Mock()
+    dbutils.widgets.get.side_effect = {"volume_root": VOLUME, "business_date": DAY, "batch_id": BATCH}.__getitem__
+    error = OSError("Manifest read failed\nTry again")
+    monkeypatch.setattr(Path, "read_bytes", Mock(side_effect=error))
+    with pytest.raises(RuntimeError) as raised:
+        runpy.run_path(smoke.__file__, init_globals={"dbutils": dbutils})
+    assert str(raised.value) == f"day={DAY} step=verify_batch reason=Manifest read failed Try again"
+    assert raised.value.__cause__ is error
+    dbutils.notebook.exit.assert_not_called()

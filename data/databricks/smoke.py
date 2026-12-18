@@ -43,11 +43,14 @@ def verify_batch(volume_root, business_date, batch_id):
 
 
 if "dbutils" in globals():
-    result = verify_batch(
-        dbutils.widgets.get("volume_root"),
-        dbutils.widgets.get("business_date"),
-        dbutils.widgets.get("batch_id"),
-    )
+    volume_root = dbutils.widgets.get("volume_root")
+    business_date = dbutils.widgets.get("business_date")
+    batch_id = dbutils.widgets.get("batch_id")
+    try:
+        result = verify_batch(volume_root, business_date, batch_id)
+    except Exception as exc:
+        reason = " ".join(str(exc).split()) or type(exc).__name__
+        raise RuntimeError(f"day={business_date} step=verify_batch reason={reason}") from exc
     dbutils.notebook.exit(json.dumps({
         "run_id": int(dbutils.widgets.get("job_run_id")),
         "result": result,
