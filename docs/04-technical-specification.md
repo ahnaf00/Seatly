@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.6 (v1, design) · 17 December 2026** · v1.6 links DR-4 to its decision record (#660617).
+
 **Version 1.5 (v1, design) · 14 December 2026** · v1.5 describes the release flow as built (#660612), links DR-3 to its decision record and updates the cold-boot known gap.
 
 **Version 1.4 (v1, design) · 10 December 2026** · v1.4 adds the PROD baseline as implemented in Week 2 (#660605, #660606): cluster bootstrap, secrets, release, backup and power schedule. It also adds the AWS roles and the Jenkins CI user, the known gaps, and the measured capacity (D9-01, #660607), and corrects the SSM path of the admin API token (#660603).
@@ -229,7 +231,7 @@ Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, o
 | DR-1 · Kubernetes | K3s on both nodes simplifies reboot and parity. Kind adds a container-host layer. | Rebuild time, idle and loaded memory, restart behavior. |
 | DR-2 · Images and scan, recorded in [0004](adr/0004-images-and-scan.md) | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
 | DR-3 · Deployment access, recorded in [0003](adr/0003-production-access-model.md) | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
-| DR-4 · Monitoring | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
+| DR-4 · Monitoring, recorded in [0005](adr/0005-monitoring-placement.md) | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
 | DR-5 · Recovery | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
 
 **Design authorities.** Final Project Handbook (December 2026 update), §§3–6 · AWS Guideline · Data Engineering Guideline · Documentation Guideline, §1.

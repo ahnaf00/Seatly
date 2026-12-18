@@ -93,6 +93,51 @@ tests:
             exp_annotations:
               summary: "prod target prod/kube-system/traefik-metrics is down"
 
+  - name: PROD tunnel returns, one target answers late
+    # The tunnel alert outlasts the late target, so Alertmanager never sends the single target alert.
+    interval: 30s
+    input_series:
+      - series: 'up{job="prod-traefik", env="prod", service="traefik", instance="prod/kube-system/traefik-metrics"}'
+        values: '1 1 0x10 1x10'
+      - series: 'up{job="prod-kubernetes", env="prod", service="seatly-web", instance="prod/seatly-prod/seatly-web"}'
+        values: '1 1 0x12 1x8'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SeatlyProdTunnelDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: prod
+              service: prod-tunnel
+            exp_annotations:
+              summary: "No PROD target answers through the tunnel"
+      - eval_time: 7m
+        alertname: SeatlyProdTunnelDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              env: prod
+              service: prod-tunnel
+            exp_annotations:
+              summary: "No PROD target answers through the tunnel"
+      - eval_time: 7m
+        alertname: SeatlyTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: prod-kubernetes
+              env: prod
+              service: seatly-web
+              instance: prod/seatly-prod/seatly-web
+            exp_annotations:
+              summary: "prod target prod/seatly-prod/seatly-web is down"
+      - eval_time: 9m
+        alertname: SeatlyProdTunnelDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: SeatlyTargetDown
+        exp_alerts: []
+
   - name: One PROD target down is not a tunnel loss
     interval: 30s
     input_series:
