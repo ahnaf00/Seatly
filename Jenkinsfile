@@ -6,7 +6,7 @@ pipeline {
         timeout(time: 150, unit: 'MINUTES')
     }
     parameters {
-        choice(name: 'PROD_MODE', choices: ['off', 'dry-run', 'deploy', 'rollback-dry-run', 'rollback'], description: 'off: DEV only (polled builds). dry-run: real ECR copy and release record, then a server-side dry run on PROD plus one synthetic booking on the live release. deploy: deploy the tagged release to PROD. rollback-dry-run: check the manual rollback to the previous release saved on the PROD node, without changing PROD. rollback: manual rollback, re-apply the previous release saved on the PROD node (#660613).')
+        choice(name: 'PROD_MODE', choices: ['off', 'dry-run', 'deploy', 'rollback-dry-run', 'rollback'], description: 'off: run DEV. A polled build with a v1.0.<n> tag continues to PROD in the release window. dry-run: real ECR copy and release record, then a server-side dry run on PROD plus one synthetic booking on the live release. deploy: deploy the tagged release to PROD. rollback-dry-run: check the manual rollback to the previous release saved on the PROD node, without changing PROD. rollback: manual rollback, re-apply the previous release saved on the PROD node (#660613).')
         string(name: 'PROD_RELEASE_TAG', defaultValue: '', trim: true, description: 'v1.0.<n> tag on this commit. Required for deploy, optional for dry-run, must be empty for rollback-dry-run and rollback.')
     }
     stages {
@@ -20,6 +20,9 @@ pipeline {
                 script {
                     env.SEATLY_SOURCE = pwd()
                     env.SEATLY_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    env.SEATLY_PROD_MODE = params.PROD_MODE ?: 'off'
+                    env.SEATLY_PROD_TAG = params.PROD_RELEASE_TAG ?: ''
+                    env.SEATLY_AUTO_RELEASE = 'false'
                     currentBuild.description = env.SEATLY_COMMIT
                 }
                 echo "Revision ${env.SEATLY_COMMIT}"
@@ -76,20 +79,42 @@ pipeline {
                 archiveArtifacts artifacts: 'ci-results/smoke/*'
             }
         }
+        stage('PROD release decision') {
+            when {
+                expression {
+                    (params.PROD_MODE ?: 'off') == 'off' &&
+                        !currentBuild.getBuildCauses('hudson.triggers.SCMTrigger$SCMTriggerCause').isEmpty()
+                }
+            }
+            steps {
+                withCredentials([gitUsernamePassword(credentialsId: 'seatly-git')]) {
+                    script {
+                        def tag = sh(script: 'bash deploy/kubernetes/scripts/prod-auto-release.sh', returnStdout: true).trim()
+                        if (tag) {
+                            env.SEATLY_PROD_MODE = 'deploy'
+                            env.SEATLY_PROD_TAG = tag
+                            env.SEATLY_AUTO_RELEASE = 'true'
+                            currentBuild.description = "${currentBuild.description} ${tag}"
+                            echo "${tag} passed the DEV gates and is promoted automatically to PROD."
+                        }
+                    }
+                }
+            }
+        }
         stage('PROD preflight') {
-            when { expression { params.PROD_MODE in ['dry-run', 'deploy'] } }
+            when { expression { env.SEATLY_PROD_MODE in ['dry-run', 'deploy'] } }
             steps {
                 sh '''
-                    case "$PROD_MODE:$PROD_RELEASE_TAG" in
+                    case "$SEATLY_PROD_MODE:$SEATLY_PROD_TAG" in
                         dry-run:) ;;
                         dry-run:v1.0.*|deploy:v1.0.*)
-                            case "${PROD_RELEASE_TAG#v1.0.}" in
+                            case "${SEATLY_PROD_TAG#v1.0.}" in
                                 ''|*[!0123456789]*)
                                     echo 'PROD_RELEASE_TAG must match v1.0.<digits>.' >&2
                                     exit 1
                                     ;;
                             esac
-                            if ! tagged_commit=$(git rev-parse --verify "refs/tags/$PROD_RELEASE_TAG^{commit}" 2>/dev/null) || [ "$tagged_commit" != "$SEATLY_COMMIT" ]; then
+                            if ! tagged_commit=$(git rev-parse --verify "refs/tags/$SEATLY_PROD_TAG^{commit}" 2>/dev/null) || [ "$tagged_commit" != "$SEATLY_COMMIT" ]; then
                                 echo 'PROD_RELEASE_TAG must be an existing tag on this commit; push the tag, then rebuild.' >&2
                                 exit 1
                             fi
@@ -99,12 +124,12 @@ pipeline {
                             exit 1
                             ;;
                     esac
-                    echo "PROD mode $PROD_MODE for $SEATLY_COMMIT"
+                    echo "PROD mode $SEATLY_PROD_MODE for $SEATLY_COMMIT"
                 '''
             }
         }
         stage('PROD promote to ECR') {
-            when { expression { params.PROD_MODE in ['dry-run', 'deploy'] } }
+            when { expression { env.SEATLY_PROD_MODE in ['dry-run', 'deploy'] } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'seatly-aws-ci', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
                     sh 'mkdir -p ci-results/prod && bash deploy/kubernetes/scripts/promote-to-ecr.sh "$WORKSPACE/ci-results/prod/promotion-$SEATLY_COMMIT.json"'
@@ -112,7 +137,7 @@ pipeline {
             }
         }
         stage('PROD release record') {
-            when { expression { params.PROD_MODE in ['dry-run', 'deploy'] } }
+            when { expression { env.SEATLY_PROD_MODE in ['dry-run', 'deploy'] } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'seatly-aws-ci', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
                     sh 'bash deploy/kubernetes/scripts/prod-release.sh "$WORKSPACE/ci-results/prod/promotion-$SEATLY_COMMIT.json"'
@@ -121,21 +146,26 @@ pipeline {
             }
         }
         stage('PROD approval') {
-            when { expression { params.PROD_MODE in ['dry-run', 'deploy'] } }
+            when { expression { env.SEATLY_PROD_MODE in ['dry-run', 'deploy'] } }
             steps {
                 script {
                     def revision = sh(script: "sed -n 's/^APP_REVISION=//p' deploy/kubernetes/overlays/prod/release/revision.env", returnStdout: true).trim()
-                    timeout(time: 30, unit: 'MINUTES') {
-                        env.SEATLY_CONFIRM_REVISION = input(message: "Approve PROD ${params.PROD_MODE} of ${revision}?", ok: 'Approve', parameters: [string(name: 'CONFIRM_REVISION', defaultValue: '', trim: true, description: "Type ${revision} to approve.")])
+                    if (env.SEATLY_AUTO_RELEASE == 'true') {
+                        env.SEATLY_CONFIRM_REVISION = revision
+                        echo "PROD approval: standing approval, ${env.SEATLY_PROD_TAG} (${revision}) passed the DEV gates."
+                    } else {
+                        timeout(time: 30, unit: 'MINUTES') {
+                            env.SEATLY_CONFIRM_REVISION = input(message: "Approve PROD ${env.SEATLY_PROD_MODE} of ${revision}?", ok: 'Approve', parameters: [string(name: 'CONFIRM_REVISION', defaultValue: '', trim: true, description: "Type ${revision} to approve.")])
+                        }
                     }
                 }
             }
         }
         stage('PROD deploy over SSM') {
-            when { expression { params.PROD_MODE in ['dry-run', 'deploy'] } }
+            when { expression { env.SEATLY_PROD_MODE in ['dry-run', 'deploy'] } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'seatly-aws-ci', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY'), string(credentialsId: 'seatly-prod-instance', variable: 'SEATLY_PROD_INSTANCE')]) {
-                    withEnv(["SEATLY_DRY_RUN=${params.PROD_MODE == 'dry-run' ? '1' : '0'}", "SEATLY_RELEASE_TAG=${params.PROD_RELEASE_TAG ?: ''}"]) {
+                    withEnv(["SEATLY_DRY_RUN=${env.SEATLY_PROD_MODE == 'dry-run' ? '1' : '0'}", "SEATLY_RELEASE_TAG=${env.SEATLY_PROD_TAG ?: ''}"]) {
                         sh 'bash deploy/kubernetes/scripts/prod-deploy-ssm.sh'
                     }
                 }
