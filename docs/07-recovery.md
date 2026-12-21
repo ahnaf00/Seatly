@@ -1,12 +1,14 @@
 # Seatly recovery plan and test report
 
+**Version 0.2 · 21 December 2026** · v0.2 records the results of the three drills (#660625).
+
 **Version 0.1 · 18 December 2026** · v0.1 adds the drill sheet for D15-01 (#660625).
 
 **Purpose:** Measure how long PROD takes to recover from each incident and which confirmed bookings survive it.
 
 ## Scope
 
-On Tuesday 22 December, the PROD owner will run three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. Full node replacement and restore belong to #660626. That procedure and its results will be added by Wednesday 23 December.
+On Monday 21 December, one day early, the PROD owner ran the three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. Full node replacement and restore belong to #660626. That procedure and its results will be added by Wednesday 23 December.
 
 **Requirements:** PLT-MH6-03 requires timings and RTO/RPO for each incident. PLT-MH6-04 requires a procedure for each failure class. The [SRS](srs/SRS.md) sets the recovery criteria. The [technical specification](04-technical-specification.md) defines the recovery evidence.
 
@@ -103,10 +105,18 @@ Stop at the agreed stop time or earlier if service needs intervention. Record fa
 
 ## Evidence and results
 
-Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` and `660625-node`. For each prefix save `.csv`, `-summary.txt`, `-excerpt.csv`, `-before.txt`, `-after.txt` and `-ready.png`. Include the action timestamp, component Ready time, probe bounds, clock zones and any manual intervention in the ticket timeline. Crop screenshots to the relevant status and time.
+Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` and `660625-node`. For each prefix save `.csv`, `-summary.txt`, `-excerpt.csv`, `-timeline.txt`, `-before.txt`, `-after.txt` and `-ready.png`. Include the action timestamp, component Ready time, probe bounds, clock zones and any manual intervention in the ticket timeline. Crop screenshots to the relevant status and time.
 
 | Incident | Date | Failure start (UTC) | Detection time (UTC) | First healthy probe (UTC) | Last booking before failure | Last recovered booking | Record comparison | RTO | RPO | Probe gaps | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pod kill | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
-| Database restart | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
-| Node reboot | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
+| Pod kill | 21 Dec 2026 | 06:01:42.293786 | 06:01:42.95 to 06:01:44.16 | 06:01:47.95 to 06:01:49.16 | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | 22 rows and SGD 54000 minor units before and after. 0 missing, 0 extra, 0 changed. | About 6 s (5.7 to 6.9 s) | 0 s | GAP before home at 05:59:32 to 05:59:42, 06:00:11 to 06:00:27 and 06:03:05 to 06:03:14. All were outside the interruption. | Pass |
+| Database restart | 21 Dec 2026 | 06:06:48.340744 | 06:06:58.83 to 06:07:00.13 | 06:07:00.83 to 06:07:02.13 | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | 23 rows and SGD 56400 minor units before and after. 0 missing, 0 extra, 0 changed. | About 13 s (12.5 to 13.8 s) | 0 s | None. The 10 s step was the events timeout. | Pass |
+| Node reboot | 21 Dec 2026 | 06:10:25.078727 | 06:10:25.83 to 06:10:27.13 | 06:11:53.84 to 06:11:55.14 | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | 24 rows and SGD 58800 minor units before and after. 0 missing, 0 extra, 0 changed. | About 89 s (88.8 to 90.1 s) | 0 s | GAP before the healthy pair from 06:11:33 to 06:11:51. Other gaps were 06:09:58 to 06:10:12, 06:13:50 to 06:14:07, 06:15:42 to 06:15:57 and four more from 06:16:02 to 06:17:07. | Recovery passed. NFR-AVL-03 certificate check unverified |
+
+- Probe gaps use DEV time. Detection and first healthy times use PROD UTC. The attached `660625-clock-offset.txt` gives the offset for each window (about +3 s). Whole-second probe timestamps add 0 to 1 s of uncertainty.
+- The replacement event pod became Ready at 06:01:47Z, seen at 06:01:48.018112Z (5.7 s after failure start). PostgreSQL became Ready at 06:06:51Z, seen at 06:06:51.836271Z (3.5 s).
+- Database RTO includes the 10 s events timeout. The database was Ready before the observer could complete a healthy pair.
+- The last node failure puts recovery above 70.8 s. Recovery occurred in the gap before the healthy pair. The observed 88.8 to 90.1 s is an upper bound.
+- The monitoring tunnel also dropped briefly between the pod and database drills. All 13 targets were back by 06:04:40 on DEV, before the database drill.
+- After the reboot, the owner saw the monitoring tunnel reconnect by itself. All 13 PROD scrape targets were back by 06:12:50 on DEV. PROD alerts reached pending only. None fired in Prometheus.
+- The HTTPS entry recovered. The probe skips certificate validation and PROD uses a self-signed certificate. The NFR-AVL-03 automatic certificate check remains unverified.
