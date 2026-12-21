@@ -623,15 +623,36 @@ DAILY_REPORT = Path(__file__).resolve().parents[1] / "daily_report.py"
 
 def test_job_runs_build_report_after_verify_batch():
     bundle = DAILY_REPORT.with_name("databricks.yml").read_text(encoding="ascii")
-    tasks = [line for line in bundle.splitlines() if line.startswith("        - task_key:")]
-    assert len(tasks) == 2
-    assert len(tasks) <= 5
-    assert tasks == ["        - task_key: verify_batch", "        - task_key: build_report"]
+    tasks = bundle.split("\n        - task_key: ")[1:]
+    assert [task.splitlines()[0] for task in tasks] == [
+        "verify_batch", "build_report", "send_failure_details", "report_published",
+    ]
     assert "max_concurrent_runs: 1" in bundle
-    verify, build = bundle.split(tasks[1])
-    assert "notebook_path: ./smoke.py" in verify.split(tasks[0])[1]
+    verify, build, send, guard = tasks
+    assert "notebook_path: ./smoke.py" in verify
     assert "\n          depends_on:\n            - task_key: verify_batch\n" in build
     assert "notebook_path: ./daily_report.py" in build
+    assert "depends_on:\n            - task_key: verify_batch\n            - task_key: build_report\n" in send
+    assert "run_if: AT_LEAST_ONE_FAILED" in send
+    assert "alert_task:\n            alert_id: ${resources.alerts.seatly_report_failure.id}" in send
+    assert "warehouse_id: ${var.warehouse_id}" in send
+    assert "max_retries: 0" in send and "parameters:" not in send
+    assert "depends_on:\n            - task_key: build_report\n          condition_task:" in guard
+    assert "run_if:" not in guard
+    assert 'op: EQUAL_TO\n            left: "published"\n            right: "published"' in guard
+
+
+def test_failure_alert_emails_recent_failed_run():
+    bundle = DAILY_REPORT.with_name("databricks.yml").read_text(encoding="ascii")
+    alert = bundle.split("  alerts:\n    seatly_report_failure:\n")[1].split("\n  dashboards:")[0]
+    assert "pause_status: PAUSED" in alert
+    assert '        quartz_cron_schedule: "0 0 0 * * ?"\n' in alert
+    assert "        timezone_id: Asia/Dhaka\n" in alert
+    assert "source:\n          name: failure" in alert and "comparison_operator: IS_NOT_NULL" in alert
+    assert "FROM workspace.seatly.report_runs" in alert and "WHERE status = 'FAILED'" in alert
+    assert "max_by(" in alert and "INTERVAL 20 MINUTES" in alert
+    assert "AS failure" in alert and "No failure record was found. Open the job run for details." in alert
+    assert "user_email: ${var.failure_recipient}" in alert and "{{QUERY_RESULT_VALUE}}" in alert
 
 
 def test_daily_report_without_dbutils_does_nothing(monkeypatch):
@@ -677,7 +698,10 @@ def test_verify_task_returns_smoke_runner_result(notebook_widgets, files, monkey
     values["batch_id"] = BATCH
     volume = files[1].parent.parent
     monkeypatch.setattr("pathlib.Path", lambda _: volume)
+    write_history = Mock()
+    monkeypatch.setattr(reporting, "write_report_run", write_history)
     runpy.run_path(str(DAILY_REPORT.with_name("smoke.py")), init_globals={"dbutils": dbutils})
+    write_history.assert_not_called()
     assert json.loads(dbutils.notebook.exit.call_args.args[0]) == {
         "run_id": 42, "result": {"business_date": DAY, "batch_id": BATCH, "rows": 1,
                                  "confirmed_count": 1, "confirmed_amount_minor": 2300,
@@ -753,4 +777,4 @@ def test_bundle_defines_private_daily_sales_dashboard():
     assert "      embed_credentials: false" in lines
     assert "      warehouse: Serverless Starter Warehouse" in lines
     assert "permissions:" not in bundle
-    assert sum(line.startswith("        - task_key:") for line in lines) == 2
+    assert sum(line.startswith("        - task_key:") for line in lines) == 4

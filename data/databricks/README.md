@@ -23,7 +23,7 @@ databricks bundle validate --profile seatly-smoke
 Pop-Location
 ```
 
-The [Windows smoke runner](../export/#run-the-approved-cloud-smoke-test) deploys `seatly_w1_smoke` and supplies the Dhaka business date and batch UUID. Set `BUNDLE_VAR_failure_recipient` in that shell before validation, deployment or a bundle run. One serverless notebook verifies the CSV hash, row count, confirmed count and confirmed amount against the manifest. To test its validation logic locally, run `python -m pytest -q data/databricks/tests` from the repository root.
+The [Windows smoke runner](../export/#run-the-approved-cloud-smoke-test) deploys `seatly_w1_smoke` and supplies the Dhaka business date and batch UUID. Set `BUNDLE_VAR_failure_recipient` to the email of a workspace user in that shell before validation, deployment or a bundle run. One serverless notebook verifies the CSV hash, row count, confirmed count and confirmed amount against the manifest. To test its validation logic locally, run `python -m pytest -q data/databricks/tests` from the repository root.
 
 ## Staged reporting (#660620)
 
@@ -40,7 +40,8 @@ Before publication, `not_empty` checks for booking rows, `no_duplicates` checks 
 `required_fields` validates required fields and `values_make_sense` checks booking values.
 `totals_match` compares Bronze and Silver with the manifest's `row_count`, `confirmed_count`
 and `confirmed_amount_minor`, and verifies the two confirmed totals against the proposed Gold rows.
-If any check fails, the task writes a `FAILED` row to `report_runs`, fails the job and leaves Gold unchanged.
+A failed check leaves Gold unchanged. A failure in either `verify_batch` or `build_report` writes a `FAILED` row to `report_runs`.
+`send_failure_details` emails the day, step and reason through the SQL alert, and `report_published` keeps the run Failed.
 
 Gold uses the Dhaka (UTC+6) date of `confirmed_at`. Publication replaces all affected dates in one step.
 

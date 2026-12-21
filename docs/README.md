@@ -8,7 +8,7 @@
 
 **Tech:** Markdown. Diagrams as Mermaid source (`.mmd`) with an exported image (`.svg`).
 
-**Status:** Documents 1–4 are at v1.1–v1.6 (5–17 December 2026). SRS v1.3. The runbook has its service-level section (v0.1, 17 December 2026). Documents 6–9 are completed by Checkpoint 4.
+**Status:** Documents 1–4 are at v1.1–v1.6 (5–17 December 2026). SRS v1.3. The runbook is at v0.3 (21 December 2026). Documents 6–9 are completed by Checkpoint 4.
 
 **Requirements:** PLT-MH10-01 through PLT-MH10-03.
 

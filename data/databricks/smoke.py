@@ -4,7 +4,7 @@ import hashlib
 import io
 import json
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -46,11 +46,14 @@ if "dbutils" in globals():
     volume_root = dbutils.widgets.get("volume_root")
     business_date = dbutils.widgets.get("business_date")
     batch_id = dbutils.widgets.get("batch_id")
+    started_at = datetime.now(timezone.utc)
     try:
         result = verify_batch(volume_root, business_date, batch_id)
     except Exception as exc:
-        reason = " ".join(str(exc).split()) or type(exc).__name__
-        raise RuntimeError(f"day={business_date} step=verify_batch reason={reason}") from exc
+        import reporting
+
+        reporting.fail_run(spark, None, business_date, batch_id, dbutils.widgets.get("job_run_id"),
+                           started_at, [], "verify_batch", exc)
     dbutils.notebook.exit(json.dumps({
         "run_id": int(dbutils.widgets.get("job_run_id")),
         "result": result,
