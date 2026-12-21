@@ -442,66 +442,66 @@ def write_report_run(spark, record):
     """, source=source)
 
 
+def fail_run(spark, manifest, business_date, batch_id, run_id, started_at, results, step, error):
+    reason = " ".join(str(error).split()) or type(error).__name__
+    line = f"day={business_date} step={step} reason={reason}"
+    publication = {"publish_gold": "failed", "write_report_run": "published"}.get(step, "skipped")
+    record = control_record(manifest, run_id, results, "FAILED", step, reason, publication, [],
+                            started_at, datetime.now(timezone.utc))
+    record.update(business_date=business_date, batch_id=batch_id)
+    try:
+        write_report_run(spark, record)
+    except Exception as history_error:
+        raise RuntimeError(line) from history_error
+    raise RuntimeError(line) from error
+
+
 def run_report(spark, volume_root, business_date, batch_id, run_id, now=None):
     started_at = now or datetime.now(timezone.utc)
     manifest = None
     results = []
-
-    def finish(status, failed_step, reason, publication, totals):
-        record = control_record(manifest, run_id, results, status, failed_step, reason, publication,
-                                totals, started_at, datetime.now(timezone.utc))
-        if manifest is None:
-            record.update(business_date=business_date, batch_id=batch_id)
-        write_report_run(spark, record)
-        return record
-
+    step = "read_batch"
     try:
         manifest, rows = read_batch(volume_root, business_date, batch_id)
-    except (ValueError, OSError) as exc:
-        finish("FAILED", "read_batch", str(exc), "skipped", [])
-        raise RuntimeError(str(exc)) from exc
-
-    step = "write_bronze"
-    check_failure = None
-    try:
+        step = "write_bronze"
         source_file = f"{volume_root}/date={business_date}/{batch_id}.csv"
         bronze = bronze_records(manifest, rows, source_file, run_id, started_at)
         write_bronze(spark, bronze)
 
         step = "quality_gate"
         results, silver, gold = check_batch(manifest, bronze, started_at)
-        failed = [result["check"] for result in results if not result["passed"]]
+        failed = [r for r in results if not r["passed"]]
         if failed:
-            check_failure = "Failed checks: " + ", ".join(failed)
-            finish("FAILED", step, check_failure, "skipped", [])
-            raise RuntimeError(check_failure)
+            cause = next((r for r in failed if not r["detail"].startswith("not evaluated:")), failed[0])
+            step = f"check:{cause['check']}"
+            raise ValueError(cause["detail"])
 
         step = "prior_sales_dates"
         dates = prior_sales_dates(spark, [row["booking_id"] for row in silver])
         dates = dates.union(row["sales_date"] for row in gold)
         step = "write_silver"
         write_silver(spark, silver)
-        step = "silver_duplicates"
+        step = "check:no_duplicates"
         duplicates = silver_duplicate_count(spark)
         if duplicates > 0:
-            reason = f"no_duplicates: {duplicates} duplicate booking IDs in Silver"
+            reason = f"{duplicates} duplicate booking IDs in Silver"
             results[CHECK_NAMES.index("no_duplicates")].update(passed=False, detail=reason)
-            check_failure = reason
-            finish("FAILED", step, reason, "skipped", [])
-            raise RuntimeError(reason)
+            raise ValueError(reason)
 
         step = "publish_gold"
         publish_gold(spark, dates, run_id, started_at)
-        step = "published_totals"
-        totals = published_totals(spark, dates)
-    except Exception as exc:
-        if check_failure is not None:
-            raise
-        reason = f"{type(exc).__name__}: {exc}"
-        if step == "published_totals":
-            return finish("PUBLISHED", step, reason, "published", [])
-        publication = "failed" if step == "publish_gold" else "skipped"
-        finish("FAILED", step, reason, publication, [])
-        raise RuntimeError(reason) from exc
+        failed_step = reason = None
+        try:
+            totals = published_totals(spark, dates)
+        except Exception as exc:
+            failed_step = "published_totals"
+            reason = f"{type(exc).__name__}: {exc}"
+            totals = []
 
-    return finish("PUBLISHED", None, None, "published", totals)
+        step = "write_report_run"
+        record = control_record(manifest, run_id, results, "PUBLISHED", failed_step, reason, "published",
+                                totals, started_at, datetime.now(timezone.utc))
+        write_report_run(spark, record)
+        return record
+    except Exception as exc:
+        fail_run(spark, manifest, business_date, batch_id, run_id, started_at, results, step, exc)

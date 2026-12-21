@@ -6,6 +6,8 @@ sync:
     - tests/**
 
 variables:
+  failure_recipient:
+    description: Email of a workspace user who receives reporting job failure notifications.
   volume_root:
     description: Root path of the orders folder in the private UC Volume.
     default: /Volumes/workspace/seatly/raw/orders
@@ -15,6 +17,41 @@ variables:
       warehouse: Serverless Starter Warehouse
 
 resources:
+  alerts:
+    seatly_report_failure:
+      display_name: Seatly daily report failed
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT coalesce(
+          max_by(concat('day=', coalesce(business_date, 'unknown'),
+                        ' step=', coalesce(failed_step, 'unknown'),
+                        ' reason=', coalesce(reason, 'unknown')), finished_at),
+          'No failure record was found. Open the job run for details.'
+        ) AS failure
+        FROM workspace.seatly.report_runs
+        WHERE status = 'FAILED'
+          AND finished_at BETWEEN current_timestamp() - INTERVAL 20 MINUTES AND current_timestamp()
+      evaluation:
+        source:
+          name: failure
+        comparison_operator: IS_NOT_NULL
+        empty_result_state: TRIGGERED
+        notification:
+          retrigger_seconds: 1
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.failure_recipient}
+      custom_template_format: HTML
+      custom_summary: Seatly daily report failed
+      custom_description: |
+        <p>{{QUERY_RESULT_VALUE}}</p>
+        <p>A failed check leaves the published report unchanged. Open the job run for details.
+        Check the publication column in workspace.seatly.report_runs.</p>
+      # Only the job evaluates this alert.
+      schedule:
+        quartz_cron_schedule: "0 0 0 * * ?"
+        timezone_id: Asia/Dhaka
+        pause_status: PAUSED
   dashboards:
     seatly_daily_sales:
       display_name: Seatly daily sales
@@ -24,6 +61,9 @@ resources:
   jobs:
     seatly_w1_smoke:
       name: seatly_w1_smoke
+      email_notifications:
+        on_failure:
+          - ${var.failure_recipient}
       max_concurrent_runs: 1
       timeout_seconds: 900
       parameters:
@@ -46,6 +86,23 @@ resources:
           notebook_task:
             notebook_path: ./daily_report.py
           max_retries: 0
+        - task_key: send_failure_details
+          depends_on:
+            - task_key: verify_batch
+            - task_key: build_report
+          run_if: AT_LEAST_ONE_FAILED
+          alert_task:
+            alert_id: ${resources.alerts.seatly_report_failure.id}
+            warehouse_id: ${var.warehouse_id}
+          max_retries: 0
+        # This last task keeps the run Failed when the report fails.
+        - task_key: report_published
+          depends_on:
+            - task_key: build_report
+          condition_task:
+            op: EQUAL_TO
+            left: "published"
+            right: "published"
 
 targets:
   smoke:

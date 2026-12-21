@@ -403,12 +403,13 @@ def test_run_report_failed_gate(report_run):
     calls, spark = report_run
     manifest, _ = calls.read_batch.return_value
     manifest["confirmed_count"] = 99
-    with pytest.raises(RuntimeError, match="totals_match"):
+    with pytest.raises(RuntimeError) as raised:
         reporting.run_report(spark, VOLUME, DAY, BATCH, "r", START)
     assert [call[0] for call in calls.mock_calls] == ["read_batch", "write_bronze", "write_report_run"]
     record = calls.write_report_run.call_args.args[1]
-    assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", "quality_gate", "skipped")
-    assert "totals_match" in record["reason"]
+    assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", "check:totals_match", "skipped")
+    assert str(raised.value) == f"day={DAY} step=check:totals_match reason={record['reason']}"
+    assert "manifest=(3, 99, 3000)" in record["reason"]
     assert [r["check"] for r in json.loads(record["checks"]) if not r["passed"]] == ["totals_match"]
 
 
@@ -436,7 +437,7 @@ def test_run_report_duplicate_in_silver(report_run):
     calls.published_totals.assert_not_called()
     calls.write_report_run.assert_called_once()
     record = calls.write_report_run.call_args.args[1]
-    assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", "silver_duplicates", "skipped")
+    assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", "check:no_duplicates", "skipped")
     assert [r["check"] for r in json.loads(record["checks"]) if not r["passed"]] == ["no_duplicates"]
 
 
@@ -453,7 +454,8 @@ def test_run_report_records_write_failure(report_run, step, error, publication):
     calls.write_report_run.assert_called_once()
     record = calls.write_report_run.call_args.args[1]
     assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", step, publication)
-    assert record["reason"] == str(raised.value) == f"{type(error).__name__}: {error}"
+    assert record["reason"] == str(error)
+    assert str(raised.value) == f"day={DAY} step={step} reason={error}"
     assert raised.value.__cause__ is error
     assert json.loads(record["published_totals"]) == []
     if step == "write_bronze":
@@ -476,20 +478,181 @@ def test_run_report_published_totals_failure(report_run):
     assert json.loads(record["published_totals"]) == []
 
 
+def test_history_failure_after_publish_reports_original_error(report_run):
+    calls, spark = report_run
+    calls.write_report_run.side_effect = [RuntimeError("History\nunavailable"), OSError("Offline")]
+    with pytest.raises(RuntimeError) as raised:
+        reporting.run_report(spark, VOLUME, DAY, BATCH, "r", START)
+    assert str(raised.value) == f"day={DAY} step=write_report_run reason=History unavailable"
+    calls.publish_gold.assert_called_once()
+    failure = calls.write_report_run.call_args.args[1]
+    assert (failure["status"], failure["publication"]) == ("FAILED", "published")
+
+
+def test_gold_replaces_affected_dates():
+    spark = Mock()
+    reporting.publish_gold(spark, {SALES_DATE}, "r", START)
+    sql = " ".join(spark.sql.call_args.args[0].split())
+    assert f"INSERT INTO {reporting.GOLD_TABLE} REPLACE WHERE sales_date IN (DATE '{DAY}')" in sql
+
+
+@pytest.fixture
+def retained_batches(tmp_path, monkeypatch, batch):
+    manifest, rows = batch
+    raw = [{name: row[name] for name in reporting.EXPORT_COLUMNS} for row in rows]
+    raw[1]["event_id"] = "3"
+    prior = [{**row, "id": "past-" + row["id"],
+              "confirmed_at": row["confirmed_at"].replace(DAY, PRIOR_DATE.isoformat())}
+             for row in raw]
+    for day, batch_id, records in ((DAY, BATCH, raw), (PRIOR_DATE.isoformat(), OTHER_BATCH, prior)):
+        directory = tmp_path / f"date={day}"
+        directory.mkdir()
+        path = directory / f"{batch_id}.csv"
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, reporting.EXPORT_COLUMNS)
+            writer.writeheader()
+            writer.writerows(records)
+        controls = {**manifest, "business_date": day, "batch_id": batch_id,
+                    "schema_version": 1, "columns": reporting.EXPORT_COLUMNS,
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        path.with_suffix(".manifest.json").write_text(json.dumps(controls), encoding="utf-8")
+    monkeypatch.setattr(reporting, "Path", lambda _: tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def tables(monkeypatch):
+    # Model the Delta storage boundary. Reads, validation and projection use the job code.
+    silver, gold = {}, {}
+
+    def merge_silver(spark, records):
+        for row in records:
+            previous = silver.get(row["booking_id"])
+            if previous is None or row["updated_at"] > previous["updated_at"]:
+                silver[row["booking_id"]] = row
+
+    def replace_gold(spark, dates, run_id, published_at):
+        for key in list(gold):
+            if key[0] in dates:
+                del gold[key]
+        for row in reporting.gold_rows(silver.values()):
+            if row["sales_date"] in dates:
+                key = row["sales_date"], row["event_id"], row["currency"]
+                gold[key] = {**row, "run_id": run_id, "published_at": published_at}
+
+    def published_totals(spark, dates):
+        totals = {}
+        for (day, _, currency), row in gold.items():
+            if day in dates:
+                total = totals.setdefault((day, currency), {
+                    "sales_date": day.isoformat(), "currency": currency,
+                    "confirmed_count": 0, "amount_minor": 0,
+                })
+                for field in ("confirmed_count", "amount_minor"):
+                    total[field] += row[field]
+        return [totals[key] for key in sorted(totals)]
+
+    monkeypatch.setattr(reporting, "write_bronze", Mock())
+    monkeypatch.setattr(reporting, "prior_sales_dates", lambda spark, ids: {
+        r["confirmed_at"].astimezone(reporting.DHAKA).date() for key, r in silver.items()
+        if key in ids and r["status"] == "CONFIRMED"})
+    monkeypatch.setattr(reporting, "write_silver", merge_silver)
+    monkeypatch.setattr(reporting, "silver_duplicate_count", lambda spark: 0)
+    monkeypatch.setattr(reporting, "published_totals", published_totals)
+    monkeypatch.setattr(reporting, "publish_gold", replace_gold)
+    monkeypatch.setattr(reporting, "write_report_run", Mock())
+    return silver, gold
+
+
+def test_failed_check_preserves_previous_gold(retained_batches, tables):
+    _, gold = tables
+    reporting.run_report(None, VOLUME, DAY, BATCH, "first", START)
+    previous = gold.copy()
+    path = retained_batches / f"date={DAY}" / f"{BATCH}.manifest.json"
+    manifest = json.loads(path.read_bytes())
+    manifest["confirmed_amounts_by_currency"] = {"BDT": 3000}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RuntimeError) as raised:
+        reporting.run_report(None, VOLUME, DAY, BATCH, "fault", START)
+    record = reporting.write_report_run.call_args.args[1]
+    assert (record["status"], record["business_date"], record["failed_step"]) == ("FAILED", DAY, "check:totals_match")
+    assert str(raised.value) == f"day={DAY} step=check:totals_match reason={record['reason']}"
+    assert "confirmed_amounts_by_currency" in record["reason"]
+    assert gold == previous and len(previous) == 2
+
+
+def test_replay_preserves_rows_and_totals(retained_batches, tables):
+    silver, gold = tables
+    first = reporting.run_report(None, VOLUME, DAY, BATCH, "first", START)
+
+    def business_rows():
+        fields = ("sales_date", "event_id", "event_title", "currency", "confirmed_count", "amount_minor")
+        return sorted(tuple(row[field] for field in fields) for row in gold.values())
+
+    previous = business_rows()
+    second = reporting.run_report(None, VOLUME, DAY, BATCH, "second", START)
+    assert business_rows() == previous and (len(silver), len(gold)) == (3, 2)
+    assert second["published_totals"] == first["published_totals"]
+
+
+def test_backfill_preserves_other_dates(retained_batches, tables):
+    silver, gold = tables
+    reporting.run_report(None, VOLUME, DAY, BATCH, "first", START)
+    bookings, sales = silver.copy(), gold.copy()
+    reporting.run_report(None, VOLUME, PRIOR_DATE.isoformat(), OTHER_BATCH, "backfill", START)
+    assert {k: r for k, r in silver.items() if r["business_date"] == DAY} == bookings
+    assert {k: r for k, r in gold.items() if k[0] == SALES_DATE} == sales
+    assert len(silver) == 6 and len(gold) == 4
+
+
+def test_rebuild_from_retained_batches(retained_batches, tables):
+    silver, gold = tables
+    expected = {(day, event, currency): (1, amount) for day in (PRIOR_DATE, SALES_DATE)
+                for event, currency, amount in ((2, "BDT", 2300), (3, "USD", 700))}
+    for attempt in ("original", "rebuild"):
+        silver.clear()
+        gold.clear()
+        for day, batch_id in ((PRIOR_DATE.isoformat(), OTHER_BATCH), (DAY, BATCH)):
+            reporting.run_report(None, VOLUME, day, batch_id, f"{attempt}-{day}", START)
+        assert len(silver) == 6
+        assert {key: (row["confirmed_count"], row["amount_minor"]) for key, row in gold.items()} == expected
+
+
 DAILY_REPORT = Path(__file__).resolve().parents[1] / "daily_report.py"
 
 
 def test_job_runs_build_report_after_verify_batch():
     bundle = DAILY_REPORT.with_name("databricks.yml").read_text(encoding="ascii")
-    tasks = [line for line in bundle.splitlines() if line.startswith("        - task_key:")]
-    assert len(tasks) == 2
-    assert len(tasks) <= 5
-    assert tasks == ["        - task_key: verify_batch", "        - task_key: build_report"]
+    tasks = bundle.split("\n        - task_key: ")[1:]
+    assert [task.splitlines()[0] for task in tasks] == [
+        "verify_batch", "build_report", "send_failure_details", "report_published",
+    ]
     assert "max_concurrent_runs: 1" in bundle
-    verify, build = bundle.split(tasks[1])
-    assert "notebook_path: ./smoke.py" in verify.split(tasks[0])[1]
+    verify, build, send, guard = tasks
+    assert "notebook_path: ./smoke.py" in verify
     assert "\n          depends_on:\n            - task_key: verify_batch\n" in build
     assert "notebook_path: ./daily_report.py" in build
+    assert "depends_on:\n            - task_key: verify_batch\n            - task_key: build_report\n" in send
+    assert "run_if: AT_LEAST_ONE_FAILED" in send
+    assert "alert_task:\n            alert_id: ${resources.alerts.seatly_report_failure.id}" in send
+    assert "warehouse_id: ${var.warehouse_id}" in send
+    assert "max_retries: 0" in send and "parameters:" not in send
+    assert "depends_on:\n            - task_key: build_report\n          condition_task:" in guard
+    assert "run_if:" not in guard
+    assert 'op: EQUAL_TO\n            left: "published"\n            right: "published"' in guard
+
+
+def test_failure_alert_emails_recent_failed_run():
+    bundle = DAILY_REPORT.with_name("databricks.yml").read_text(encoding="ascii")
+    alert = bundle.split("  alerts:\n    seatly_report_failure:\n")[1].split("\n  dashboards:")[0]
+    assert "pause_status: PAUSED" in alert
+    assert '        quartz_cron_schedule: "0 0 0 * * ?"\n' in alert
+    assert "        timezone_id: Asia/Dhaka\n" in alert
+    assert "source:\n          name: failure" in alert and "comparison_operator: IS_NOT_NULL" in alert
+    assert "FROM workspace.seatly.report_runs" in alert and "WHERE status = 'FAILED'" in alert
+    assert "max_by(" in alert and "INTERVAL 20 MINUTES" in alert
+    assert "AS failure" in alert and "No failure record was found. Open the job run for details." in alert
+    assert "user_email: ${var.failure_recipient}" in alert and "{{QUERY_RESULT_VALUE}}" in alert
 
 
 def test_daily_report_without_dbutils_does_nothing(monkeypatch):
@@ -528,6 +691,36 @@ def test_daily_report_returns_publication_json(notebook_widgets, monkeypatch):
             "publication": "published", "published_totals": totals,
         },
     }, sort_keys=True))
+
+
+def test_verify_task_returns_smoke_runner_result(notebook_widgets, files, monkeypatch):
+    dbutils, values = notebook_widgets
+    values["batch_id"] = BATCH
+    volume = files[1].parent.parent
+    monkeypatch.setattr("pathlib.Path", lambda _: volume)
+    write_history = Mock()
+    monkeypatch.setattr(reporting, "write_report_run", write_history)
+    runpy.run_path(str(DAILY_REPORT.with_name("smoke.py")), init_globals={"dbutils": dbutils})
+    write_history.assert_not_called()
+    assert json.loads(dbutils.notebook.exit.call_args.args[0]) == {
+        "run_id": 42, "result": {"business_date": DAY, "batch_id": BATCH, "rows": 1,
+                                 "confirmed_count": 1, "confirmed_amount_minor": 2300,
+                                 "sha256": files[0]["sha256"], "status": "SUCCESS"},
+    }
+
+
+def test_build_task_alert_matches_history(notebook_widgets, report_run):
+    dbutils, values = notebook_widgets
+    values["batch_id"] = BATCH
+    calls, spark = report_run
+    manifest, _ = calls.read_batch.return_value
+    manifest["row_count"] += 1
+    with pytest.raises(RuntimeError) as raised:
+        runpy.run_path(str(DAILY_REPORT), init_globals={"dbutils": dbutils, "spark": spark})
+    record = calls.write_report_run.call_args.args[1]
+    assert record["business_date"] == DAY and record["failed_step"] == "check:totals_match"
+    assert str(raised.value) == f"day={DAY} step=check:totals_match reason={record['reason']}"
+    dbutils.notebook.exit.assert_not_called()
 
 
 def test_daily_report_propagates_run_report_failure(notebook_widgets, monkeypatch):
@@ -584,4 +777,4 @@ def test_bundle_defines_private_daily_sales_dashboard():
     assert "      embed_credentials: false" in lines
     assert "      warehouse: Serverless Starter Warehouse" in lines
     assert "permissions:" not in bundle
-    assert sum(line.startswith("        - task_key:") for line in lines) == 2
+    assert sum(line.startswith("        - task_key:") for line in lines) == 4
