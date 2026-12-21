@@ -28,7 +28,7 @@ The user also carries the trainee permissions boundary.
 
 Jenkins can release to PROD without a person handling AWS credentials. The cost is a long-lived key that must be protected and rotated.
 
-**Main risk:** `AWS-RunShellScript` runs as root on the node. Anyone holding the key can run any command on PROD, including reading its secrets and data. The Jenkins approval step and the namespace-scoped deploy token limit the pipeline, not the key. Treat the key as root access to the node.
+**Main risk:** `AWS-RunShellScript` runs as root on the node. Anyone holding the key can run any command on PROD, including reading its secrets and data. Jenkins releases automatically only when a commit with a `v1.0.<n>` tag passes the DEV gates. That check and the namespace-scoped deploy token limit the pipeline, not the key. Treat the key as root access to the node.
 
 Controls:
 
