@@ -8,7 +8,7 @@
 
 **Tech:** Markdown. Diagrams as Mermaid source (`.mmd`) with an exported image (`.svg`).
 
-**Status:** Documents 1–4 are at v1.1–v1.6 (5–17 December 2026). SRS v1.3. The runbook is at v0.3 (21 December 2026). Documents 6–9 are completed by Checkpoint 4.
+**Status:** The BRD is v1.1, the WBS is v1.2 and the project plan is v1.3. The technical specification is v1.8 and the SRS is v1.4. The seven decision records are accepted. The runbook is v0.4 and the recovery report is v0.3. The cost report is v0.2. The release declaration is v0.2 (draft). Record the final values for document 9 and the PROD rebuild result by the final freeze on Thursday 24 December 2026 at 17:00 Dhaka.
 
 **Requirements:** PLT-MH10-01 through PLT-MH10-03.
 
@@ -23,10 +23,10 @@ Each document starts with its version and date and is updated whenever the platf
 | 5 | Decision Records | [adr/](adr/) | As decided, all by CP4 |
 | 6 | Operations Runbook | [06-runbook.md](06-runbook.md) | CP4 · Thu 24 Dec |
 | 7 | Recovery Plan and Test Report | [07-recovery.md](07-recovery.md) | CP4 · Thu 24 Dec |
-| 8 | Cost Report | `08-cost-report.md` | CP4 · Thu 24 Dec |
+| 8 | Cost Report | [08-cost-report.md](08-cost-report.md) | CP4 · Thu 24 Dec |
 | 9 | Release Declaration | [09-release-declaration.md](09-release-declaration.md) | Final freeze · Thu 24 Dec, 17:00 |
 
 Slides (at most eight) and the clean-up proof with reflection are submitted on Redmine, not stored here.
 
 - [diagrams/](diagrams/) Diagram sources and images used by the documents.
-- [srs/](srs/) Software requirements specification (v1.3), its change log and archived versions.
+- [srs/](srs/) Software requirements specification (v1.4), its change log and archived versions.
