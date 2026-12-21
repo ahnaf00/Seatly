@@ -1,6 +1,6 @@
 # Seatly cost report
 
-**Version 0.1 · 18 December 2026** · v0.1 adds the inventory, projection worksheet and security check sheet for D15-02 (#660628). The owner adds dated results on 22 December. The report is finalised for Checkpoint 4 on 24 December.
+**Version 0.2 · 21 December 2026** · v0.1 (18 December) added the inventory, projection worksheet and security check sheet for D15-02 (#660628). v0.2 adds the dated cost, inventory and security results of 21 December. The report is finalised for Checkpoint 4 on 24 December.
 
 ## 1. Purpose and scope
 
@@ -31,7 +31,7 @@ Requirement text from `docs/srs/SRS.md:591–597`, `:625–626`, `:485–489` an
 
 ## 3. Resource inventory
 
-Declared quantities. Confirm deployment and usage in §6. Short source paths in this section are relative to `infra/terraform/`. Resource labels are Terraform addresses. For indexed resources, compare each instance. The five project tags are Name, Owner, Project, Environment and CostCenter (`prod/main.tf:10`, `prod/compute.tf:60`).
+Declared quantities. Deployment and usage were confirmed on 21 December (see §6). Short source paths in this section are relative to `infra/terraform/`. Resource labels are Terraform addresses. For indexed resources, compare each instance. The five project tags are Name, Owner, Project, Environment and CostCenter (`prod/main.tf:10`, `prod/compute.tf:60`).
 
 | Resource (Terraform address) | Purpose | Billing or reconciliation unit | Quantity | Hours or retention | Source file:line |
 | --- | --- | --- | --- | --- | --- |
@@ -57,44 +57,61 @@ Declared quantities. Confirm deployment and usage in §6. Short source paths in 
 
 USD. The plan uses **20 service days × 8 h = 160 h**, one public IPv4 while running and 30 GB of gp3 for a full month. Its engagement estimate covers **1–29 December**. It allows 12 working days at up to 10 h from D7 to D17 and on the presentation day. Disk is retained 9–29 December inclusive. Other engagement usage starts on D3. Planning inputs and pricing references: `docs/03-project-plan.md:53–75`, [AWS IPv4 pricing](https://aws.amazon.com/vpc/pricing/), [AWS Pricing Calculator](https://calculator.aws/), Academy AWS Guideline.
 
-| Component | Illustrative scheduled month | Engagement estimate | Observed on 22 Dec |
+| Component | Illustrative scheduled month | Engagement estimate | Observed 1–21 Dec |
 | --- | --- | --- | --- |
-| Linux On-Demand EC2 | 160 h × $0.060/h allowance = $9.60 | 120 h × $0.060/h = $7.20 | To record on 22 Dec |
-| Public IPv4 | 160 h × $0.005/h = $0.80 | 120 h × $0.005/h = $0.60 | To record on 22 Dec |
-| gp3 | 30 GB-month × $0.12 allowance = $3.60 | 30 GB × 21 days (≈ 0.7 month) × $0.12 = $2.52 | To record on 22 Dec |
-| Other usage | $5 allowance for S3, ECR, CloudWatch, notifications, scheduling, transfer and incidental usage | $4 for state, raw and backup buckets, ECR, CloudWatch, SNS and scheduling | To record on 22 Dec |
-| Total, excluding tax and credits | $9.60 + $0.80 + $3.60 + $5.00 = **$19.00** | $7.20 + $0.60 + $2.52 + $4.00 ≈ **$14.32** | To record on 22 Dec |
+| Linux On-Demand EC2 | 160 h × $0.060/h allowance = $9.60 | 120 h × $0.060/h = $7.20 | 58.48 h × $0.0472/h = $2.7603 |
+| Public IPv4 | 160 h × $0.005/h = $0.80 | 120 h × $0.005/h = $0.60 | 58.57 h × $0.005/h = $0.2928 |
+| gp3 | 30 GB-month × $0.12 allowance = $3.60 | 30 GB × 21 days (≈ 0.7 month) × $0.12 = $2.52 | 11.00 GB-month × $0.096/GB-month = $1.0560 |
+| Other usage | $5.00 allowance for S3, ECR, CloudWatch, notifications, scheduling, transfer and incidental usage | $4.00 for state, raw and backup buckets, ECR, CloudWatch, SNS and scheduling | 0.2249 GB-month of storage, 297 writes, 815 reads and data transfer at billed rates (detail below). Total less compute, address and gp3 = $0.02. |
+| Total, excluding tax and credits | $9.60 + $0.80 + $3.60 + $5.00 = **$19.00** | $7.20 + $0.60 + $2.52 + $4.00 ≈ **$14.32** | **$4.1333** |
 
-**Schedule basis.** Defaults are 09:00–18:00 Dhaka (03:00–12:00 UTC), Monday–Friday. Skip starts on 16 and 25 December. Evening stops still run. A node provisioned throughout December 2026 would have (23 weekdays − 2 holidays) × 9 h = **189 scheduled hours**. Restrict the calendar to actual provisioned dates. Check overrides, manual starts, holiday skips and early stops against instance history. The plan gives no 730 h scenario. Sources: `infra/terraform/prod/schedule.tf:1,13,25,126`, `infra/terraform/prod/README.md:232–234`.
+**Schedule basis.** Defaults are 09:00–18:00 Dhaka (03:00–12:00 UTC), Monday–Friday. Skip starts on 16 and 25 December. Evening stops still run. A node provisioned throughout December 2026 would have (23 weekdays − 2 holidays) × 9 h = **189 scheduled hours**. The bill shows 3.11 h on 9 Dec and 10.37 h on 11 Dec. Normal workdays (10, 14, 15, 17 and 18 Dec) each had 9.00 h. The weekends (12–13 and 19–20 Dec) and the holiday (16 Dec) had 0 h. The plan gives no 730 h scenario. Sources: `infra/terraform/prod/schedule.tf:1,13,25,126`, `infra/terraform/prod/README.md:232–234`.
 
-**Owner calculation.** Record a dated Singapore Linux On-Demand quote for the observed instance type and confirm gp3 and IPv4 rates. For unit prices absent from the plan use **Rate to confirm on 22 Dec** ([AWS Pricing Calculator](https://calculator.aws/)). Use the inventory units for each service. Multiply projected running hours by instance count and compute rate, address-hours by IPv4 rate, and allocated GB by retained month fraction and gp3 rate. Add applicable surplus CPU charges and the sum of storage, requests, log ingestion, alarm metrics, notifications, invocation duration, transfer and other attributable usage × their respective rates. Replace the other-usage allowance once itemised. Count each charge once. **Reconciled monthly total: To calculate on 22 Dec.**
+**Rates used.** The rates come from the 21 December bill. No price-list quote was used for the projection. Each charge is counted once. The alarm list price on 15 December was $0.10 per alarm per month, or $0.30 for three. Usage was within the shared free tier.
 
-Use the following rows for the revised monthly estimate. Enter a dated rate for each applicable usage type and the evidence period for its quantity. Price storage over the retained fraction of the month. Project activity over the remaining scheduled days. Allocate transfer by billing service once.
+The projection uses 160 running hours and a full month of disk storage.
 
-| Charge | Monthly quantity × rate | Rate source | Observed on 22 Dec |
+| Charge | Monthly quantity × rate | Rate source | Observed 1–21 Dec |
 | --- | --- | --- | --- |
-| Node and address | Projected running hours × observed instance count × Linux rate, plus address-hours × IPv4 rate | Dated Singapore quote and IPv4 pricing above | To record on 22 Dec |
-| Root disk | Allocated GB × retained month fraction × gp3 rate. Add any billed extra IOPS or throughput. | Dated gp3 quote. Rate to confirm on 22 Dec for extras ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| Surplus CPU | Billed surplus vCPU-hours × credit rate | Rate to confirm on 22 Dec ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| S3 and ECR | Average retained GB × month fraction × service storage rate. Include S3 noncurrent versions. Add S3 request quantities by class × class rate. | Rate to confirm on 22 Dec ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| CloudWatch | Ingested GB × ingestion rate + stored GB-month × storage rate + alarm metric-months × alarm rate | Rate to confirm on 22 Dec ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| Notifications and scheduling | Publish requests, deliveries and applicable events × respective rates. Add Lambda requests × request rate and GB-seconds × duration rate. | Rate to confirm on 22 Dec ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| Parameters, key use and transfer | Applicable parameter-months, API requests, key requests and transferred GB × respective rates | Rate to confirm on 22 Dec ([AWS Pricing Calculator](https://calculator.aws/)) | To record on 22 Dec |
-| Revised monthly total | Sum priced rows and reconciled incidental usage. Compare with $19.00. | To calculate on 22 Dec | To record on 22 Dec |
+| Node and address | 160 h × $0.0472/h = $7.55 for compute. 160 h × $0.005/h = $0.80 for IPv4. | Billed rate, 21 Dec | 58.48 compute hours ($2.7603) and 58.57 address-hours ($0.2928) |
+| Root disk | 30 GB-month × $0.096/GB-month = $2.88 | Billed rate, 21 Dec | 11.00 GB-month ($1.0560). No extra IOPS or throughput charge. |
+| Surplus CPU | $0.00 at measured usage | Billed rate, 21 Dec | No surplus credit line ($0.00). |
+| S3 and ECR | About $0.10 at measured storage and request levels | Billed rate, 21 Dec | 0.2249 GB-month of storage ($0.0223). S3 had 297 write-class and 815 read-class requests ($0.0015). |
+| CloudWatch | Three alarms within the shared free tier. Logs and alarms project to $0.00. | Billed rate, 21 Dec | Alarms $0.00. Log ingestion $0.0000. |
+| Notifications and scheduling | $0.00 at measured usage | Billed rate, 21 Dec | 26 SNS email deliveries, 20 Lambda requests and 3.046 GB-seconds ($0.00). |
+| Parameters, key use and transfer | Standard parameters and the managed key cost $0.00. Transfer rounds to $0.00 at measured usage. | Billed rate, 21 Dec | No SSM or KMS charge. Internet transfer was 0.0335 GB ($0.00), regional transfer was 0.1342 GB ($0.0003) and cross-region transfer was 0.0010 GB ($0.0001). |
+| Revised monthly total | **$16.23** with the $5.00 allowance, about **$11.33** at measured usage, against **$19.00** planned | Billed rate, 21 Dec | **$4.1333** |
+
+**Result.** The standard month is $2.77 below plan with the allowance. The lower compute rate saves $2.05 and the lower disk rate saves $0.72. For 1–29 December, 58.48 h billed plus 54 h still scheduled gives 112.48 h. The projected cost is about $7.84 against $14.32 planned, or about $11.79 with the $4.00 allowance.
 
 ## 5. Cost Explorer check
 
-On 22 Dec the owner opens Cost Explorer and selects the activated cost allocation tag **Owner** and the assigned value privately. Select daily granularity, group by **Service** and use unblended cost in USD. Select Singapore (`ap-southeast-1`). Start at 1 Dec and cover through 22 Dec (exclusive end 23 Dec for a half-open interval). Record the latest populated day and refresh time. For global or unallocated-region charges, repeat with the same tag and all regions. Reconcile the difference once. Compare tax and credits separately to the worksheet basis.
+At 07:51 UTC on 21 December, the owner read daily unblended USD costs by service with a read-only command-line request. The Owner tag filter covered all regions from 1 to 21 December. The AWS check also grouped usage by type. No separate tax or credit line appeared. All 21 days were estimated. The latest billed day was 20 December and was only partly billed. No cost had appeared for 21 December. Evidence: `660628-cost-2026-12-21-daily`.
 
-Save a masked view as `660628-cost-2026-12-22-daily`. Billing can lag usage. Identify incomplete days, pending tag activation or missing usage explicitly. Leave unavailable amounts pending. Record the dated check in Redmine at least twice each delivery week, including holiday weeks (`docs/03-project-plan.md:75`). Compare the period's billed spend with the same period's inventory estimate, then compare the monthly projection with §4's $19 plan.
+| Service | Billed (USD) |
+| --- | --- |
+| EC2 compute | 2.7603 |
+| EC2 other (gp3 and transfer) | 1.0563 |
+| VPC (public IPv4) | 0.2928 |
+| ECR | 0.0223 |
+| S3 | 0.0015 |
+| CloudWatch, SNS and Lambda | 0.0000 |
+| **Total** | **4.1333** |
+
+The rounded service amounts sum to $4.1332. The billed total is $4.1333. The owner records a dated check in Redmine at least twice each delivery week, including holiday weeks (`docs/03-project-plan.md:75`).
 
 | Date checked | Period | Cumulative spend (USD) | Projected monthly spend (USD) | Billing lag note | Variance against worksheet (USD and cause) |
 | --- | --- | --- | --- | --- | --- |
-| To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
+| 14 Dec | 1–14 Dec | 1.59 | 16.23 | 14 Dec partly billed | −2.77 against 19.00. Lower compute and disk rates, with the 5.00 allowance. |
+| 15 Dec | 1–14 Dec | 2.15 | 16.67 | Through 14 Dec | −2.33 against 19.00. An extra 0.44 for alarms, logs and SNS reduced the projected saving. |
+| 17 Dec | 1–16 Dec | 2.79 | 16.67 | 16 Dec disk partly billed | −2.33 against 19.00. The projection kept the same 0.44 upper bound. |
+| 21 Dec | 1–21 Dec | 4.13 | 16.23 with allowance, about 11.33 at measured usage | 20 Dec partly billed. No cost yet for 21 Dec. | −2.77 against 19.00. The 5.00 allowance covers alarms, logs and SNS, billed at 0.00, so the extra 0.44 was dropped. Through 20 Dec, compute, address and disk cost 5.12 at plan rates and 4.11 on the bill. Lower compute and disk rates account for the −1.01 difference. |
+
+The second Week 4 check is due before the freeze on 24 December.
 
 ## 6. Inventory reconciliation
 
-On 22 Dec use the owner's read-only session in Singapore. Substitute approved identifiers privately. Start with the Owner tag key and narrow by the project's tags. Tag-key presence alone cannot establish ownership. Include the bootstrap root. Check for missing tags and untaggable children by matching their parent privately. Report only counts, settings, usage and differences. These commands are for the owner on the check date.
+The owner ran a read-only check in Singapore at 07:37 UTC on 21 December (`660628-aws-checks`). It reports counts and settings only. The main commands are shown below.
 
 ```sh
 aws resourcegroupstaggingapi get-resources --region ap-southeast-1 --tag-filters Key=Owner 'Key=Project,Values=<project>' --query 'length(ResourceTagMappingList)'
@@ -109,42 +126,58 @@ aws s3api get-bucket-tagging --bucket '<bucket>' --query 'TagSet[].Key'
 aws logs describe-log-groups --region ap-southeast-1 --log-group-name-prefix '<project-prefix>' --query 'logGroups[].{RetentionDays:retentionInDays,StoredBytes:storedBytes}'
 ```
 
-Use service inventories to check for extras, including untagged EIPs, NAT gateways and load balancers attached to the project VPC. Expect zero of each. Match the automatic IPv4 on the instance separately. Verify candidate bucket and repository ownership privately. Compare each lifecycle rule, log retention, disk allocation and disk occupancy. List project alarm metrics, SNS subscription status, SSM parameter **metadata**, Lambda configuration (memory and timeout only), both EventBridge rules and targets, and bounded IAM identities against §3. Check scheduler outcomes and instance start/stop history for actual hours. Use billing usage types for GB-months, alarm-months, request counts, transfer, compute and credit charges. Record differences in units before converting to USD. A point-in-time count cannot establish billed hours or GB-months.
+The Owner tag covered 37 resources. By service, there were 3 CloudWatch alarms, 9 EC2 and network resources, 5 ECR repositories, 2 EventBridge rules, 1 Lambda function, 2 log groups, 3 S3 buckets, 1 SNS topic and 11 SSM parameters. The check found 0 Elastic IPs, NAT gateways, load balancers, snapshots or unattached volumes. No resource was missing or extra.
 
 | Resource | In inventory | Found | Match | Note |
 | --- | --- | --- | --- | --- |
-| To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
+| Node and launch template | 1 node, 1 template | 1 running node, 1 template | Yes | t3a.medium, 58.48 h billed. No key pair. IMDSv2 required with hop limit 1. |
+| Root disk | 1 gp3 volume | 1 encrypted gp3 volume | Yes | 30 GiB, 3000 IOPS, 125 MiB/s. Disk use was 27%. Billed storage was 11.00 GB-month. |
+| Primary interface | 1 interface, 1 public IPv4 while running | 1 interface, 1 public IPv4 | Yes | 58.57 address-hours billed. |
+| Network | 1 VPC, subnet, security group, internet gateway, route table and association | 1 each of the five tagged resources | Yes | The route table association was untagged and was not listed separately. |
+| Image repositories | 5 repositories, 1 policy each | 5 repositories | Yes | Immutable tags, scan on push, newest 10 images kept per repository. The 39 images used about 1.92 GB. Each latest scan was complete with 0 findings. |
+| State bucket | 1 | 1 | Yes | 2 current versions (0.19 MB), 55 older versions (1.68 MB) and 41 delete markers. Older versions and markers have no expiry. |
+| Raw bucket | 1 | 1 | Yes | 10 objects, 30,549 bytes across 4 order dates, all under `orders/date=`. |
+| Backup bucket | 1 | 1 | Yes | 70 objects, 767,365 bytes under `daily/`. Newest copy on 21 Dec at 05:53 UTC. Copies accumulate without expiry (restore ticket #660624). |
+| Bucket settings | 3 sets | 3 sets | Yes | Public access blocked, versioning on, AES256. No bucket policy or lifecycle rule. AWS does not show the Terraform `prevent_destroy` setting. |
+| Parameters | 10 + 1 | 10 + 1 | Yes | All Standard SecureStrings with the default SSM key. Billed $0.00. |
+| Log groups | 2 | 2 | Yes | Both retain 7 days. Application logs used 15.60 MB and power logs used 0.01 MB. |
+| Alarms | 3 | 3 | Yes | All OK with actions enabled. Billed $0.00. |
+| Notifications | 1 topic, 1 subscription | 1 topic, 1 confirmed subscription | Yes | 26 email deliveries. |
+| Power function | 1 | 1 active | Yes | 128 MB, 30 s timeout. 20 billed requests and 0 errors. |
+| Schedule | 2 rules, 2 targets, 2 invoke permissions | 2 enabled rules, 1 target each | Yes | Invoke permissions were not listed separately. Weekday start 03:00 UTC, stop 12:00 UTC. Two calls per normal weekday, none at weekends. Setup had 5 calls on 9 Dec and 3 on 10 Dec. Both calls ran on the 16 Dec holiday. The node stayed off (0 h billed). |
+| Roles | 5 roles, 1 instance profile | 5 roles | Yes | Each had the boundary, five tags and one inline policy. The node role had one managed policy. The profile was not listed separately. SSM Online confirmed it worked. |
+| Users | 2 | 2 | Yes | Each had the boundary, five tags, one inline policy, one active key and no console password. |
 
-Duplicate the row for each §3 resource and each unmatched billed item. Record the usage period and any missing tag or billing delay in Note.
+Data transfer within and between AWS regions cost about $0.0004 and has no separate row in §3.
 
 ## 7. Security checks
 
-Owner check sheet for 22 Dec. Record pass, fail or unverified and the reason for each expectation. Use read-only metadata, policy simulation and dated test records. Carry gaps into §8. Substitute placeholders in a private session. Keep raw output out of the ticket.
+Read-only checks ran on 21 December 2026. In UTC, AWS (07:37) had 118 pass, 0 fail and 18 unverified, the policy check (07:47) had 27 pass, 0 fail and 8 unverified, and the PROD node (07:43) had 60 pass, 4 fail and 1 unverified. Results below are pass, fail, partly verified or unverified, with gaps carried into §8 and raw output kept out of the ticket.
 
 ### 7.1 Role denies and boundaries
 
-For each duty use `aws iam get-role --role-name '<role>'` privately to compare trust, five tags and the attached academy boundary referenced by `infra/terraform/prod/main.tf:7`. Inspect inline and attached policies and the effective boundary version. The project references an external boundary. Its policy text is outside these Terraform roots. Compare the two users' boundaries and inline policies too. For each row run the following simulation with the indicated action and specific resource. Review missing context if present. A simulation records a policy decision without performing the action.
-
-```sh
-aws iam simulate-principal-policy --policy-source-arn '<role-arn>' --action-names '<action>' --resource-arns '<resource-arn>' --query 'EvaluationResults[].{Action:EvalActionName,Decision:EvalDecision,Missing:MissingContextValues}'
-```
+The trainee login could not run policy simulation (AccessDenied), leaving all 18 AWS simulations unverified. The live inline policies, attached policy and boundary were read and evaluated locally in IAM order (explicit deny, allow, implicit deny). All five roles and both users had the boundary, five tags and one inline policy. Only the node had a managed policy (Session Manager). Trust matched each duty, including EC2 for the node and Lambda for the scheduler. No inline grant allowed all actions or all actions in a service. Wildcard resources appeared only where required. See `infra/terraform/prod/main.tf:7`.
 
 | Duty and source | Owner check | Expected decision | Evidence | Result |
 | --- | --- | --- | --- | --- |
-| Node, `prod/iam.tf:74–104` | Simulate ssm:GetParameter and ssm:GetParameters on a path outside PROD. Compare the managed Session Manager attachment and inline NotResource clause. | explicitDeny for both. KMS allow requires SSM, the PROD parameter context and the default SSM key alias. | 660628-sec-1 | To record on 22 Dec |
-| Pipeline, `prod/iam.tf:125–163` | Simulate ssm:SendCommand on the node. Inspect MFA trust and image publishing scope. | Denied. Its inline grants cover ECR. | 660628-sec-2 | To record on 22 Dec |
-| Export, `prod/iam.tf:110,213` | Simulate s3:PutObject outside orders/ and ssm:GetParameter for an unrelated parameter. Inspect conditional creates within orders/. | Both denied. Creates require If-None-Match set to an asterisk. Reads and listing are scoped. | 660628-sec-3 | To record on 22 Dec |
-| Backup, `prod/backup.tf:13–39` | Simulate s3:GetObject on a daily backup. Inspect trust and allowed upload prefix. | Denied. Node can assume role for writes under daily/. | 660628-sec-4 | To record on 22 Dec |
-| Scheduler, `prod/schedule.tf:57–88` | Simulate ec2:TerminateInstances on the scheduled node. | Denied. Start/stop of the one instance and writes to power logs are allowed by the inline policy. | 660628-sec-5 | To record on 22 Dec |
+| Node, `prod/iam.tf:74–104` | Evaluate ssm:GetParameter and ssm:GetParameters on a path outside PROD. Compare the managed Session Manager attachment and inline NotResource clause. | explicitDeny for both. KMS allow requires SSM, the PROD parameter context and the default SSM key alias. | `660628-policy-checks`, sec-1 | **Pass.** Both out-of-path reads returned explicitDeny. GetParameters inside the path was allowed. |
+| Pipeline, `prod/iam.tf:125–163` | Evaluate ssm:SendCommand on the node. Inspect MFA trust and image publishing scope. | Denied. Its inline grants cover ECR. | `660628-policy-checks`, sec-2 | **Pass.** SendCommand returned implicitDeny. Project PutImage was allowed and MFA trust was present. |
+| Export, `prod/iam.tf:110,213` | Evaluate s3:PutObject outside orders/ and ssm:GetParameter for an unrelated parameter. Inspect conditional creates within orders/. | Both denied. Creates require If-None-Match set to an asterisk. Reads and listing are scoped. | `660628-policy-checks`, sec-3 | **Pass.** Both requests returned implicitDeny. Under orders/, PutObject was allowed with If-None-Match set to an asterisk and returned implicitDeny for a missing or different value. |
+| Backup, `prod/backup.tf:13–39` | Evaluate s3:GetObject on a daily backup. Inspect trust and allowed upload prefix. | Denied. Node can assume role for writes under daily/. | `660628-policy-checks`, sec-4 | **Pass.** GetObject returned implicitDeny and PutObject was allowed under daily/. The role trusts the node. |
+| Scheduler, `prod/schedule.tf:57–88` | Evaluate ec2:TerminateInstances on the scheduled node. | Denied. Start/stop of the one instance and writes to power logs are allowed by the inline policy. | `660628-policy-checks`, sec-5 | **Pass.** TerminateInstances returned implicitDeny. StartInstances was allowed on the scheduled instance. |
 
-The node's out-of-path parameter statement is the explicit Deny in the project Terraform. For the other rows expect implicitDeny from missing grants, or explicitDeny if an effective policy supplies it. Record the actual decision. Check CI permissions against one instance and one command document, and the alert publisher against one topic (`prod/iam.tf:176`, `prod/alerts.tf:92`). Here and below, `prod/` in Terraform citations means `infra/terraform/prod/`.
+Here and below, `prod/` in Terraform citations means `infra/terraform/prod/`.
+
+The CI user could send commands with one document on one instance. TerminateInstances and GetParameter returned implicitDeny. The alert publisher could publish to the project topic only. Publishing to another topic returned implicitDeny (`prod/iam.tf:176`, `prod/alerts.tf:92`). Each user had one active key, no groups and no console password.
+
+Only the node's two out-of-path reads returned explicitDeny. All other denials were implicitDeny. Eight allowed-action combinations with the boundary remain unverified. Six used policy variables and two used an unsupported condition. The boundary can only narrow grants, so the denials stand. The backup upload, CI release, alerts and scheduled starts and stops confirmed access in use. No denied action was attempted for real.
 
 ### 7.2 Ingress and node access
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| Inspect `aws ec2 describe-security-groups --region ap-southeast-1 --group-ids '<security-group-id>'` privately. Compare every inbound source and port against the authorised client list. Check all groups attached to the ENI. | Only TCP 443 from approved client CIDR(s) `<from terraform.tfvars, not recorded>`. Egress TCP 443 and 80. No public SSH, Kubernetes API, database, Redis, Jenkins, Grafana or metrics. | 660628-sec-6 | To record on 22 Dec |
-| Check §6 instance metadata, SSM managed-node status and admin access records. | Session Manager admin access, no SSH key pair, IMDSv2 required and hop limit 1. | 660628-sec-7 | To record on 22 Dec |
+| Inspect `aws ec2 describe-security-groups --region ap-southeast-1 --group-ids '<security-group-id>'` privately. Compare every inbound source and port against the authorised client list. Check all groups attached to the ENI. | Only TCP 443 from approved client CIDR(s) `<from terraform.tfvars, not recorded>`. Egress TCP 443 and 80. No public SSH, Kubernetes API, database, Redis, Jenkins, Grafana or metrics. | `660628-aws-checks`, sec-6 | **Pass.** One group allowed inbound TCP 443 from two single-address ranges only and outbound TCP 80 and 443. It blocked external access to listening ports 22, 6443 and 10250. |
+| Check §6 instance metadata, SSM managed-node status and admin access records. | Session Manager admin access, no SSH key pair, IMDSv2 required and hop limit 1. | `660628-aws-checks`, sec-7 | **Pass.** SSM was Online with no key pair, IMDSv2 required and hop limit 1. Admin access used Session Manager on 21 Dec. |
 
 Sources: `prod/security.tf:8–36`, `prod/compute.tf:34–38`, `docs/adr/0003-production-access-model.md:9–16`.
 
@@ -152,24 +185,24 @@ Sources: `prod/security.tf:8–36`, `prod/compute.tf:34–38`, `docs/adr/0003-pr
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| Use SSM DescribeParameters filtered privately by project prefix. Inspect type, tier and key metadata only. Review ephemeral inputs, write-only value arguments, boot sync status, K3s encryption status and deployer Secret-read authorisation. | Eleven Standard SecureStrings. Runtime injection by node role on boot, encrypted Kubernetes Secrets, restricted RBAC. Ephemeral inputs and write-only arguments keep values out of state. | 660628-sec-8 | To record on 22 Dec |
-| Check ignore rules using synthetic paths and the quiet tracked-source check below. Inspect redacted CI secret-scan status for Git, manifests and released image layers. Review Jenkins bindings and log-masking configuration. | Sensitive files excluded. No embedded secrets or values in output. Jenkins binds its own stage credentials and does not fetch application secrets. Record missing scan coverage explicitly. | 660628-sec-9 | To record on 22 Dec |
-| Inspect released Dockerfiles, pod security contexts and the matching Trivy gate and triage record. | Minimal multi-stage images, non-root workloads, dropped capabilities and read-only root where feasible. No unapproved Critical/High finding. Exceptions have owner, expiry and control. | 660628-sec-10 | To record on 22 Dec |
+| Use SSM DescribeParameters filtered privately by project prefix. Inspect type, tier and key metadata only. Review ephemeral inputs, write-only value arguments, boot sync status, K3s encryption status and deployer Secret-read authorisation. | Eleven Standard SecureStrings. Runtime injection by node role on boot, encrypted Kubernetes Secrets, restricted RBAC. Ephemeral inputs and write-only arguments keep values out of state. | `660628-aws-checks` and `660628-node-checks`, sec-8 | **Pass.** All 11 parameters (10 application, one token) were Standard SecureStrings with the default SSM key. Kubernetes Secrets encryption was enabled, but the active key type was unverified. The deployer could patch deployments but could not read Secrets, exec into pods or access kube-system or nodes. No container had literal credentials in its settings. |
+| Check ignore rules using synthetic paths and the quiet tracked-source check below. Inspect redacted CI secret-scan status for Git, manifests and released image layers. Review Jenkins bindings and log-masking configuration. | Sensitive files excluded. No embedded secrets or values in output. Jenkins binds its own stage credentials and does not fetch application secrets. Record missing scan coverage explicitly. | `660628-repository-checks` and `660628-secret-scan`, sec-9 | **Partly verified.** All ignore checks passed and tracked sensitive-looking files were examples or tests without real values. The indicator found no match in the build and deployment sources, the whole tree or any of the 179 commits in the repository. Of those commits, 154 were on main. On 21 December, a one-off Trivy secret scan with its default rules found nothing in the source of main or in the five released v1.0.10 images. Jenkins bound stage credentials without fetching application secrets. The pipeline still has no secret scan step. |
+| Inspect released Dockerfiles, pod security contexts and the matching Trivy gate and triage record. | Minimal multi-stage images, non-root workloads, dropped capabilities and read-only root where feasible. No unapproved Critical/High finding. Exceptions have owner, expiry and control. | `660628-node-checks` and `660628-aws-checks`, sec-10 | **Pass.** All 10 containers in 9 workloads used digest-pinned images, non-root users, read-only roots, default seccomp and resource limits. All dropped every capability and disabled privileged mode and privilege escalation. Trivy passed five images for v1.0.10 (build 60, 21 Dec) with no unapproved findings or triage exceptions. The latest registry scans for all five had no findings. |
 
-From the repository root, use synthetic filenames with `git check-ignore --no-index`, e.g. `example.tfstate.backup`, `.env.local`, `kubeconfig-test`, `example.key` and `example.tfvars`. Check expected ignores for the local monitoring directory and export spool by path only. Use the following narrow indicator check on tracked build and deployment sources. Exit 1 means no match, 0 means review required, and a higher exit code means the check failed. Do not print matching lines. Use the full CI secret-scan verdict for broader coverage.
+Ignore rules were checked with ten synthetic paths covering state and its backup, environment files, kubeconfig, keys, Terraform inputs, the local monitoring folder and the export spool. The quiet indicator check below covered tracked build and deployment sources. Exit code 1 means no match.
 
 ```sh
 git grep -q -I -E '(AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' HEAD -- Jenkinsfile ':(glob)**/Dockerfile' ':(glob)deploy/kubernetes/**/*.yaml' ':(exclude,glob)**/kubeconfig*' ':(exclude,glob)**/*secret*.yaml'
 ```
 
-Sources: `.gitignore:1–20,48–56`, `prod/secrets.tf:16,30,54,65`, `prod/bootstrap/node.sh.tftpl:68,135,146`, `prod/bootstrap/seatly-deployer.yaml:16–38`, `Jenkinsfile:47,65,109,137`. The image gate uses the vulnerability scanner (`infra/vagrant/jenkins/scan.py:38`). Obtain separate evidence for secret scanning.
+Sources: `.gitignore:1–20,48–56`, `prod/secrets.tf:16,30,54,65`, `prod/bootstrap/node.sh.tftpl:68,135,146`, `prod/bootstrap/seatly-deployer.yaml:16–38`, `Jenkinsfile:47,65,109,137`. The image gate uses the vulnerability scanner (`infra/vagrant/jenkins/scan.py:38`).
 
 ### 7.4 Private data access
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| For each state, raw and backup bucket use s3api get-public-access-block, get-bucket-encryption, get-bucket-versioning and get-bucket-policy-status with `--bucket '<bucket>'`. Review any existing bucket policy privately, including cross-account grants. Check lifecycle configuration. | All four public blocks enabled, AES256, versioning enabled. The module declares no bucket policy or lifecycle expiry. Record NoSuchBucketPolicy distinctly from AccessDenied. Any live policy must preserve private access. | 660628-sec-11 | To record on 22 Dec |
-| Inspect export role scope, private Volume grants for the Files API and job identity, dashboard sharing, and Silver/Gold schema metadata. Check PROD database Service types and ingress routes. | Raw S3 objects use `orders/date=YYYY-MM-DD/`. Same bytes pushed into private managed Volume. Dashboard owner-only unless manually shared, embedded credentials off. No name, email or phone in Silver/Gold. PostgreSQL and Redis are private ClusterIP services. | 660628-sec-12 | To record on 22 Dec |
+| For each state, raw and backup bucket use s3api get-public-access-block, get-bucket-encryption, get-bucket-versioning and get-bucket-policy-status with `--bucket '<bucket>'`. Review any existing bucket policy privately, including cross-account grants. Check lifecycle configuration. | All four public blocks enabled, AES256, versioning enabled. The module declares no bucket policy or lifecycle expiry. Record NoSuchBucketPolicy distinctly from AccessDenied. Any live policy must preserve private access. | `660628-aws-checks`, sec-11 | **Pass.** All three buckets had four public access blocks, AES256, versioning and no lifecycle rule. Each policy check returned NoSuchBucketPolicy. |
+| Inspect export role scope, private Volume grants for the Files API and job identity, dashboard sharing, and Silver/Gold schema metadata. Check PROD database Service types and ingress routes. | Raw S3 objects use `orders/date=YYYY-MM-DD/`. Same bytes pushed into private managed Volume. Dashboard owner-only unless manually shared, embedded credentials off. No name, email or phone in Silver/Gold. PostgreSQL and Redis are private ClusterIP services. | `660628-aws-checks`, sec-11, `660628-node-checks`, sec-12, and #660620 (18 Dec) | **Partly verified.** All 10 raw objects were under orders/date= and all PROD services were ClusterIP, including PostgreSQL and Redis. The 12 ingress paths reached only booking-service, event-service and seatly-web. On 18 Dec, Silver and Gold had no name, email or phone columns and only the owner and workspace admins shared the dashboard. Private Volume grants were not rechecked and remain unverified. |
 
 Sources: `infra/terraform/modules/protected-bucket/main.tf:20–54`, `docs/04-technical-specification.md:73,192–193`, `data/export/README.md:33`, `data/databricks/README.md:15,36,52`. Inspect settings and aggregate counts only.
 
@@ -177,13 +210,15 @@ Sources: `infra/terraform/modules/protected-bucket/main.tf:20–54`, `docs/04-te
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| Compare deployed namespace policy selectors, ports and DB rules to `deploy/kubernetes/base/network-policies.yaml:4–194`. Review dated allowed and refused connection results for the deployed revision. | Default-deny ingress. Only documented service and DB paths. Only booking-service and booking-relay reach event-service and payment-service on 8081. A disallowed client has a recorded refusal. Record any monitoring exceptions separately. | 660628-sec-13 | To record on 22 Dec |
+| Compare deployed namespace policy selectors, ports and DB rules to `deploy/kubernetes/base/network-policies.yaml:4–194`. Compare monitoring rules to `ops/monitoring/kubernetes/overlays/prod/network-policies.yaml` and check connection results. | Default-deny ingress. Only booking-service reaches event-service and payment-service on 8081. Booking-service and booking-relay reach ticket-worker on 8081. PostgreSQL (5432) accepts event-service, booking-service, booking-relay, payment-service, the three migration jobs, the seed job and expire-holds. Redis (6379) accepts booking-relay and ticket-worker. Traefik reaches seatly-web, event-service and booking-service on 8080. Only the monitoring namespace exporters have the extra paths to PostgreSQL (5432) and Redis (6379). | `660628-node-checks`, sec-13 and `660628-sec-13-monitoring-policies` | **Pass.** All 11 live policies matched source (9 application, 2 monitoring). Omitting the monitoring policies from the expected list caused three node check failures. Booking-service reached PostgreSQL, event-service and payment-service, and ticket-worker reached Redis. Ticket-worker could not reach PostgreSQL or payment-service, payment-service could not reach Redis and event-service could not reach payment-service. |
+
+The deployed policy is stricter than PLT-MH7-04 because booking-relay does not reach event-service or payment-service.
 
 ### 7.6 TLS and encryption at rest
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| Review the TLS chain, trust result and current address match from an approved client. Compare issuance against last start, intermediate parameter metadata and offline root custody record. Check §6 EBS encryption and §7.4 backup bucket encryption. | Private CA chain validates for the current address after each start, intermediate in SSM, root key offline. Root disk, buckets and backups encrypted. Self-signed fallback or skipped verification leaves the TLS requirement open. | 660628-sec-14 | To record on 22 Dec |
+| Review the TLS chain, trust result and current address match from an approved client. Compare issuance against last start, intermediate parameter metadata and offline root custody record. Check §6 EBS encryption and §7.4 backup bucket encryption. | Private CA chain validates for the current address after each start, intermediate in SSM, root key offline. Root disk, buckets and backups encrypted. Self-signed fallback or skipped verification leaves the TLS requirement open. | `660628-aws-checks`, sec-11 and sec-14, and `660628-node-checks`, sec-14 | **Fail.** Traefik served its default self-signed certificate with 364 days left. The private CA was absent and PLT-MH7-05 remains open. TLS 1.1 was refused and 1.2 and 1.3 were accepted. **Pass.** The root disk was encrypted and all three buckets used AES256. |
 
 Source: `docs/04-technical-specification.md:75,124`.
 
@@ -191,30 +226,32 @@ Source: `docs/04-technical-specification.md:75,124`.
 
 | Owner read-only check | Expected result | Evidence | Result |
 | --- | --- | --- | --- |
-| Inspect workload identity references, host-network exceptions, CronJob specs, §6 metadata settings and timer status. Compare dated, redacted upload principal records with the expected duties. | Pods hold no AWS credentials. In-cluster jobs write local files only. Host performs boot-time parameter sync. Backup and export uploads use their own assumed roles. Verify raw and Files API handoff and timer completion before stop. | 660628-sec-15 | To record on 22 Dec |
+| Inspect workload identity references, host-network exceptions, CronJob specs, §6 metadata settings and timer status. Compare dated, redacted upload principal records with the expected duties. | Pods hold no AWS credentials. In-cluster jobs write local files only. Host performs boot-time parameter sync. Backup and export uploads use their own assumed roles. Verify raw and Files API handoff and timer completion before stop. | `660628-node-checks`, sec-15 | **Partly verified.** Pods passed with no AWS variables, host namespaces, host paths or mounted service account tokens. Metadata was blocked from both tested pods and returned 401 on the host without a token. Backup passed with an active timer, a successful last run, a 05:53 UTC backup and the next run due at 11:30 UTC. Host export remains open because there is no timer and the owner runs exports with MFA. |
 
-Terraform lets the node assume backup. The export role trusts the MFA operator, and the technical specification records scheduled export as outstanding. Require deployed evidence for host export. Sources: `prod/iam.tf:101–104,110–123`, `prod/backup.tf:12–23`, `prod/bootstrap/node.sh.tftpl:118,148`, `docs/04-technical-specification.md:104,125`.
+The node can assume the backup role. The export role trusts the MFA operator. Sources: `prod/iam.tf:101–104,110–123`, `prod/backup.tf:12–23`, `prod/bootstrap/node.sh.tftpl:118,148`, `docs/04-technical-specification.md:104,125`.
 
 ## 8. Reviewed risk list
 
-Initial likelihood and impact are qualitative estimates for owner review. Record the review date, decision, residual risk and follow-up ticket in Status on 22 Dec.
+The list was reviewed on 21 December and the estimates are qualitative.
 
 | Risk and source | Likelihood | Impact | Mitigation or review action | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| Default certificate and skipped trust check (`docs/04-technical-specification.md:124`) | High | High | Verify private CA issuance and trust after start. Keep open until evidenced. | Owner | To review on 22 Dec |
-| Long-lived CI key can run commands as root (`docs/04-technical-specification.md:122–123`) | Medium | High | Check one-node/document scope, audit trail, 90-day rotation and deactivation outside releases. | Owner | To review on 22 Dec |
-| Missing scheduled export or wrong upload identity (`docs/04-technical-specification.md:125`, `prod/iam.tf:122`) | High | High | Check timer history, trust and successful handoff before evening stop. | Owner | To review on 22 Dec |
-| Running pods retain credentials after rotation (`docs/04-technical-specification.md:126`) | Medium | High | Review sync and workload restart evidence for the latest rotation. | Owner | To review on 22 Dec |
-| Surplus CPU credits or retained versions increase spend (`prod/alerts.tf:64`, `docs/03-project-plan.md:75`) | Medium | Medium | Review the credit alarm, noncurrent storage and billed usage. Reprice the projection. | Owner | To review on 22 Dec |
-| Billing lag understates recent usage (`docs/03-project-plan.md:75`) | Medium | Medium | Record latest billed day and reconcile again at the next dated check. | Owner | To review on 22 Dec |
+| Default certificate and skipped trust check (`docs/04-technical-specification.md:124`) | High | High | Verify private CA issuance and trust after start. Keep open until evidenced. | Owner | Reviewed 21 Dec. Open and accepted for Checkpoint 4. Traffic is encrypted, but the two allowed clients cannot verify the server without the private CA. Declare the gap in #660629. |
+| Long-lived CI key can run commands as root (`docs/04-technical-specification.md:122–123`) | Medium | High | Check one-node/document scope, audit trail, 90-day rotation and deactivation outside releases. | Owner | Reviewed 21 Dec. Open with reduced scope. The 10-day-old key has no console login and can run root commands through one document on one instance. Planned: deactivate it on 24 December after final release checks and remove it at teardown. |
+| Missing scheduled export or wrong upload identity (`docs/04-technical-specification.md:125`, `prod/iam.tf:122`) | High | High | Check timer history, trust and successful handoff before evening stop. | Owner | Reviewed 21 Dec. Open. With no timer, the owner runs exports with MFA and checks source totals. Declare the gap in #660629. |
+| Running pods retain credentials after rotation (`docs/04-technical-specification.md:126`) | Medium | High | Review sync and workload restart evidence for the latest rotation. | Owner | Reviewed 21 Dec. Accepted. No parameter has changed since creation 11 days ago, so no pod holds an old value. Sync Secrets and restart workloads after rotation. |
+| Surplus CPU credits or retained versions increase spend (`prod/alerts.tf:64`, `docs/03-project-plan.md:75`) | Medium | Medium | Review the credit alarm, noncurrent storage and billed usage. Reprice the projection. | Owner | Reviewed 21 Dec. Low now with no surplus charge and the credit alarm OK. The 55 older state versions used 1.68 MB and S3 cost was under USD 0.01. Track backup retention without expiry in #660624. |
+| Billing lag understates recent usage (`docs/03-project-plan.md:75`) | Medium | Medium | Record latest billed day and reconcile again at the next dated check. | Owner | Reviewed 21 Dec. Accepted. All 21 days are estimated and the latest billed day, 20 Dec, is partial. Check again before 24 December. |
+| Long-lived alert publisher key (`prod/alerts.tf:81,92`) | Low | Low | Limit publishing to one topic. | Owner | Reviewed 21 Dec. The 5-day-old key remains active with one-topic scope. Planned: deactivate it when PROD monitoring ends on 29 December and remove it at teardown. |
+| No pipeline secret scan (`infra/vagrant/jenkins/scan.py:38`) | Low | High | Run the one-off scan again for the final release. | Owner | Reviewed 21 Dec. Open. The one-off secret scan on 21 December found nothing in the source of main or in the five released images. No commit had an indicator match. The pipeline does not repeat the scan. Add a scan step or declare the gap in #660629. |
 
 ## 9. Evidence and masking for #660628
 
-Attach dated, masked evidence to the ticket. Use `660628-cost` for the daily view, reconciliation and projection, and the numbered `660628-sec-<n>` names in §7 for access checks. Show date, region, period, units, applied filter key, control tested and result. Preserve the role duty and decision only. Crop headers and filter chips containing identities. Mask account and resource IDs, ARNs, tag values, principal and resource names, email, endpoints, addresses and client CIDRs. Exclude raw rows, credentials, parameter values, key material, state, environment files and kubeconfigs. Inspect the rendered attachment before uploading. See NFR-SEC-01 in §2.
+The `sec-<n>` numbers in §7 are labels inside the named check files. Show the date, region, period, units, filter key, control and result. Preserve only role duties and decisions for identities. Crop headers and filter chips containing identities. Mask account and resource IDs, ARNs, tag values, principal and resource names, email, endpoints, addresses and client CIDRs. Exclude raw rows, credentials, parameter values, key material, state, environment files and kubeconfigs. Inspect the rendered attachment before uploading. See NFR-SEC-01 in §2.
 
-| D15-02 completion item | Ticket evidence due 22 Dec |
+| D15-02 completion item | Ticket evidence, 21 Dec |
 | --- | --- |
-| Redacted access checks | §7 numbered results and masked attachments under §9 |
-| Dated attributable spend | §5 dated daily view, period, cumulative spend and lag |
+| Redacted access checks | §7 results in `660628-aws-checks`, `660628-policy-checks`, `660628-node-checks`, `660628-repository-checks` and `660628-secret-scan`, with the policy comparison in `660628-sec-13-monitoring-policies` |
+| Dated attributable spend | `660628-cost-2026-12-21-daily` shows the period, daily totals, service totals and total. §5 records the billing lag. |
 | Monthly projection reconciled to usage | §3 inventory, §6 actual usage and differences, §4 recalculation and §5 variance |
-| Reviewed risk list | §8 dated decisions, owners and follow-ups |
+| Reviewed risk list | §8 lists eight reviewed risks, their owners, residual risks and follow-ups |
