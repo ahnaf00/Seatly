@@ -22,46 +22,37 @@ contains no Secret or Namespace manifests.
 
 ## Release
 
-On the DEV VM, run `deploy/kubernetes/scripts/promote-to-ecr.sh` with the
-Seatly pipeline role assumed. In the same shell, pass its promotion record
-to the PROD release script.
+### Automatic release after DEV
 
-```bash
-bash deploy/kubernetes/scripts/prod-release.sh /path/to/promotion.json
-```
+Merge into `main` and push a single `v1.0.<n>` tag on the merge commit straight away. Use the next free number. If you merge locally, tag the merge commit and push both refs together with `git push --atomic origin main <tag>`.
 
-The script verifies the five DEV application digests against the promotion
-record and ECR, then writes the git-ignored `release/` component. PROD
-pulls those same image digests from ECR (PLT-MH4-02).
+The `seatly-dev` job polls `main`, runs all DEV gates and checks the remote tags after the DEV smoke test. Passing the DEV gates is the client's standing approval. From 09:10 up to but excluding 14:30 Dhaka time, Monday to Friday, the polled build promotes the tagged commit without a prompt. Jenkins copies the five tested image digests to ECR, verifies them, deploys to PROD and runs the PROD smoke test.
 
-### Tag the release
+Jenkins archives the promotion record and smoke log under `ci-results/prod`. A deploy also archives the deploy record there. Record the commit, image digests and gate results on the Redmine release page.
 
-Tag the commit that `prod-release.sh` recorded and push the tag. Use the next free `v1.0.x` number.
+### Manual Jenkins fallback
 
-```bash
-git tag -a v1.0.0 -m "Seatly v1.0.0"
-git push origin v1.0.0
-```
+Use **Build with Parameters** if the tag arrived after the release decision, the build passed DEV outside the window, or you need a dry-run. A tag push alone does not start a build. Start the fallback during working hours while the PROD node is running.
 
-### Deploy from Jenkins
+1. For a dry-run, choose `PROD_MODE=dry-run`. The tag is optional. Type the release revision at the approval prompt. Jenkins copies images to ECR for real using immutable tags, runs server-side dry runs on PROD and makes one synthetic booking on the live release.
+2. To deploy, choose `PROD_MODE=deploy` and set `PROD_RELEASE_TAG` to the tag on the commit being built. After DEV passes, type the release revision at the approval prompt. A manual build with `PROD_MODE=off` ends after DEV.
+
+### Jenkins credentials
 
 Set up two Jenkins credentials once. See [Jenkins CI user](../../../../infra/terraform/prod/README.md#jenkins-ci-user-660605).
 
 - `seatly-aws-ci` (Username with password). Use the CI user's access key ID as the username and its secret access key as the password.
 - `seatly-prod-instance` (Secret text). Use the Terraform `instance_id` output.
 
-Run during working hours while the PROD node is running.
-
-1. Tag the release commit and push the tag. Pushing a tag alone does not start a build.
-2. In the `seatly-dev` job, choose **Build with Parameters**. Run `PROD_MODE=dry-run` first. The tag is optional for this build.
-3. Jenkins tests and builds the images, deploys DEV, copies the images to ECR and writes the release record. At the approval prompt, type the release revision shown. The dry-run copies images to ECR for real and only adds immutable tags. On PROD it runs server-side dry runs and makes one synthetic booking on the live release.
-4. After the dry-run passes, start another build with `PROD_MODE=deploy` and set `PROD_RELEASE_TAG` to the tag you pushed. Type the revision at the approval prompt to deploy.
-
-Jenkins archives the promotion record and smoke log under `ci-results/prod`. A deploy also archives the deploy record there.
-
 ### Manual deploy: open the API tunnel
 
-Use this operator path when Jenkins is unavailable.
+Use this operator path when Jenkins is unavailable. On the DEV VM, run `deploy/kubernetes/scripts/promote-to-ecr.sh` with the Seatly pipeline role assumed. In the same shell, pass its promotion record to the PROD release script.
+
+```bash
+bash deploy/kubernetes/scripts/prod-release.sh /path/to/promotion.json
+```
+
+The script verifies the five DEV application digests against the promotion record and ECR, then writes the git-ignored `release/` component. PROD pulls those same image digests from ECR (PLT-MH4-02). Push the release tag on the recorded commit.
 
 From the workstation, forward local port 16443 to the K3s API through Session Manager. Port 6443 stays closed at the security group.
 
