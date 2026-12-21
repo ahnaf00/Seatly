@@ -162,7 +162,9 @@ local_run initdb -D "$work/postgres" -U restore_admin --encoding=UTF8 --auth-loc
 local_run pg_ctl -D "$work/postgres" -l "$work/postgres.log" \
   -o "-c listen_addresses='' -k $sock" -w start >/dev/null
 pg_up=1
-pg postgres -1 -f roles.sql >/dev/null 2>&1 || fail "Role restore failed"
+# The isolated cluster uses its own administrator to grant role memberships.
+sed -E '/^GRANT /s/ GRANTED BY ("([^"]|"")*"|[^[:space:]";]+);$/;/' roles.sql >"$work/roles.load.sql" || fail "Could not write role load copy"
+pg postgres -1 -f "$work/roles.load.sql" >/dev/null 2>&1 || fail "Role restore failed"
 for db in events_db bookings_db payments_db; do
   # --create restores the archived database name, owner and database ACLs.
   local_run pg_restore --exit-on-error --create --dbname=postgres "$db.dump" >/dev/null 2>&1 || fail "Restore failed for $db"
