@@ -1,5 +1,9 @@
 # Seatly recovery plan and test report
 
+**Version 0.3 · 21 December 2026** · v0.3 merges the drill results (#660625) with the single-node replacement procedure (#660626). It also records the DEV rehearsal.
+
+**Version 0.2 · 21 December 2026** · v0.2 records the results of the three drills (#660625).
+
 **Version 0.2 · 18 December 2026** · v0.2 adds the single-node replacement procedure for D16-01 (#660626).
 
 **Version 0.1 · 18 December 2026** · v0.1 adds the drill sheet for D15-01 (#660625).
@@ -8,7 +12,7 @@
 
 ## Scope
 
-On Tuesday 22 December, the PROD owner will run three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. See [Single-node replacement](#single-node-replacement) for the full rebuild and restore on Wednesday 23 December (#660626).
+On Monday 21 December, one day early, the PROD owner ran the three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. See [Single-node replacement](#single-node-replacement) for the full rebuild and restore due by Wednesday 23 December (#660626).
 
 **Requirements:** PLT-MH6-03 requires timings and RTO/RPO for each incident. PLT-MH6-04 requires a procedure for each failure class. The [SRS](srs/SRS.md) sets the recovery criteria. The [technical specification](04-technical-specification.md) defines the recovery evidence.
 
@@ -105,17 +109,25 @@ Stop at the agreed stop time or earlier if service needs intervention. Record fa
 
 ## Evidence and results
 
-Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` and `660625-node`. For each prefix save `.csv`, `-summary.txt`, `-excerpt.csv`, `-before.txt`, `-after.txt` and `-ready.png`. Include the action timestamp, component Ready time, probe bounds, clock zones and any manual intervention in the ticket timeline. Crop screenshots to the relevant status and time.
+Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` and `660625-node`. For each prefix save `.csv`, `-summary.txt`, `-excerpt.csv`, `-timeline.txt`, `-before.txt`, `-after.txt` and `-ready.png`. Include the action timestamp, component Ready time, probe bounds, clock zones and any manual intervention in the ticket timeline. Crop screenshots to the relevant status and time.
 
 | Incident | Date | Failure start (UTC) | Detection time (UTC) | First healthy probe (UTC) | Last booking before failure | Last recovered booking | Record comparison | RTO | RPO | Probe gaps | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pod kill | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
-| Database restart | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
-| Node reboot | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec | To record on 22 Dec |
+| Pod kill | 21 Dec 2026 | 06:01:42.293786 | 06:01:42.95 to 06:01:44.16 | 06:01:47.95 to 06:01:49.16 | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | 22 rows and SGD 54000 minor units before and after. 0 missing, 0 extra, 0 changed. | About 6 s (5.7 to 6.9 s) | 0 s | GAP before home at 05:59:32 to 05:59:42, 06:00:11 to 06:00:27 and 06:03:05 to 06:03:14. All were outside the interruption. | Pass |
+| Database restart | 21 Dec 2026 | 06:06:48.340744 | 06:06:58.83 to 06:07:00.13 | 06:07:00.83 to 06:07:02.13 | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | 23 rows and SGD 56400 minor units before and after. 0 missing, 0 extra, 0 changed. | About 13 s (12.5 to 13.8 s) | 0 s | None. The 10 s step was the events timeout. | Pass |
+| Node reboot | 21 Dec 2026 | 06:10:25.078727 | 06:10:25.83 to 06:10:27.13 | 06:11:53.84 to 06:11:55.14 | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | 24 rows and SGD 58800 minor units before and after. 0 missing, 0 extra, 0 changed. | About 89 s (88.8 to 90.1 s) | 0 s | GAP before the healthy pair from 06:11:33 to 06:11:51. Other gaps were 06:09:58 to 06:10:12, 06:13:50 to 06:14:07, 06:15:42 to 06:15:57 and four more from 06:16:02 to 06:17:07. | Recovery passed. NFR-AVL-03 certificate check unverified |
+
+- Probe gaps use DEV time. Detection and first healthy times use PROD UTC. The attached `660625-clock-offset.txt` gives the offset for each window (about +3 s). Whole-second probe timestamps add 0 to 1 s of uncertainty.
+- The replacement event pod became Ready at 06:01:47Z, seen at 06:01:48.018112Z (5.7 s after failure start). PostgreSQL became Ready at 06:06:51Z, seen at 06:06:51.836271Z (3.5 s).
+- Database RTO includes the 10 s events timeout. The database was Ready before the observer could complete a healthy pair.
+- The last node failure puts recovery above 70.8 s. Recovery occurred in the gap before the healthy pair. The observed 88.8 to 90.1 s is an upper bound.
+- The monitoring tunnel also dropped briefly between the pod and database drills. All 13 targets were back by 06:04:40 on DEV, before the database drill.
+- After the reboot, the owner saw the monitoring tunnel reconnect by itself. All 13 PROD scrape targets were back by 06:12:50 on DEV. PROD alerts reached pending only. None fired in Prometheus.
+- The HTTPS entry recovered. The probe skips certificate validation and PROD uses a self-signed certificate. The NFR-AVL-03 automatic certificate check remains unverified.
 
 ## Single-node replacement
 
-On Wednesday 23 December, the PROD owner will test complete node loss within the one-instance limit. Recover the last verified business records and issue a ticket for a fresh booking.
+The PROD owner must test complete node loss within the one-instance limit by Wednesday 23 December. Recover the last verified business records and issue a ticket for a fresh booking.
 
 | SRS requirement | Recovery criterion |
 | --- | --- |
@@ -127,10 +139,10 @@ On Wednesday 23 December, the PROD owner will test complete node loss within the
 
 ### Before replacement
 
-1. Obtain the PROD owner’s approval. Check that Monday 21 December’s isolated restore passed on #660624 and its tooling is merged. Reserve the five-hour ticket window inside the [drill alert hours](#drill-conditions-and-criteria). Agree a stop time clear of the export, backup and power schedules. Allow 60 minutes from replacement apply through verified service recovery. Confirm no release is in progress.
-2. Before 23 December, rehearse the serving-store procedure in steps 2 through 9 of [Deploy, restore and book](#deploy-restore-and-book) on DEV with a DEV backup. Use `SEATLY_BACKUP_NAMESPACE=seatly-dev SEATLY_BACKUP_UPLOAD=0` as in the #660624 README. Use the DEV namespace in `k` throughout. Rehearse from writer suspension through comparison and resumption. Record the checksums, comparison and return to service on #660626. Defer PROD replacement if the rehearsal fails. Monday’s isolated restore on #660624 supplies the PLT-MH6-02 proof.
-3. Confirm the owner can invoke the SSM deploy script alone in an authorised Jenkins workspace with the archived release and the stage’s bindings. A normal `PROD_MODE=deploy` run builds and promotes images. Rollback needs release files on the lost node. Defer if the standalone invocation in step 1 of [Deploy, restore and book](#deploy-restore-and-book) is unavailable.
-4. Start the DEV observer as in [Timing and probes](#timing-and-probes), using `/tmp/660626-rebuild.csv`. Check the clocks, tunnel and healthy baseline. Record just the five service names and running image digests. Match them to the approved Jenkins promotion record, release component, tag and revision. Confirm those images are retained in ECR.
+1. Obtain the PROD owner’s approval. The isolated restore with the PROD backup passed on 21 December (#660624). Confirm the tooling is merged before replacement. Reserve the five-hour ticket window inside the [drill alert hours](#drill-conditions-and-criteria). Agree a stop time clear of the export, backup and power schedules. Allow 60 minutes from replacement apply through verified service recovery. Confirm no release is in progress.
+2. Before the replacement, use the script outside the repository to rehearse the serving-store procedure in steps 2 through 9 of [Deploy, restore and book](#deploy-restore-and-book) on DEV with a DEV backup. Use `SEATLY_BACKUP_NAMESPACE=seatly-dev SEATLY_BACKUP_UPLOAD=0` as in the #660624 README. Use the DEV namespace in `k` throughout. Rehearse from writer suspension through comparison and resumption. Record the checksums, comparison and return to service on #660626. Defer PROD replacement if the rehearsal fails. Monday’s isolated restore on #660624 supplies the PLT-MH6-02 proof. The [DEV rehearsal](#rebuild-evidence-and-results) passed on 21 December.
+3. Create the one-off Jenkins pipeline job `seatly-prod-redeploy` from `ops/recovery/prod-redeploy.Jenkinsfile`. No existing stage runs the SSM deploy alone. Record `RELEASE_TAG` and `SOURCE_BUILD`, the number of the `seatly-dev` build that released that tag. Run the job against the live node with those values and `MODE=dry-run` (the default). The dry run needs a running release. It makes one synthetic booking and changes no cluster object. Defer the replacement if the dry run fails. The `seatly-dev` job keeps its last 20 builds. Keep a private copy of the archived release files before replacement for step 1 of [Deploy, restore and book](#deploy-restore-and-book).
+4. Start the DEV observer as in [Timing and probes](#timing-and-probes), using `/tmp/660626-rebuild.csv`. Check the clocks, tunnel and healthy baseline. Record just the five service names and running image digests. Match them to the archived promotion record of the released build, release component, tag and revision. Confirm those images are retained in ECR.
 5. Confirm a booking, drain checkouts and pause new confirmations as in [Last durable booking](#last-durable-booking). Also stop the generator and let payments, ticket work and other writes finish before taking the backup. Save the baseline SQL output off-node, including the original latest ID, `confirmed_at`, sorted rows, counts and sums by currency. Keep customer writes paused through restore verification.
 6. Start `seatly-backup.service` on the host. It runs `ops/recovery/backup.sh`. Wait for upload of the three database archives, roles, Redis data, manifest and final `SHA256SUMS`. On the isolated restore host, set `SEATLY_RESTORE_ROOT` to a short, canonical directory owned by the unprivileged operator with mode 0700. Use a separate reader for the dated `<backup-prefix>`. Run `ops/recovery/restore.sh` with `--s3 '<backup-prefix>' --target drill-rebuild-check --target-isolated --verify-only`. Use a fresh target under the private restore root. Require all six checksums and the manifest checks to pass. Match the manifest’s latest booking and totals to the baseline. Keep the checked download for the restore.
 7. Confirm the remote Terraform state is available and protected. Confirm the dated raw export and its manifest are retained in private S3 and the Databricks Volume with matching checksums. Preserve both copies, the backup, ECR images and SSM Parameter Store values including the ticket signing key. Compare node identities privately before and after replacement. In evidence use only `<old-node>` and `<new-node>` and record whether the identity changed.
@@ -153,16 +165,11 @@ On Wednesday 23 December, the PROD owner will test complete node loss within the
    ```
 
 4. Wait for cloud-init from `bootstrap/node.sh.tftpl`. It verifies the installer, enables pinned K3s, creates the PROD namespace and deployer permissions, syncs secrets from Parameter Store and installs the backup timer and PROD monitoring overlay. Reconnect through Session Manager. Record the single new node’s Ready time. Verify bootstrap completed and the required units are active.
-5. Review a full follow-up plan with the owner. The targeted apply omits dependants. The Jenkins SSM policy, power function and its policy, and instance alarm dimensions refer to the old node. Review and reconcile just the expected reference changes before relying on deployment, alarms or scheduled shutdown. Stop on unrelated drift. Refresh the deployment target and the DEV tunnel and public probe address mappings privately. Renew the scrape access per the [runbook](06-runbook.md) and confirm monitoring targets as workloads return.
+5. Review a full follow-up plan with the owner. The targeted apply omits dependants. The CI user’s SSM policy still allows commands only on the old node. The power function, its policy and the instance alarm dimensions also refer to the old node. Stop on unrelated drift. Apply the reviewed follow-up plan before the Jenkins deploy or SSM will deny the command. Apply it before relying on alarms or scheduled shutdown. The deploy script finds the running node by its Name tag and refuses multiple running nodes. It uses the credential value only if lookup fails. Refresh the DEV tunnel and public probe address mappings privately. Renew the scrape access per the [runbook](06-runbook.md) and confirm monitoring targets as workloads return.
 
 ### Deploy, restore and book
 
-1. **Deploy approved digests.** In a clean Jenkins workspace at the approved tagged commit, reinstate the archived `deploy/kubernetes/overlays/prod/release/`. Match all five image digests to the pre-failure record. Use the AWS credential binding from **PROD deploy over SSM** and set `SEATLY_PROD_INSTANCE` to the replacement target. Set `tag` to the recorded local release tag and `revision` to the exact `APP_REVISION` approved by the owner. From the repository root run the stage’s script with no positional arguments:
-
-   ```sh
-   SEATLY_ROLLBACK=0 SEATLY_DRY_RUN=0 SEATLY_RELEASE_TAG="$tag" SEATLY_CONFIRM_REVISION="$revision" \
-     bash deploy/kubernetes/scripts/prod-deploy-ssm.sh
-   ```
+1. **Deploy approved digests.** Run `seatly-prod-redeploy` with `MODE=deploy`. Set `RELEASE_TAG` and `SOURCE_BUILD` from the pre-failure record. The job checks out the tag, copies the release files archived by that build and checks all five image digests. Match all five to the pre-failure record. Type the recorded revision when prompted. The job runs `prod-deploy-ssm.sh` and builds nothing.
 
    The deploy smoke makes a synthetic booking on the fresh, initially empty stores after migrations and seeding. Step 4 discards that booking. The ticket requires a fresh checkout after restore in step 10. Require a successful deploy, Ready workloads and the recorded running digests. Keep customer traffic paused.
 
@@ -266,12 +273,23 @@ Defer before apply if any preservation, deployment or restore precondition fails
 
 Attach one set to #660626 with prefix `660626-rebuild`. Save `.csv`, `-summary.txt`, `-excerpt.csv`, `-before.txt`, `-after.txt` and a cropped `-ready.png` as for the other drills. Include the redacted checksum and restore result, raw retention check, masked identity change, approved digests, timeline and fresh booking and ticket proof. Record probe gaps, manual interventions and corrective actions. Keep plans, connection details and backup contents off the ticket.
 
+**DEV rehearsal (#660626).** The serving-store restore passed on the second run on 21 December 2026. Both runs used DEV with a DEV backup. All times are UTC.
+
+| Check | Result |
+| --- | --- |
+| Backup | The backup ran from 09:53:00 to 09:53:06 (6 seconds). All checksums in the copied set passed. |
+| Restore | The extra booking made after backup was gone after restore, as expected. Role replay reported only “already exists” for 5 roles. |
+| Records | Before and after restore, all counts matched at 44 confirmed bookings, 46 payments and 44 tickets. The confirmed total also matched. |
+| Timing | Writers stopped at 09:53:30. Records matched by 09:54:25 (55 seconds). A fresh booking with its ticket passed by 09:54:55 (85 seconds). |
+| First run | The restore and record comparison passed in 49 seconds. The new booking was confirmed with a ticket. The final check failed because the script overwrote its baseline count. The script was corrected before the second run. |
+| Scope | The rehearsal covered steps 2 to 9 only. The node rebuild, PROD redeploy job and 60-minute target remain unproven. |
+
 | Date | Failure start (UTC) | Node ready (UTC) | Service healthy (UTC) | Restore finished (UTC) | First fresh booking (UTC) | Elapsed RTO | Original latest booking ID | Recovered watermark | New booking ID | RPO | Record comparison | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec |
+| To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record |
 
 ### Corrective actions
 
 | Finding | Action | Owner | Status |
 | --- | --- | --- | --- |
-| To record on 23 Dec | To record on 23 Dec | To record on 23 Dec | To record on 23 Dec |
+| To record | To record | To record | To record |
