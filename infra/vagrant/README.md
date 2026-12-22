@@ -98,6 +98,6 @@ The operator provisioner creates the `jenkins-deploy` ServiceAccount, its token,
 | Six named Deployments and two named StatefulSets | get, patch, list, watch | Apply changes and wait for named rollouts. |
 | ConfigMaps | get, create, patch | Apply runtime configuration and content-hashed generated names. |
 | Named Services, Ingress and NetworkPolicies | get, patch | Apply the existing DEV overlay. |
-| expire-holds CronJob | get, patch | Apply scheduling configuration and enable cleanup after seeding. |
+| expire-holds and scheduled-export CronJobs | get, patch | Apply scheduling configuration and enable cleanup after seeding. The export CronJob stays paused in DEV. |
 | Jobs | create | Submit rendered migration and seed Jobs. Kubernetes RBAC cannot constrain create by name. |
 | Four named release Jobs | get, list, watch, delete | Replace immutable Job specifications and wait for completion. |

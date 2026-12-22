@@ -7,6 +7,7 @@ spec:
   timeZone: Asia/Dhaka
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 900
+  suspend: true
   jobTemplate:
     spec:
       backoffLimit: 1
