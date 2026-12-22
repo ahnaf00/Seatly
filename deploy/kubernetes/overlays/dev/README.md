@@ -44,6 +44,8 @@ time, seeds demo events, and checks all six Deployments. The seed uses the
 production event image and can run again safely. The five-minute hold cleanup
 is enabled after a successful seed and allows one run at a time.
 
+On the local Option 2 branch this overlay also schedules `scheduled-export` at 16:30 Dhaka on weekdays. The five-image build does not supply its image. Prepare the separate exporter image, Secret, ConfigMap, database grants and spool before applying the overlay. See the [DEV test steps](../../../../docs/option2-auto-export.md#dev-test).
+
 ## Pipeline and manual releases
 
 Jenkins deploys its own checkout by digest. Its archived digest record identifies the commit, build, time and repository for each manifest. The running pods show which revision reached DEV. Compare those labels and image IDs with the archived record when tracing or recovering a release. The host checkout's ignored release directory describes its manual candidate.
