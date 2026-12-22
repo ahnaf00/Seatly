@@ -1,0 +1,111 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scheduled-export
+spec:
+  schedule: "30 16 * * 1-5"
+  timeZone: Asia/Dhaka
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: scheduled-export
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: exporter
+              image: scheduled-export
+              command: ["python", "scheduled_extract.py"]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              env:
+                - name: EXPORT_DB_HOST
+                  value: postgres
+                - name: EXPORT_DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: seatly-export
+                      key: EXPORT_DB_PASSWORD
+                - name: SOURCE_GIT_COMMIT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: seatly-export
+                      key: SOURCE_GIT_COMMIT
+              volumeMounts:
+                - name: spool
+                  mountPath: /var/lib/seatly-export/spool
+          volumes:
+            - name: spool
+              hostPath:
+                path: /var/lib/seatly-export/spool
+                type: DirectoryOrCreate
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: exporter-to-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: scheduled-export
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: exporter-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: scheduled-export
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
