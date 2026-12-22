@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.4 (draft) · 22 December 2026** · Records the measured v1.0.10 digests in PROD and DEV (#660629).
+
 **Version 0.3 (draft) · 22 December 2026** · Records the full PROD rebuild result (#660626).
 
 **Version 0.2 (draft) · 21 December 2026** · This draft records the live release rule, measured results, open issues and final freeze checks.
@@ -29,14 +31,16 @@ Freeze demonstration agreement: To record at the final freeze. Identify the appr
 
 | Component | Image | Digest in PROD | Same digest in DEV |
 | --- | --- | --- | --- |
-| Web frontend | `seatly-web` | To record at the final freeze | To record at the final freeze |
-| Events | `event-service` | To record at the final freeze | To record at the final freeze |
-| Bookings and booking relay | `booking-service` | To record at the final freeze | To record at the final freeze |
-| Payments | `payment-service` | To record at the final freeze | To record at the final freeze |
-| Ticket worker | `ticket-worker` | To record at the final freeze | To record at the final freeze |
-| PostgreSQL | `postgres` | To record at the final freeze | To record at the final freeze |
-| Redis | `redis` | To record at the final freeze | To record at the final freeze |
-| Web metrics exporter | `nginx-prometheus-exporter` | To record at the final freeze | To record at the final freeze |
+| Web frontend | `seatly-web` | sha256:8d0af8e41f68b19f2159e10cb0e04debaeca3491a684b1a72348d866e12633b2 | Yes |
+| Events | `event-service` | sha256:86912caf7ece2f8ea7b5cbc075e1bcbc18efcfa5208fd77cf51dcf397e424e23 | Yes |
+| Bookings and booking relay | `booking-service` | sha256:ebc0a3c3fcc25d7581bb895312259e7267568fabf85b1c9090c62e9d8d18d6bb | Yes |
+| Payments | `payment-service` | sha256:b04cfa1bb0edffda86fd8e637d564ad4cd96545095847660eabaff0b7fe6892e | Yes |
+| Ticket worker | `ticket-worker` | sha256:54feb09bef4fef8411a06bfa3a417c3a617acbf59bf64bba4edf2f2090db6cb7 | Yes |
+| PostgreSQL | `postgres` | sha256:63cf43b1a12b5b9d1f7a576f8f5852d7ce0792618661969135ac6c276237eec9 | Yes |
+| Redis | `redis` | sha256:b9f6cf0cab55fdd102fd2182deeae150457943d33439d18c6e2fc5666d3228c1 | Yes |
+| Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
+
+Measured for v1.0.10 (build 60). The five application digests were read in PROD on 22 December 2026 after the node replacement. The PostgreSQL, Redis and exporter digests were read in PROD on 22 December 2026 before the replacement. The same release pins them. DEV matched on 21 December 2026. Re-check all eight at the final freeze (#660630).
 
 Use the release build’s archived `deploy/kubernetes/overlays/prod/release/kustomization.yaml` for the image pins. Check them against the running image IDs. The deploy report covers the application pods and the web exporter. Read the PostgreSQL and Redis image IDs from their running pods.
 
@@ -134,7 +138,7 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 3. The daily sales report can be rebuilt from retained exports
 4. Missing probes leave the 99.00% objective unproven
 5. The isolated restore recovered 21 confirmed bookings in 10 seconds
-6. Three PROD drills recovered with zero confirmed records lost
+6. Three drills and a full PROD rebuild lost no confirmed records
 7. The standard month projects at USD 16.23 against USD 19.00 planned
 8. The freeze will tie the handover to the verified PROD release
 
