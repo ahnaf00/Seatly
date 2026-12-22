@@ -1,5 +1,7 @@
 # 0005 — Monitoring outside PROD
 
+**Version 1.0 · 17 December 2026**
+
 **Status:** Accepted. Proposed in the technical specification (v1, design), built 15 December 2026 (#660615, #660616), recorded 17 December 2026 (#660617). This is DR-4 in the technical specification.
 
 ## Context

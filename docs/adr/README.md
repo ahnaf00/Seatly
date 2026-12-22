@@ -1,5 +1,7 @@
 # Decision Records
 
+**Version 1.0 · 21 December 2026**
+
 **Purpose:** Explain the choices behind the platform and preserve the evidence for each decision.
 
 **Owns:** Decision Records.

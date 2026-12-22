@@ -1,5 +1,7 @@
 # Seatly business requirements
 
+**Version 1.2 · 22 December 2026** · Clarifies the assigned PROD network ranges (#660630).
+
 **Version 1.1 · 5 December 2026** · v1.0 (2 December) was the Checkpoint 1 baseline. v1.1 adds assumptions and constraints and applies the revised schedule (final freeze Thursday 24 December, 17:00).
 
 **Decision requested at Checkpoint 1, Friday 4 December 2026.** Approve the scope and acceptance tests below for Seatly, the Category 9 Event Ticketing project. Ahnaf Anan (`trainee-30248`) owns delivery. The engineering lead represents the client and accepts the checkpoints. This document records proposed requirements. Acceptance evidence belongs in the trainee’s private Redmine project.
@@ -39,7 +41,7 @@ Use synthetic customers and mock payments. The engagement covers the booking jou
 | Area | Assumption or constraint |
 | --- | --- |
 | Time | 19 working days, 1–29 December 2026. Checkpoints on 4, 11 and 18 December. Checkpoint 4 and the final freeze fall on Thursday 24 December at 17:00, with everything submitted and no changes afterwards. Final presentation on Monday 28 or Tuesday 29 December, with the platform restarted before the slot. No work on 16 and 25 December; servers stop before both. |
-| Region and network | AWS `ap-southeast-1`, VPC `10.15.0.0/16`, public subnet `10.15.1.0/24`. These are the trainer-assigned values and must be confirmed before the first `terraform apply`. |
+| Region and network | AWS `ap-southeast-1`, VPC `10.15.0.0/16`, public subnet `10.15.1.0/24`. These are the trainer-assigned values used by PROD. |
 | Compute and services | Exactly one `t3a.medium` (2 vCPU, 4 GiB) with gp3 ≤ 30 GB. No EKS, RDS, NAT gateway, Elastic IP or load balancer. Only the AWS services the AWS Guideline allows. |
 | Cost | Kept low by stopping the instance outside working hours and before weekends and holidays. Engagement estimate and assumptions are in the [project plan](03-project-plan.md#cost-control). Checked in Cost Explorer at least twice a week. |
 | Access | Own IAM user with MFA. Every custom role carries the five tags and the trainee permissions boundary. Secrets live only in SSM Parameter Store. |

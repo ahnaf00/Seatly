@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.10 (v2, as built) · 22 December 2026** · Updates diagram notes, repository layout, access, disk use, recovery results and the accepted decision register (#660630).
+
 **Version 1.9 (v2, as built) · 22 December 2026** · v1.9 records the full PROD rebuild result (#660626, #660629).
 
 **Version 1.8 (v2, as built) · 21 December 2026** · v1.8 adds architecture v2 as built, the hardening roadmap, the scan triage summary and the decision records for DR-1 and DR-5 (#660629).
@@ -44,19 +46,27 @@ DEV and PROD each run a single K3s node. They share the workload definitions and
 
 ![DEV deployment on the workstation VM](diagrams/07_deployment_dev.svg)
 
+*As built: Jenkins deploys to PROD through SSM Run Command.*
+
 *DEV deployment. Source: [`diagrams/07_deployment_dev.mmd`](diagrams/07_deployment_dev.mmd).*
 
 **PROD.** Terraform provisions one t3a.medium EC2 instance with a 30 GB encrypted gp3 root volume in the public subnet of the project VPC. The subnet has an internet gateway route. The security group admits HTTPS on 443 from approved networks and permits outbound HTTPS and HTTP for package mirrors. Operators reach the Kubernetes API through an SSM port-forward. IMDSv2 with hop limit 1 keeps ordinary pods off the instance role. At boot the host reads SSM SecureStrings into Kubernetes Secrets. K3s encrypts Secrets at rest. PROD runs Monday to Friday from 09:00 to 18:00 Dhaka, except 16 and 25 December. (`infra/terraform/prod/compute.tf:26`, `infra/terraform/prod/compute.tf:37`, `infra/terraform/prod/compute.tf:46`, `infra/terraform/prod/network.tf:13`, `infra/terraform/prod/security.tf:14`, `docs/adr/0003-production-access-model.md`, Decision, `docs/04-technical-specification.md`, PROD baseline as implemented (W2))
 
 ![PROD deployment on the single K3s node](diagrams/14_deployment_prod.svg)
 
+*As built: The public certificate is self-signed. The host backs up at 17:30 Dhaka on working days. Export is manual and the generator is unscheduled.*
+
 ![AWS network and access paths](diagrams/08_aws_network.svg)
+
+*As built: The security group permits outbound TCP 80 and 443. Jenkins deploys through SSM Run Command.*
 
 *PROD deployment and network design. The private CA, scheduled generator and scheduled export shown in the design remain open. The host runs the backup. Sources: [`14_deployment_prod.mmd`](diagrams/14_deployment_prod.mmd), [`08_aws_network.mmd`](diagrams/08_aws_network.mmd).*
 
 **Delivery.** Jenkins polls `main`, tests the applications, builds changed images and scans all five images. A polled commit on `main` with exactly one `v1.0.<n>` tag goes to PROD automatically after it passes the DEV gates. The release window is Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. Passing the gates is the client's standing approval. Jenkins copies the tested manifests to ECR by digest and deploys over SSM with a namespace-scoped identity. A failed deploy rolls back when a last good release exists. Only manual `dry-run`, `deploy`, `rollback-dry-run` and `rollback` runs require a typed revision within 30 minutes. PROD runs `v1.0.10` (`afbb103`), released automatically on 21 December (#660612). The freeze is Thursday 24 December at 17:00 Dhaka. The final tag `v1.0-final` does not match the release pattern and starts no release. See [Build, promote and observe](04-technical-specification.md#build-promote-and-observe), `Jenkinsfile:82`, `Jenkinsfile:148`, `Jenkinsfile:191` and `deploy/kubernetes/scripts/prod-node-run.sh:154`.
 
 ![Delivery from commit to verified PROD release](diagrams/09_cicd_pipeline.svg)
+
+*As built: After DEV passes, Jenkins automatically promotes one numeric release tag on main in the weekday window, copies images by digest to ECR and applies the full PROD overlay through SSM Run Command. The failed-release alert is proposed.*
 
 *Release flow. Passing DEV gives standing approval for automatic releases. The prompt applies only to manual PROD runs. Jenkins deploys by Run Command. The port-forward is the operator path. Source: [`diagrams/09_cicd_pipeline.mmd`](diagrams/09_cicd_pipeline.mmd).*
 
@@ -149,7 +159,7 @@ After payment approval, retry the seat confirmation using the original hold. If 
 
 Every application deployable, including the web runtime and worker, exposes private `/health`, `/ready` and Prometheus `/metrics` on a management port (`8081`) that no ingress references, together with its `/internal/*` routes, <span class="cr">CR-22</span> and writes structured JSON logs to stdout. Liveness checks the process. Readiness checks ability to serve or consume, including local dependencies where required. Include environment, service, revision and correlation ID. Exclude tokens and customer details. Each service has unit and integration tests. The daily synthetic generator is pending. See [`data/generator/README.md`, Synthetic booking generator](../data/generator/README.md).
 
-## Planned repository layout
+## Repository layout
 
 | Path | Responsibility |
 | --- | --- |
@@ -158,7 +168,7 @@ Every application deployable, including the web runtime and worker, exposes priv
 | `infra/vagrant/`, `infra/terraform/bootstrap/`, `infra/terraform/prod/` | Rebuild the DEV VM, establish the remote state bucket, provision PROD and schedules. |
 | `deploy/kubernetes/base/`, `deploy/kubernetes/overlays/dev/`, `deploy/kubernetes/overlays/prod/` | Shared workload contracts and environment-specific settings. Keep real secret values out of all overlays. |
 | `Jenkinsfile`, `ops/monitoring/`, `ops/recovery/` | Pipeline entry point, dashboards/alerts as code, backup and restore procedures. |
-| `data/generator/`, `data/export/`, `data/databricks/` | Daily synthetic traffic, incremental extraction and upload, Asset Bundle jobs, tables, checks and dashboard. |
+| `data/generator/`, `data/export/`, `data/databricks/` | Synthetic generator specification (implementation open), manual booking export, reporting jobs, checks and dashboard. |
 | `docs/` | The nine documents named by the Documentation Guideline (`01-brd.md` … `09-release-declaration.md`), decision records in `adr/`, diagrams as source and image in `diagrams/`, and the SRS in `srs/`. |
 
 ## Deployment, access and resource budget
@@ -173,7 +183,7 @@ Every application deployable, including the web runtime and worker, exposes priv
 
 Rebuild the Ubuntu VM with Vagrant destroy/up and automated provisioning. Start DEV sizing at 4 vCPU and 8 GiB, then measure Jenkins and monitoring together on the available workstation. Use single-node K3s and isolated credentials in each environment. Disable the K3s service load balancer and expose the ingress listener directly on the host. Use private ClusterIP services for application backends, PostgreSQL and Redis.
 
-Allow TCP 443 to the customer ingress from approved evaluator/client addresses. The public certificate is self-signed. The private CA and automatic certificate check after boot remain open. Use Session Manager for administration and node-targeted tunnels for deployment and scraping. Keep 22, 6443, 5432, 6379, Jenkins, Grafana and metrics closed at the public boundary. Use a namespace-scoped Kubernetes deploy identity, restrict node management separately, and re-establish tunnels by instance ID when the public IP changes. The reboot drill verified that HTTPS returned. The probe skipped certificate validation.
+Allow TCP 443 to the customer ingress from approved evaluator/client addresses. The public certificate is self-signed. The private CA and automatic certificate check after boot remain open. Use Session Manager for administration, SSM Run Command for Jenkins deployments and an SSM port-forward for operator API access and monitoring. Keep 22, 6443, 5432, 6379, Jenkins, Grafana and metrics closed at the public boundary. Use a namespace-scoped Kubernetes deploy identity, restrict node management separately, and re-establish tunnels by instance ID when the public IP changes. The reboot drill verified that HTTPS returned. The probe skipped certificate validation.
 
 Set `ap-southeast-1` as the validated Terraform region variable. Use private, encrypted, versioned S3 state at `trainee-30248-seatly-s3-iac-state` with locking. Bootstrap the backend through a separate Terraform root and migrate its state securely. Provision each resource from code. Use one EC2, gp3 up to 30 GB total, an auto-assigned public address, and no EKS, RDS or other managed database, NAT gateway, Elastic IP or AWS load balancer.
 
@@ -238,7 +248,7 @@ Values come from the PROD node on 10 Dec 2026 (release v1.0.0, revision 471933b)
 | --- | --- | --- |
 | Node memory used at peak / total | 1745 MiB / 3844 MiB (45%), 2098 MiB available | `free -m` every 5 s during the booking-service surge rollout at 08:56 UTC; idle 1710-1734 MiB, no swap |
 | Sum of pod memory requests / limits | 1016Mi (26%) / 1930Mi (50%) | `kubectl describe node`, allocated resources |
-| Free disk on the root volume | 4.8G of 29G used (17%) | `df -h /` |
+| Used disk on the root volume | 4.8G of 29G used (17%) | `df -h /` |
 | Surge replica scheduled with zero unavailable | Yes, `maxSurge: 1` and `maxUnavailable: 0` | `kubectl rollout status` reported success; a second booking-service rollout replaced the pod with 0 restarts (`kubectl get pods`) |
 | Restart and OOM counts | 0 OOM kills; 1 booking-service restart at first boot, 0 since | `kubectl get pods`, `kubectl logs --previous`, kernel log |
 | Booking still present after PostgreSQL pod restart | Yes, the existing booking stayed CONFIRMED with amount 2400 | `psql` query on bookings_db after `kubectl rollout restart statefulset/postgres` |
@@ -297,7 +307,7 @@ Every image follows the same rules (NFR-SEC-02):
 5. Email the client the affected date, failed step, reason and run reference on export/upload errors as well as job or quality failures. Preserve the previous approved report. On 21 December the failed-check test and both failure emails passed. The same-day rerun, backfill and same-workspace rebuild also passed (#660623). See the [runbook, Reporting re-run, backfill and rebuild](06-runbook.md#reporting-re-run-backfill-and-rebuild).
 6. Define jobs, tables and AI/BI dashboard in a Databricks Asset Bundle, deploy by CLI, use a personal Free Edition account, one small warehouse and at most five simultaneous job tasks. The manual upload starts the reporting job. Runs for 9, 18 and 21 December are retained.
 
-Back up the logical databases, role definitions and Redis recovery data to the private encrypted backup bucket at 17:30 Dhaka before the 18:00 stop. With no traffic and the generator off, this gives a consistent cross-service restore point without a write freeze. Tickets missing after a restore are regenerated with `republish`. <span class="cr">CR-22</span> Record UTC time, booking IDs, counts, sums, replay boundary and checksums. Restore first into isolated databases, verify tickets/holds/payments agree, and record the newest recovered committed transaction. RPO is the interval between failure and the latest verified recoverable transaction. RTO runs from service loss until a successful end-to-end probe. The [three timed drills](07-recovery.md#evidence-and-results) passed on 21 December. Full rebuild timing is due at the PROD replacement drill. Preserve off-node backups and state through the drill. Record full node outages separately from rolling release results.
+Back up the logical databases, role definitions and Redis recovery data to the private encrypted backup bucket at 17:30 Dhaka before the 18:00 stop. With no traffic and the generator off, this gives a consistent cross-service restore point without a write freeze. Tickets missing after a restore are regenerated with `republish`. <span class="cr">CR-22</span> Record UTC time, booking IDs, counts, sums, replay boundary and checksums. Restore first into isolated databases, verify tickets/holds/payments agree, and record the newest recovered committed transaction. Measured loss is zero when all pre-failure confirmations match. If records are lost, measure back to the last verified durable confirmation and list any gaps. RTO runs from service loss until a successful end-to-end probe. The [three timed drills](07-recovery.md#evidence-and-results) passed on 21 December. On 22 December the full PROD rebuild took 24 min 46 s to a fresh ticket. Browse recovered in 14 min 0 s and RPO was 0 (#660626). Preserve off-node backups and state through the drill. Record full node outages separately from rolling release results.
 
 Automate start/stop from outside the instance with holiday-aware EventBridge scheduling. Separate authority to start/stop the named node from deploy access. On boot verify K3s, storage mounts, credentials, workloads, tunnels and a synthetic booking without operator intervention. On the final day retain evidence outside AWS, remove project resources and verify billable inventory including snapshots, retained disks, bucket versions, images and logs.
 
@@ -324,7 +334,7 @@ Automate start/stop from outside the instance with holiday-aware EventBridge sch
 
 The full comparison is in [SRS §10.2](srs/SRS.md#102-technology-choices-and-alternatives).
 
-## Proposed decision records and validation
+## Accepted decision records and validation
 
 Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, options, decision, why and consequences. [0001 — PHP service production image](adr/0001-php-service-image.md) is accepted.
 

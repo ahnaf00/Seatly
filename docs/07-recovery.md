@@ -1,5 +1,7 @@
 # Seatly recovery plan and test report
 
+**Version 0.5 · 22 December 2026** · Records rebuild completion in the procedure, shortens booking identifiers and clarifies the restore prompt (#660630).
+
 **Version 0.4 · 22 December 2026** · v0.4 records the PROD node replacement, restore and fresh booking results and the corrective actions (#660626), and names the DEV rehearsal script.
 
 **Version 0.3 · 21 December 2026** · v0.3 merges the drill results (#660625) with the single-node replacement procedure (#660626). It also records the DEV rehearsal and the PROD redeploy dry run.
@@ -14,7 +16,7 @@
 
 ## Scope
 
-On Monday 21 December, one day early, the PROD owner ran the three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. See [Single-node replacement](#single-node-replacement) for the full rebuild and restore due by Wednesday 23 December (#660626).
+On Monday 21 December, one day early, the PROD owner ran the three drills on the single K3s node, one at a time. Finish the evidence and restore normal service before starting the next drill. The [single-node replacement](#single-node-replacement) and restore passed on 22 December (#660626).
 
 **Requirements:** PLT-MH6-03 requires timings and RTO/RPO for each incident. PLT-MH6-04 requires a procedure for each failure class. The [SRS](srs/SRS.md) sets the recovery criteria. The [technical specification](04-technical-specification.md) defines the recovery evidence.
 
@@ -115,9 +117,9 @@ Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` 
 
 | Incident | Date | Failure start (UTC) | Detection time (UTC) | First healthy probe (UTC) | Last booking before failure | Last recovered booking | Record comparison | RTO | RPO | Probe gaps | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pod kill | 21 Dec 2026 | 06:01:42.293786 | 06:01:42.95 to 06:01:44.16 | 06:01:47.95 to 06:01:49.16 | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | `55faa41e-8233-46df-be1e-92cc3e812e6a` at 05:58:54.62374Z | 22 rows and SGD 54000 minor units before and after. 0 missing, 0 extra, 0 changed. | About 6 s (5.7 to 6.9 s) | 0 s | GAP before home at 05:59:32 to 05:59:42, 06:00:11 to 06:00:27 and 06:03:05 to 06:03:14. All were outside the interruption. | Pass |
-| Database restart | 21 Dec 2026 | 06:06:48.340744 | 06:06:58.83 to 06:07:00.13 | 06:07:00.83 to 06:07:02.13 | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | `2c74743f-dea5-4232-a494-a7fb417623be` at 06:06:18.787183Z | 23 rows and SGD 56400 minor units before and after. 0 missing, 0 extra, 0 changed. | About 13 s (12.5 to 13.8 s) | 0 s | None. The 10 s step was the events timeout. | Pass |
-| Node reboot | 21 Dec 2026 | 06:10:25.078727 | 06:10:25.83 to 06:10:27.13 | 06:11:53.84 to 06:11:55.14 | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | `c677897c-fcfa-4c39-b165-6c37bb783bfa` at 06:09:55.010233Z | 24 rows and SGD 58800 minor units before and after. 0 missing, 0 extra, 0 changed. | About 89 s (88.8 to 90.1 s) | 0 s | GAP before the healthy pair from 06:11:33 to 06:11:51. Other gaps were 06:09:58 to 06:10:12, 06:13:50 to 06:14:07, 06:15:42 to 06:15:57 and four more from 06:16:02 to 06:17:07. | Recovery passed. NFR-AVL-03 certificate check unverified |
+| Pod kill | 21 Dec 2026 | 06:01:42.293786 | 06:01:42.95 to 06:01:44.16 | 06:01:47.95 to 06:01:49.16 | `55faa41e` at 05:58:54.62374Z | `55faa41e` at 05:58:54.62374Z | 22 rows and SGD 54000 minor units before and after. 0 missing, 0 extra, 0 changed. | About 6 s (5.7 to 6.9 s) | 0 s | GAP before home at 05:59:32 to 05:59:42, 06:00:11 to 06:00:27 and 06:03:05 to 06:03:14. All were outside the interruption. | Pass |
+| Database restart | 21 Dec 2026 | 06:06:48.340744 | 06:06:58.83 to 06:07:00.13 | 06:07:00.83 to 06:07:02.13 | `2c74743f` at 06:06:18.787183Z | `2c74743f` at 06:06:18.787183Z | 23 rows and SGD 56400 minor units before and after. 0 missing, 0 extra, 0 changed. | About 13 s (12.5 to 13.8 s) | 0 s | None. The 10 s step was the events timeout. | Pass |
+| Node reboot | 21 Dec 2026 | 06:10:25.078727 | 06:10:25.83 to 06:10:27.13 | 06:11:53.84 to 06:11:55.14 | `c677897c` at 06:09:55.010233Z | `c677897c` at 06:09:55.010233Z | 24 rows and SGD 58800 minor units before and after. 0 missing, 0 extra, 0 changed. | About 89 s (88.8 to 90.1 s) | 0 s | GAP before the healthy pair from 06:11:33 to 06:11:51. Other gaps were 06:09:58 to 06:10:12, 06:13:50 to 06:14:07, 06:15:42 to 06:15:57 and four more from 06:16:02 to 06:17:07. | Recovery passed. NFR-AVL-03 certificate check unverified |
 
 - Probe gaps use DEV time. Detection and first healthy times use PROD UTC. The attached `660625-clock-offset.txt` gives the offset for each window (about +3 s). Whole-second probe timestamps add 0 to 1 s of uncertainty.
 - The replacement event pod became Ready at 06:01:47Z, seen at 06:01:48.018112Z (5.7 s after failure start). PostgreSQL became Ready at 06:06:51Z, seen at 06:06:51.836271Z (3.5 s).
@@ -129,7 +131,7 @@ Attach one set per drill to #660625. Use the prefixes `660625-pod`, `660625-db` 
 
 ## Single-node replacement
 
-The PROD owner must test complete node loss within the one-instance limit by Wednesday 23 December. Recover the last verified business records and issue a ticket for a fresh booking.
+The PROD owner tested complete node loss within the one-instance limit on 22 December. Recover the last verified business records and issue a ticket for a fresh booking.
 
 | SRS requirement | Recovery criterion |
 | --- | --- |
@@ -189,7 +191,7 @@ The PROD owner must test complete node loss within the one-instance limit by Wed
 
    Let any active expire-holds Job finish. Confirm no migration or seed Job is running. Run `k scale deployment "${writers[@]}" --replicas=0`. Check `k get pods` until all five Deployments’ pods have terminated. Keep the CronJob suspended through step 8.
 
-3. **Transfer the verified set.** Copy the contents of `$SEATLY_RESTORE_ROOT/drill-rebuild-check/set` from the verification host over the approved private channel into a new `$work/set` directory on the replacement node. Restrict the directory to the owner. Compare the copied `SHA256SUMS` with the one retained on the verification host. Run `cd "$work/set"` and `sha256sum --check SHA256SUMS`. Require all six entries to pass.
+3. **Transfer the verified set.** Copy the contents of `$SEATLY_RESTORE_ROOT/drill-rebuild-check/set` from the verification host over the approved private channel into a new `$work/set` directory on the replacement node. When the transfer prompts for the seven links, press Enter after the seventh pasted link. Restrict the directory to the owner. Compare the copied `SHA256SUMS` with the one retained on the verification host. Run `cd "$work/set"` and `sha256sum --check SHA256SUMS`. Wait for verification of all six checksum entries before restoring.
 
 4. **Restore PostgreSQL.** Replay the password-free roles file as the init administrator. Capture diagnostics privately. Review every error before proceeding. Accept only duplicate-role errors for roles already created at initialization. The existing logins retain their init passwords.
 

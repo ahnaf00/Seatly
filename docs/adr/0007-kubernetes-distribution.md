@@ -1,10 +1,12 @@
 # 0007 — Kubernetes distribution
 
+**Version 1.0 · 22 December 2026**
+
 **Status:** Accepted. DR-1 was decided in the technical specification (v1, design) and is built in DEV and PROD. Recorded 21 December 2026 (#660629).
 
 ## Context
 
-DEV runs on a VM. The project allocation limits PROD to one EC2 node. The cluster must leave memory for the services and start again after a node reboot. Using the same distribution in DEV and PROD lets DEV exercise the same startup path. See `docs/04-technical-specification.md`, “Tool choices” and “Proposed decision records and validation”.
+DEV runs on a VM. The project allocation limits PROD to one EC2 node. The cluster must leave memory for the services and start again after a node reboot. Using the same distribution in DEV and PROD lets DEV exercise the same startup path. See `docs/04-technical-specification.md`, “Tool choices” and “Accepted decision records and validation”.
 
 ## Decision
 
@@ -16,7 +18,7 @@ Run one single-node K3s cluster in DEV and one in PROD. K3s uses one binary, has
 - **minikube and kubeadm.** Both were considered. K3s was chosen for its single binary, low memory use and restart behaviour in both environments.
 - **EKS.** The project allocation rules out a managed EKS cluster.
 
-See `docs/04-technical-specification.md`, “Tool choices” and “Proposed decision records and validation”.
+See `docs/04-technical-specification.md`, “Tool choices” and “Accepted decision records and validation”.
 
 ## Consequences
 

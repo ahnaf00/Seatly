@@ -1,5 +1,7 @@
 # 0001 — PHP service production image
 
+**Version 1.0 · 5 December 2026**
+
 **Status:** Accepted
 
 ## Context

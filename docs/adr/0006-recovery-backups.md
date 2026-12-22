@@ -1,5 +1,7 @@
 # 0006 — Recovery backups
 
+**Version 1.0 · 22 December 2026**
+
 **Status:** Accepted 21 December 2026 (#660629). Proposed 18 December 2026 as DR-5 in the technical specification (v1, design).
 
 ## Context

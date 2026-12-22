@@ -1,5 +1,7 @@
 # Seatly project plan
 
+**Version 1.4 · 22 December 2026** · Records standing release approval after the DEV gates and the gate results used for the frozen release demo (#660630).
+
 **Version 1.3 · 15 December 2026** · v1.3 records how monitoring handles the scheduled stops (Redmine #660615 and #660616).
 
 **Version 1.2 · 6 December 2026** · v1.2 records the risk of the admin control center scope (SRS CR-25).

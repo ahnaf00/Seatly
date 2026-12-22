@@ -1,5 +1,7 @@
 # Seatly operations runbook
 
+**Version 0.6 · 22 December 2026** · Clarifies the presentation date for startup and cleanup (#660630).
+
 **Version 0.5 · 22 December 2026** · Recorded the full PROD rebuild result (#660629).
 
 **Version 0.4 · 21 December 2026** · Added start, stop, release, rollback and rebuild procedures, alert actions and demonstration checklists (#660629).
@@ -229,7 +231,7 @@ Runs for 9, 18 and 21 December are retained. On 21 December the failed check and
 
 ## Before the final demonstration
 
-Monday 28 December · #660632. Use the declaration from the Thursday 24 December, 17:00 Dhaka freeze. Frozen revision and digests: To record at the freeze.
+Presentation day (28 or 29 December, as assigned after Checkpoint 4) · #660632. Use the declaration from the Thursday 24 December, 17:00 Dhaka freeze. Frozen revision and digests: To record at the freeze.
 
 - [ ] Start DEV first. Check the node, Jenkins and monitoring. Confirm the scheduled PROD start, or use the manual start procedure. Wait for EC2 status checks and K3s Ready, then start the monitoring tunnel.
 - [ ] Open **Seatly service health** in Grafana. Check PROD targets, Ready workloads and healthy home and events probes. Review active alerts before proceeding.
@@ -238,7 +240,7 @@ Monday 28 December · #660632. Use the declaration from the Thursday 24 December
 
 ## Clean-up after the demonstration
 
-Monday 28 December · #660634. **Teardown requires the owner's explicit approval at that time.** Stop before removing anything if approval or retention scope is unclear.
+Presentation day (28 or 29 December, as assigned after Checkpoint 4) · #660634. **Teardown requires the owner's explicit approval at that time.** Stop before removing anything if approval or retention scope is unclear.
 
 - [ ] Record approval and scope on #660634. End bookings, drain writes and stop the generator. Finish the export and backup. Verify the last set and preserve required data, release records and demonstration evidence outside the resources being removed.
 - [ ] End release and reporting activity. Disable power schedules through the reviewed configuration. Close the tunnel and stop DEV after evidence collection. Deactivate the CI and alert publisher keys when their duties end.

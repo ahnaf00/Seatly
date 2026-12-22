@@ -1,10 +1,12 @@
 # Seatly cost report
 
+**Version 0.3 · 22 December 2026** · Repairs technical specification references and updates risk disclosures (#660630).
+
 **Version 0.2 · 21 December 2026** · v0.1 (18 December) added the inventory, projection worksheet and security check sheet for D15-02 (#660628). v0.2 adds the dated cost, inventory and security results of 21 December. The report is finalised for Checkpoint 4 on 24 December.
 
 ## 1. Purpose and scope
 
-Confirm access boundaries and attributable monthly cost for one AWS PROD node in Singapore (`ap-southeast-1`), its supporting services and the Terraform state backend. DEV builds and monitors from a local Vagrant VM outside the AWS bill. The SRS assumes a personal Databricks Free Edition account is available. The project plan says “Databricks Free Edition and GitHub carry no charge.” The AWS storage, requests and transfer used to deliver the data are in scope. Sources: `docs/02-wbs.md:84`, `docs/04-technical-specification.md:15`, `docs/04-technical-specification.md:73`, `docs/srs/SRS.md:218`, `docs/03-project-plan.md:73`.
+Confirm access boundaries and attributable monthly cost for one AWS PROD node in Singapore (`ap-southeast-1`), its supporting services and the Terraform state backend. DEV builds and monitors from a local Vagrant VM outside the AWS bill. The SRS assumes a personal Databricks Free Edition account is available. The project plan says “Databricks Free Edition and GitHub carry no charge.” The AWS storage, requests and transfer used to deliver the data are in scope. Sources: `docs/02-wbs.md:84`, [Architecture v2](04-technical-specification.md#architecture-v2-as-built), `docs/srs/SRS.md:218`, `docs/03-project-plan.md:73`.
 
 ## 2. Requirements
 
@@ -35,7 +37,7 @@ Declared quantities. Deployment and usage were confirmed on 21 December (see §6
 
 | Resource (Terraform address) | Purpose | Billing or reconciliation unit | Quantity | Hours or retention | Source file:line |
 | --- | --- | --- | --- | --- | --- |
-| `aws_instance.app`, `aws_launch_template.app` | Linux K3s node, t3a.medium (2 vCPU, 4 GiB) | Instance-hour, surplus CPU credit usage | 1 node, 1 template | Running hours (§4) | `prod/compute.tf:23,98`, `docs/04-technical-specification.md:15` |
+| `aws_instance.app`, `aws_launch_template.app` | Linux K3s node, t3a.medium (2 vCPU, 4 GiB) | Instance-hour, surplus CPU credit usage | 1 node, 1 template | Running hours (§4) | `prod/compute.tf:23,98`, [Architecture v2](04-technical-specification.md#architecture-v2-as-built) |
 | `aws_launch_template.app` root EBS mapping | OS and persistent data | gp3 GB-month, check provisioned IOPS and throughput | 1 encrypted 30 GiB root | Retained during stops, deleted on termination | `prod/compute.tf:41` |
 | `aws_launch_template.app` primary interface | Auto-assigned public IPv4 | Address-hour | 1 ENI, 1 address while running | Released on stop | `prod/compute.tf:52`, `prod/README.md:226` |
 | `aws_vpc.main`, `aws_internet_gateway.main`, `aws_subnet.public`, `aws_route_table.public`, `aws_route_table_association.public`, `aws_security_group.app` | Public subnet route and client ingress | Count, transferred GB by direction and destination | 1 each | Provisioned life | `prod/network.tf:1,8,13,21,31`, `prod/security.tf:8` |
@@ -204,7 +206,7 @@ Sources: `.gitignore:1–20,48–56`, `prod/secrets.tf:16,30,54,65`, `prod/boots
 | For each state, raw and backup bucket use s3api get-public-access-block, get-bucket-encryption, get-bucket-versioning and get-bucket-policy-status with `--bucket '<bucket>'`. Review any existing bucket policy privately, including cross-account grants. Check lifecycle configuration. | All four public blocks enabled, AES256, versioning enabled. The module declares no bucket policy or lifecycle expiry. Record NoSuchBucketPolicy distinctly from AccessDenied. Any live policy must preserve private access. | `660628-aws-checks`, sec-11 | **Pass.** All three buckets had four public access blocks, AES256, versioning and no lifecycle rule. Each policy check returned NoSuchBucketPolicy. |
 | Inspect export role scope, private Volume grants for the Files API and job identity, dashboard sharing, and Silver/Gold schema metadata. Check PROD database Service types and ingress routes. | Raw S3 objects use `orders/date=YYYY-MM-DD/`. Same bytes pushed into private managed Volume. Dashboard owner-only unless manually shared, embedded credentials off. No name, email or phone in Silver/Gold. PostgreSQL and Redis are private ClusterIP services. | `660628-aws-checks`, sec-11, `660628-node-checks`, sec-12, and #660620 (18 Dec) | **Partly verified.** All 10 raw objects were under orders/date= and all PROD services were ClusterIP, including PostgreSQL and Redis. The 12 ingress paths reached only booking-service, event-service and seatly-web. On 18 Dec, Silver and Gold had no name, email or phone columns and only the owner and workspace admins shared the dashboard. Private Volume grants were not rechecked and remain unverified. |
 
-Sources: `infra/terraform/modules/protected-bucket/main.tf:20–54`, `docs/04-technical-specification.md:73,192–193`, `data/export/README.md:33`, `data/databricks/README.md:15,36,52`. Inspect settings and aggregate counts only.
+Sources: `infra/terraform/modules/protected-bucket/main.tf:20–54`, [Daily reporting and recovery](04-technical-specification.md#daily-reporting-and-recovery), `data/export/README.md:33`, `data/databricks/README.md:15,36,52`. Inspect settings and aggregate counts only.
 
 ### 7.5 NetworkPolicies
 
@@ -220,7 +222,7 @@ The deployed policy is stricter than PLT-MH7-04 because booking-relay does not r
 | --- | --- | --- | --- |
 | Review the TLS chain, trust result and current address match from an approved client. Compare issuance against last start, intermediate parameter metadata and offline root custody record. Check §6 EBS encryption and §7.4 backup bucket encryption. | Private CA chain validates for the current address after each start, intermediate in SSM, root key offline. Root disk, buckets and backups encrypted. Self-signed fallback or skipped verification leaves the TLS requirement open. | `660628-aws-checks`, sec-11 and sec-14, and `660628-node-checks`, sec-14 | **Fail.** Traefik served its default self-signed certificate with 364 days left. The private CA was absent and PLT-MH7-05 remains open. TLS 1.1 was refused and 1.2 and 1.3 were accepted. **Pass.** The root disk was encrypted and all three buckets used AES256. |
 
-Source: `docs/04-technical-specification.md:75,124`.
+Source: [Deviations and known gaps](04-technical-specification.md#deviations-and-known-gaps).
 
 ### 7.7 Pod and host identities
 
@@ -228,7 +230,7 @@ Source: `docs/04-technical-specification.md:75,124`.
 | --- | --- | --- | --- |
 | Inspect workload identity references, host-network exceptions, CronJob specs, §6 metadata settings and timer status. Compare dated, redacted upload principal records with the expected duties. | Pods hold no AWS credentials. In-cluster jobs write local files only. Host performs boot-time parameter sync. Backup and export uploads use their own assumed roles. Verify raw and Files API handoff and timer completion before stop. | `660628-node-checks`, sec-15 | **Partly verified.** Pods passed with no AWS variables, host namespaces, host paths or mounted service account tokens. Metadata was blocked from both tested pods and returned 401 on the host without a token. Backup passed with an active timer, a successful last run, a 05:53 UTC backup and the next run due at 11:30 UTC. Host export remains open because there is no timer and the owner runs exports with MFA. |
 
-The node can assume the backup role. The export role trusts the MFA operator. Sources: `prod/iam.tf:101–104,110–123`, `prod/backup.tf:12–23`, `prod/bootstrap/node.sh.tftpl:118,148`, `docs/04-technical-specification.md:104,125`.
+The node can assume the backup role. The export role trusts the MFA operator. Sources: `prod/iam.tf:101–104,110–123`, `prod/backup.tf:12–23`, `prod/bootstrap/node.sh.tftpl:118,148`, [PROD baseline](04-technical-specification.md#prod-baseline-as-implemented-w2).
 
 ## 8. Reviewed risk list
 
@@ -236,14 +238,14 @@ The list was reviewed on 21 December and the estimates are qualitative.
 
 | Risk and source | Likelihood | Impact | Mitigation or review action | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| Default certificate and skipped trust check (`docs/04-technical-specification.md:124`) | High | High | Verify private CA issuance and trust after start. Keep open until evidenced. | Owner | Reviewed 21 Dec. Open and accepted for Checkpoint 4. Traffic is encrypted, but the two allowed clients cannot verify the server without the private CA. Declare the gap in #660629. |
-| Long-lived CI key can run commands as root (`docs/04-technical-specification.md:122–123`) | Medium | High | Check one-node/document scope, audit trail, 90-day rotation and deactivation outside releases. | Owner | Reviewed 21 Dec. Open with reduced scope. The 10-day-old key has no console login and can run root commands through one document on one instance. Planned: deactivate it on 24 December after final release checks and remove it at teardown. |
-| Missing scheduled export or wrong upload identity (`docs/04-technical-specification.md:125`, `prod/iam.tf:122`) | High | High | Check timer history, trust and successful handoff before evening stop. | Owner | Reviewed 21 Dec. Open. With no timer, the owner runs exports with MFA and checks source totals. Declare the gap in #660629. |
-| Running pods retain credentials after rotation (`docs/04-technical-specification.md:126`) | Medium | High | Review sync and workload restart evidence for the latest rotation. | Owner | Reviewed 21 Dec. Accepted. No parameter has changed since creation 11 days ago, so no pod holds an old value. Sync Secrets and restart workloads after rotation. |
+| Default certificate and skipped trust check ([Deviations and known gaps](04-technical-specification.md#deviations-and-known-gaps)) | High | High | Verify private CA issuance and trust after start. Keep open until evidenced. | Owner | Reviewed 21 Dec. Open and accepted for Checkpoint 4. Traffic is encrypted, but the two allowed clients cannot verify the server without the private CA. Disclosed in the release declaration, Known issues (#660629). |
+| Long-lived CI key can run commands as root ([Deviations and known gaps](04-technical-specification.md#deviations-and-known-gaps)) | Medium | High | Check one-node/document scope, audit trail, 90-day rotation and deactivation outside releases. | Owner | Reviewed 21 Dec. Open with reduced scope. The 10-day-old key has no console login and can run root commands through one document on one instance. Planned: deactivate it on 24 December after final release checks and remove it at teardown. |
+| Missing scheduled export or wrong upload identity ([Deviations and known gaps](04-technical-specification.md#deviations-and-known-gaps), `prod/iam.tf:122`) | High | High | Check timer history, trust and successful handoff before evening stop. | Owner | Reviewed 21 Dec. Open. With no timer, the owner runs exports with MFA and checks source totals. Disclosed in the release declaration, Known issues (#660629). |
+| Running pods retain credentials after rotation ([Deviations and known gaps](04-technical-specification.md#deviations-and-known-gaps)) | Medium | High | Review sync and workload restart evidence for the latest rotation. | Owner | Reviewed 21 Dec. Accepted. No parameter has changed since creation 11 days ago, so no pod holds an old value. Sync Secrets and restart workloads after rotation. |
 | Surplus CPU credits or retained versions increase spend (`prod/alerts.tf:64`, `docs/03-project-plan.md:75`) | Medium | Medium | Review the credit alarm, noncurrent storage and billed usage. Reprice the projection. | Owner | Reviewed 21 Dec. Low now with no surplus charge and the credit alarm OK. The 55 older state versions used 1.68 MB and S3 cost was under USD 0.01. Track backup retention without expiry in #660624. |
 | Billing lag understates recent usage (`docs/03-project-plan.md:75`) | Medium | Medium | Record latest billed day and reconcile again at the next dated check. | Owner | Reviewed 21 Dec. Accepted. All 21 days are estimated and the latest billed day, 20 Dec, is partial. Check again before 24 December. |
 | Long-lived alert publisher key (`prod/alerts.tf:81,92`) | Low | Low | Limit publishing to one topic. | Owner | Reviewed 21 Dec. The 5-day-old key remains active with one-topic scope. Planned: deactivate it when PROD monitoring ends on 29 December and remove it at teardown. |
-| No pipeline secret scan (`infra/vagrant/jenkins/scan.py:38`) | Low | High | Run the one-off scan again for the final release. | Owner | Reviewed 21 Dec. Open. The one-off secret scan on 21 December found nothing in the source of main or in the five released images. No commit had an indicator match. The pipeline does not repeat the scan. Add a scan step or declare the gap in #660629. |
+| No pipeline secret scan (`infra/vagrant/jenkins/scan.py:38`) | Low | High | Run the one-off scan again for the final release. | Owner | Reviewed 21 Dec. Open. The one-off secret scan on 21 December found nothing in the source of main or in the five released images. No commit had an indicator match. The pipeline does not repeat the scan. Add a pipeline secret scan. Disclosed in the release declaration, Known issues (#660629). |
 
 ## 9. Evidence and masking for #660628
 

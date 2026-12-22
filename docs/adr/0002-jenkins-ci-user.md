@@ -1,5 +1,7 @@
 # 0002 — Jenkins CI user with an access key
 
+**Version 1.0 · 21 December 2026**
+
 **Status:** Accepted. Decided 10 December 2026 (#660605), recorded 14 December 2026.
 
 ## Context

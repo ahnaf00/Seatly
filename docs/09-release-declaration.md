@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.5 (draft) · 22 December 2026** · Corrects the deployment history, digest observation date and freeze references (#660630).
+
 **Version 0.4 (draft) · 22 December 2026** · Records the measured v1.0.10 digests in PROD and DEV (#660629).
 
 **Version 0.3 (draft) · 22 December 2026** · Records the full PROD rebuild result (#660626).
@@ -23,7 +25,7 @@ The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n
 | Final tag | To record at the final freeze | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
 | Git commit | To record at the final freeze | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
 | Approval/ticket | Passing the DEV gates for the commit tagged `v1.0.<n>` is the client's standing approval (#660612). | Only manual runs (`dry-run`, `deploy`, `rollback-dry-run`, `rollback`) require the typed revision within 30 minutes. |
-| PROD deploy time | To record at the final freeze | UTC verification timestamp in the successful release build’s `ci-results/prod/deploy-<revision>.txt`. |
+| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. The final freeze check re-confirms the deployment (#660630). | Build 60: `ci-results/prod/deploy-afbb103.txt`. |
 
 Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
 
@@ -40,7 +42,7 @@ Freeze demonstration agreement: To record at the final freeze. Identify the appr
 | Redis | `redis` | sha256:b9f6cf0cab55fdd102fd2182deeae150457943d33439d18c6e2fc5666d3228c1 | Yes |
 | Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
 
-Measured for v1.0.10 (build 60). The five application digests were read in PROD on 22 December 2026 after the node replacement. The PostgreSQL, Redis and exporter digests were read in PROD on 22 December 2026 before the replacement. The same release pins them. DEV matched on 21 December 2026. Re-check all eight at the final freeze (#660630).
+Measured for v1.0.10 (build 60). The five application digests were read in PROD on 22 December 2026 after the node replacement. PostgreSQL, Redis and exporter digests were recorded in PROD on 21 December 2026 before replacement (660626-prod-before-1.txt, lines 28-31). The same release pins them. DEV matched on 21 December 2026. Re-check all eight at the final freeze (#660630).
 
 Use the release build’s archived `deploy/kubernetes/overlays/prod/release/kustomization.yaml` for the image pins. Check them against the running image IDs. The deploy report covers the application pods and the web exporter. Read the PostgreSQL and Redis image IDs from their running pods.
 
@@ -112,7 +114,7 @@ See `docs/04-technical-specification.md`, “Deviations and known gaps” and �
 
 ## Final freeze checklist (D17-01, #660630)
 
-Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 and final freeze on Thursday 24 December, 17:00”. See `Documentation_Guideline.txt`, “Where and how”, `docs/03-project-plan.md`, “Delivery calendar” and “Dependencies and risks”, and `Deliverables_and_Timeline.txt`, “The final week”.
+Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 and final freeze on Thursday 24 December, 17:00”. See Documentation Guideline, section 2, Where and how, `docs/03-project-plan.md`, “Delivery calendar” and “Dependencies and risks”, and Deliverables and Timeline, The final week.
 
 | Check | How | Result |
 | --- | --- | --- |
