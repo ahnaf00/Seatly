@@ -76,7 +76,7 @@ Phase 2 adds the instance. For backup access without an inbound rule, run `aws s
 Check the rendered state and raw backend state in memory. The checks print only a count. Each SecureString must have an empty or null `value`, no stored write-only or insecure value, and `has_value_wo` set to true. AWS provider 6.x records an empty string for write-only parameters.
 
 ```powershell
-$expectedCount = 11  # Released configuration. Use 12 after an approved Option 2 apply.
+$expectedCount = 12  # PROD after the Option 2 apply on 22 Dec 2026.
 function Test-ParameterState($parameters) {
     if ($parameters.Count -ne $expectedCount) { throw "Expected $expectedCount SSM parameters." }
     foreach ($p in $parameters) {
@@ -230,7 +230,7 @@ The template pins the K3s release used by DEV. Rebuilding the instance picks up 
 
 ## Week 2 working-day power schedule
 
-Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. Finish manual export and the 17:30 backup before the 18:00 stop on released `v1.0-final` / `v1.0.11`. The automatic export timer is feature-branch code only, unreleased and unapplied to AWS.
+Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. Finish manual export and the 17:30 backup before the 18:00 stop on released `v1.0-final` / `v1.0.11`. The unreleased branch timer is active for weekday dispatch at 16:50 Dhaka from 23 Dec 2026.
 
 To change the window, set `start_hour_dhaka` and `stop_hour_dhaka` in the local `terraform.tfvars`. Use whole hours from 6 through 23 with the stop later than the start. Earlier hours fall on the previous UTC weekday. Set `holidays` to the full list of Dhaka dates to skip, in `YYYY-MM-DD` format. The defaults are `["2026-12-16", "2026-12-25"]`. To pause both rules, set `state = "DISABLED"` in the shared `aws_cloudwatch_event_rule.power` block in `schedule.tf`. Set it back to `"ENABLED"` to resume. Review and apply each change through Terraform.
 
@@ -288,11 +288,11 @@ The guideline requires destroying everything at handover. Preserve the required 
 
 Run `terraform -chdir=infra/terraform/prod destroy '-var-file=terraform.tfvars' '-var-file=secrets.tfvars'` first and review the proposed deletions at the confirmation prompt. Keep the state backend available through that operation. Then migrate the bootstrap state to a protected local backend with `terraform init -migrate-state` in the bootstrap root after removing its S3 backend configuration. Verify the local bootstrap state before emptying all versions and delete markers from the state bucket. Run `terraform -chdir=infra/terraform/bootstrap destroy` last. Check the final inventory for retained disks, snapshots, images, bucket versions and logs.
 
-## Option 2 (branch only, not applied)
+## Option 2 on PROD
 
-The Phase 1 inputs and state check above describe the released eleven parameters. After an approved Option 2 apply, use twelve as the expected count (eleven application values and the workspace token).
+The 22 Dec 2026 apply from the local `feature/option2-auto-export` branch added 3 resources and changed 3. PROD now expects 12 SecureStrings (11 application values and the workspace token).
 
-Owner procedure after Thu 24 Dec 2026, 17:00 Dhaka, from an approved release revision:
+The following procedure was run on PROD on 22 Dec. The host used pinned PyPI packages. The staged overlay remains suspended on disk. After any re-apply, patch the live CronJob back to `suspend=false` to resume extraction.
 
 1. Add the privately generated `EXPORT_DB_PASSWORD` for `export_ro` to the existing private `app_secrets` input. Preserve the ten existing values, the workspace token and `secrets_version`. Each key owns a separate SSM SecureString.
 2. Review a PROD Terraform plan using the normal private inputs. Expect one parameter, one repository and its lifecycle policy, node pull and AssumeRole access, an additional export trust statement, an entry in `ecr_repository_urls`, and a new default launch-template version. Stop for an instance change, parameter rotation, replacement, or unrelated drift.

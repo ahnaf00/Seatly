@@ -8,7 +8,7 @@
 
 **Tech:** Python 3.12, PostgreSQL 16, Amazon S3 and the Databricks Files API.
 
-**Status:** `v1.0-final` / `v1.0.11` uses the manual smoke script. Automatic export is feature-branch code only, unreleased and unapplied to AWS.
+**Status:** `v1.0-final` / `v1.0.11` uses the manual smoke script. Automatic export from the local branch was applied to PROD and tested on 22 Dec 2026. The weekday schedule is active from 23 Dec. It is not yet in a released tag.
 
 **Requirements:** DR-DATA-01, PLT-MH8-01 through PLT-MH8-03, PLT-MH7-07.
 

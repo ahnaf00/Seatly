@@ -1,6 +1,6 @@
 # Option 2 daily booking export
 
-Released `v1.0-final` / `v1.0.11` uses manual export. The local `feature/option2-auto-export` branch provides code to send eligible weekday booking changes to reporting before shutdown. It is unreleased and unapplied to AWS. No PROD build or test has taken place. In-cluster DEV extraction passed on 22 Dec 2026. The host upload and reporting run remain unverified.
+Released `v1.0-final` / `v1.0.11` uses manual export. The local `feature/option2-auto-export` branch was applied to PROD and tested on 22 Dec 2026. The weekday schedule is active. The branch has not been merged or tagged for release.
 
 ## Schedule and handoff
 
@@ -33,20 +33,35 @@ This split implements the export part of PLT-MH7-07 (cloud credentials on the ho
 - The server dry run listed only the `scheduled-export` CronJob and the `exporter-egress` and `exporter-to-postgres` NetworkPolicies. The owner applied those three resources from the rendered DEV overlay, then suspended the CronJob.
 - A one-off Job from `cronjob/scheduled-export` completed and logged `extracted`. The spool held `<batch>.csv`, `<batch>.manifest.json` and `journal.json` under `2026-12-22/`. The journal contained `{"state": "extracted"}`. Directories had mode 0700 and owner 10001. Extraction does not commit the watermark. `export_watermarks` had no row after the Job.
 - The VM host reached PostgreSQL on TCP 5432 through both the pod IP and the `postgres` Service ClusterIP. All six Deployments stayed Running with no new restarts.
-- The owner skipped the host runner and its 16:50 timer because DEV data would enter the dashboard's raw bucket and reporting tables before the freeze. The S3 upload, Files API copy, watermark commit and Databricks run-now remain unverified. PROD stayed unchanged.
+- The owner skipped the host runner and its 16:50 timer because DEV data would enter the dashboard's raw bucket and reporting tables before the freeze. The DEV test covered extraction only.
 - DEV retained the suspended CronJob, both NetworkPolicies, the Secret, the ConfigMap, the `export_ro` login and one test batch in the spool.
+
+## PROD result (22 Dec 2026)
+
+- PROD EC2 was started manually after 18:00 Dhaka. The Terraform apply from the local branch added 3 resources and changed 3. PROD now expects 12 SecureStrings.
+- The exporter image was built and pushed with tag `opt2-a14379b0f821` and digest `sha256:aa72bc4eb1a261765c7f86787140cc586ced15e5d30ce8b78d83d4449e8de136`.
+- 17 branch files were staged on the node. The previous secrets sync script was backed up. The updated script synced 8 Secrets, including `seatly-export`. The new PostgreSQL login `export_ro` could read all 27 bookings. The watermark table was empty.
+- `ops/node/install-export.sh` installed the host service for `seatly-export` (UID 10001). The Python venv used pinned packages installed with pip from PyPI in place of the wheelhouse. The service user owned `/var/lib/seatly-export/spool`, mode 0700. The timer stayed disabled during the test.
+- `/etc/seatly/export.env` was owned by `root:root`, mode 0600, with all 12 keys filled. Database login and export role assumption passed. The Databricks job `seatly_w1_smoke` and the raw Volume path both returned HTTP 200. No settings values were printed.
+- The optional overlay applied the ConfigMap, the suspended `scheduled-export` CronJob (`30 16 * * 1-5`, `Asia/Dhaka`) and the `exporter-egress` and `exporter-to-postgres` NetworkPolicies.
+- A one-off Job from the CronJob logged `extracted`. Its pod completed with 0 restarts. The 2026-12-22 batch contained 27 rows, matching the confirmed count of 27.
+- A manual start of `seatly-export.service` returned `Result=success` and exit status 0. The journal reached `run_started` and the watermark table held 1 row. The Databricks run for 2026-12-22 was RUNNING at 13:31:55 UTC and reached TERMINATED SUCCESS at 13:32:26 UTC (19:32 Dhaka).
+
+## PROD schedule activation
+
+- On 22 Dec evening, with owner approval, the CronJob was patched to `suspend=false` and `seatly-export.timer` was enabled and started.
+- The staged manifest still sets `suspend: true`. Re-applying it suspends extraction. Restore the active schedule with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":false}}'`.
+- The 900-second starting deadline had expired for the missed 16:30 extraction. Enabling the timer did not trigger dispatch because `Persistent=false`. The first automatic run is due Wed 23 Dec 2026 at 16:30 Dhaka, with host dispatch at 16:50. A same-day extraction retry reports `already_extracted`.
 
 ## Future release
 
-Owner steps apply only to an approved revision after Thu 24 Dec 2026 at 17:00 Dhaka. The normal PROD overlay excludes the optional export resources.
+The AWS apply, image push, host install, optional overlay and one-off test passed on 22 Dec. The standard PROD overlay still excludes the export resources. See the [PROD procedure](../infra/terraform/prod/README.md#option-2-on-prod).
 
-1. Add the private export password, preserve existing secret values and versions, then review and apply the scoped infrastructure plan. Stop for unrelated changes or node replacement.
-2. Build and publish the approved Linux amd64 exporter. Pin its verified digest and full source revision in a private copy of the optional PROD overlay. Render it and confirm the CronJob is suspended.
-3. Update and run secrets sync on the existing node. Check the Secret, database grants and connectivity from both host and pod. Install the host units and dependencies, fill the private configuration and prepare the spool. Apply the prepared optional overlay with the host timer disabled.
-4. Test a one-off extraction and service dispatch with an approved eligible booking. Verify both copies, the watermark and the successful reporting run. Then unsuspend the CronJob and enable the timer. Check both next fire times. See the [full owner procedure](../infra/terraform/prod/README.md#option-2-branch-only-not-applied).
+1. After 16:55 Dhaka on Wed 23 Dec, check the dated journal. For `run_started`, confirm the Databricks run succeeded. An empty extraction is expected if no bookings are eligible.
+2. If the automatic run passes, merge the local branch and tag and release `v1.0.12` on Thu 24 Dec, 09:10-14:30 Dhaka, before the 17:00 freeze. Until release, main and the PROD application stay at `v1.0.11` (`10d0216`).
 
 ## Rollback and limits
 
-Suspend the CronJob and disable the timer with `sudo bash ops/node/install-export.sh disable`. Let active work finish. Preserve the spool, journal and watermark and reconcile any owed run before resuming manual export. The owner procedure lists the optional resources to retire and the order for restoring secrets sync.
+Suspend extraction with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":true}}'` and disable the host timer with `sudo bash ops/node/install-export.sh disable`. The released `v1.0.11` manual export remains available. Let active work finish. Preserve the spool, journal and watermark and reconcile any owed run before resuming manual export. The owner procedure lists the optional resources to retire and the order for restoring secrets sync.
 
 The generator has no schedule. A PROD day with no eligible changes since the watermark produces no batch files and triggers no new reporting run for that window. A batch awaiting watermark commit blocks later extracts. The spool is node-local. Preserve pending batches before replacing the node. The host timer does not catch up a missed fire while the node was off.
