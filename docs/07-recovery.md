@@ -271,7 +271,7 @@ Defer before apply if any preservation, deployment or restore precondition fails
 
 ### Rebuild evidence and results
 
-Attach one set to #660626 with prefix `660626-rebuild`. Save `.csv`, `-summary.txt`, `-excerpt.csv`, `-before.txt`, `-after.txt` and a cropped `-ready.png` as for the other drills. Include the redacted checksum and restore result, raw retention check, masked identity change, approved digests, timeline and fresh booking and ticket proof. Record probe gaps, manual interventions and corrective actions. Keep plans, connection details and backup contents off the ticket.
+The PROD rebuild set on #660626 uses prefix `660626-rebuild`: `-result.txt` (timeline, results and deviations), `-2.csv` and `-2-summary.txt` (release probe across the failure), `-3.csv` and `-3-summary.txt` (release probe after restart on the new node), `-excerpt.csv` (failure start and first rows after restart), `-blackbox.txt` (recovery bounds), `-deploy-console.txt` (Jenkins deploy with matching digests) and `-monitoring.txt` (pods, monitoring refresh and scrape targets). `660626-backup-source-20261222T033113Z.txt` holds the redacted checksum check and `660626-plan-check.txt` the read-only plan check. Keep plans, connection details and backup contents off the ticket.
 
 **DEV rehearsal (#660626).** The serving-store restore passed on the second run on 21 December 2026. Both runs used DEV with a DEV backup. All times are UTC.
 
@@ -283,14 +283,18 @@ Attach one set to #660626 with prefix `660626-rebuild`. Save `.csv`, `-summary.t
 | Timing | Writers stopped at 09:53:30. Records matched by 09:54:25 (55 seconds). A fresh booking with its ticket passed by 09:54:55 (85 seconds). |
 | First run | The restore and record comparison passed in 49 seconds. The new booking was confirmed with a ticket. The final check failed because the script overwrote its baseline count. The script was corrected before the second run. |
 | PROD redeploy dry run | `seatly-prod-redeploy` passed at 10:20:31 UTC. The archived revision from build 60 matched `v1.0.10` at `afbb103`. All five digests matched. |
-| Scope | The DEV rehearsal covered steps 2 to 9 only. The PROD job passed its dry run. A real deploy from the job, the node rebuild and the 60-minute target remain unproven. |
+| Scope | The DEV rehearsal covered steps 2 to 9 only. The PROD job passed its dry run. The real PROD deploy from the job, the node rebuild and the 60-minute target were proven on 22 December 2026 (see the results below). |
+
+**PROD rebuild (#660626).** Run on 22 December 2026. All times are UTC.
 
 | Date | Failure start (UTC) | Node ready (UTC) | Service healthy (UTC) | Restore finished (UTC) | First fresh booking (UTC) | Elapsed RTO | Original latest booking ID | Recovered watermark | New booking ID | RPO | Record comparison | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record | To record |
+| 22 Dec 2026 | 03:40:11 | 03:41:46 | 03:54:11 (first healthy browse pair) | 04:03:41 | 04:04:57 | Browse 14 min 0 s; full rebuild 24 min 46 s | `0d2abf45` (21 Dec 10:20:32) | `0d2abf45` (21 Dec 10:20:32) | `7cb29186` with ticket | 0 | Matched: 25 confirmed bookings, 25 payments, 25 tickets, SGD 612.00 confirmed; records hash matched | Passed (60-minute target met) |
 
 ### Corrective actions
 
 | Finding | Action | Owner | Status |
 | --- | --- | --- | --- |
-| To record | To record | To record | To record |
+| The release probe reads the PROD address once at start, so after the node replacement it kept probing the old address from 03:40:19. | Restart the probe after `prod-tunnel.sh` updates the address. Recovery bounds were taken from Blackbox for this run. | PROD owner | Worked around on 22 Dec 2026; probe restarted at 04:28:02 with 0 failures |
+| The restore stopped at the link prompt after the seventh link until Enter was pressed. | Press Enter after the last link; the restore was re-run at 04:01:51 and passed. Add the prompt to the restore checklist. | PROD owner | Worked around on 22 Dec 2026 |
+| The new node issued a new scrape token, so DEV Prometheus could not scrape PROD until it was refreshed. | Copy the new token and cluster CA to DEV and re-run the monitoring provision step. All PROD targets were up afterwards. | PROD owner | Done on 22 Dec 2026 |
