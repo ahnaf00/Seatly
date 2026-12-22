@@ -44,7 +44,7 @@ time, seeds demo events, and checks all six Deployments. The seed uses the
 production event image and can run again safely. The five-minute hold cleanup
 is enabled after a successful seed and allows one run at a time.
 
-On the local Option 2 branch this overlay also schedules `scheduled-export` at 16:30 Dhaka on weekdays. The five-image build does not supply its image. Prepare the separate exporter image, Secret, ConfigMap, database grants and spool before applying the overlay. See the [DEV test steps](../../../../docs/option2-auto-export.md#dev-test).
+In `v1.0.12` this overlay defines `scheduled-export` for 16:30 Dhaka on weekdays. The DEV CronJob stays suspended. The five-image build does not supply its image. Prepare the separate exporter image, Secret, ConfigMap, database grants and spool before applying the overlay. See the [DEV test steps](../../../../docs/option2-auto-export.md#dev-test).
 
 ## Pipeline and manual releases
 

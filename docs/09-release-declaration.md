@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.7 (draft) · 22 December 2026** · Adds the v1.0.12 release entry for automatic export.
+
 **Version 0.6 (draft) · 22 December 2026** · Records the final tag, the v1.0.11 release and the freeze digest check (#660630).
 
 **Version 0.5 (draft) · 22 December 2026** · Corrects the deployment history, digest observation date and freeze references (#660630).
@@ -28,6 +30,20 @@ The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n
 | Git commit | `10d02169600f8916b246ffa1dfbb342689305160` | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
 | Approval/ticket | Passing the DEV gates for the commit tagged `v1.0.<n>` is the client's standing approval (#660612). | Only manual runs (`dry-run`, `deploy`, `rollback-dry-run`, `rollback`) require the typed revision within 30 minutes. |
 | PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. Build 62 released `v1.0.11` manually on 22 December 2026. PROD was confirmed at `10d0216` at 09:26:38 UTC (15:26 Dhaka) (#660630). | Build 60: `ci-results/prod/deploy-afbb103.txt`. Build 62: `ci-results/prod/deploy-10d0216.txt`. Running revision: `evidence/660630/660630-prod-check.txt`. |
+
+### v1.0.12 release (automatic export)
+
+The release is planned for Wed 23 Dec, from 09:10 up to but excluding 14:30 Dhaka. It includes Option 2 automatic export and the DEV deploy permission fix. On 22 Dec, the exporter image `opt2-a14379b0f821` (`sha256:aa72bc4eb1a261765c7f86787140cc586ced15e5d30ce8b78d83d4449e8de136`), host units and `prod-export` overlay were applied manually with owner approval, outside Jenkins. Jenkins releases only the five application images. See the [PROD result and schedule activation](option2-auto-export.md#prod-result-22-dec-2026).
+
+| Field | Value |
+| --- | --- |
+| Deployment tag | `v1.0.12` |
+| Merge commit | To record |
+| Jenkins build | To record |
+| PROD deploy time | To record |
+| DEV and PROD digests | To record |
+| Final tag | `v1.0-final` moves from `10d0216` to the `v1.0.12` commit after a successful release, so the final tag and PROD match. Its 22 December position is kept in this record. To record |
+| First automatic export run (Wed 23 Dec, 16:30/16:50 Dhaka) | To record |
 
 Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
 
@@ -124,15 +140,15 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 | Versions and dates | Check the opening version and date line in each document and decision record. | To record at the final freeze |
 | Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
 | Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
-| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | Done 22 December: DEV and PROD at `10d0216` |
+| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | Done 22 December: DEV and PROD at `10d0216`; recheck after v1.0.12: To record |
 | Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | Done 22 December: all eight match |
-| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62 |
+| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62; recheck after v1.0.12: To record |
 | Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
 | Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
 | Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |
 | CI access key | Deactivate the key after the final release check and verify its inactive status. | To record at the final freeze |
 | Redmine submission | Link documents 01–09 on the evidence page. Submit the declaration and at most eight slides on Redmine before 17:00 Dhaka on 24 December. Check the links and submission time. | To record at the final freeze |
-| No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. Show the frozen digest and recorded change at the presentation. | To record at the final freeze |
+| No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. The [Option 2 record](option2-auto-export.md) lists the 22 Dec manual changes. Show the frozen digest and recorded change at the presentation. | To record at the final freeze |
 | Holiday shutdown | Verify shutdown before 25 December and record stop evidence on Redmine. | To record at the final freeze |
 
 ## Redmine slide outline

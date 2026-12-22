@@ -12,20 +12,20 @@
 
 **Requirements:** PLT-MH3-06, PLT-MH6-01, PLT-MH7-01, PLT-MH7-05, PLT-MH7-07.
 
-The table covers the bootstrap definitions. Released `v1.0-final` / `v1.0.11` uses manual export. The unreleased branch units were installed and tested on PROD on 22 Dec 2026. See [node.sh.tftpl](../../infra/terraform/prod/bootstrap/node.sh.tftpl).
+The table covers the bootstrap definitions. The `v1.0.12` export units were installed and tested on PROD on 22 Dec 2026. Weekday dispatch runs from 23 Dec. See [node.sh.tftpl](../../infra/terraform/prod/bootstrap/node.sh.tftpl).
 
 | Host component | When it runs | AWS access and purpose |
 | --- | --- | --- |
-| `seatly-secrets-sync.service` | Every boot | Uses the node role to load 11 application SecureStrings into 8 Kubernetes Secrets on the Option 2 branch. |
+| `seatly-secrets-sync.service` | Every boot | Uses the node role to load 11 application SecureStrings into 8 Kubernetes Secrets. |
 | `seatly-backup.timer` / `seatly-backup.service` | Mon-Fri, 17:30 Asia/Dhaka | Assumes the backup role for put-only access to the backup bucket's `daily/` prefix. |
-| `seatly-export.timer` / `seatly-export.service` | Mon-Fri, 16:50 Asia/Dhaka when enabled | Branch bootstrap stages the units. The host assumes the export role and dispatches the node-local spool. |
+| `seatly-export.timer` / `seatly-export.service` | Mon-Fri, 16:50 Asia/Dhaka when enabled | The bootstrap script stages the units. The host assumes the export role and dispatches the node-local spool. |
 | `ecr-credential-provider` | When the kubelet pulls an ECR image | Uses the node role to authenticate ECR pulls. |
 
 ## Option 2 host export (owner install)
 
 The weekday timer checks the spool at 16:50 Asia/Dhaka. It runs as UID/GID 10001 so the extractor can read the replacement journal, which has mode 0600. The dispatcher takes an exclusive spool lock. Its 900-second export-role session covers S3 verification and decryption of the workspace token in SSM. A failed service exits nonzero and logs a generic failure. The next invocation resumes from disk.
 
-The Option 2 branch adds node-to-export role assumption and retains the owner's MFA trust. The [PROD activation procedure](../../infra/terraform/prod/README.md#option-2-on-prod) ran on 22 Dec 2026 and includes rollback steps.
+Option 2 adds node-to-export role assumption and retains the owner's MFA trust. The [PROD activation procedure](../../infra/terraform/prod/README.md#option-2-on-prod) ran on 22 Dec 2026 and includes rollback steps.
 
 On an already running node, use an owner Session Manager shell and a trusted copy of this repository with Linux line endings. Run these steps from its root when installation is authorized.
 

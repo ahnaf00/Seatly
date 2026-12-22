@@ -230,7 +230,7 @@ The template pins the K3s release used by DEV. Rebuilding the instance picks up 
 
 ## Week 2 working-day power schedule
 
-Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. Finish manual export and the 17:30 backup before the 18:00 stop on released `v1.0-final` / `v1.0.11`. The unreleased branch timer is active for weekday dispatch at 16:50 Dhaka from 23 Dec 2026.
+Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. The `v1.0.12` export timer dispatches at 16:50 Dhaka on weekdays from 23 Dec 2026. Check export and the 17:30 backup before the 18:00 stop.
 
 To change the window, set `start_hour_dhaka` and `stop_hour_dhaka` in the local `terraform.tfvars`. Use whole hours from 6 through 23 with the stop later than the start. Earlier hours fall on the previous UTC weekday. Set `holidays` to the full list of Dhaka dates to skip, in `YYYY-MM-DD` format. The defaults are `["2026-12-16", "2026-12-25"]`. To pause both rules, set `state = "DISABLED"` in the shared `aws_cloudwatch_event_rule.power` block in `schedule.tf`. Set it back to `"ENABLED"` to resume. Review and apply each change through Terraform.
 
@@ -290,7 +290,7 @@ Run `terraform -chdir=infra/terraform/prod destroy '-var-file=terraform.tfvars' 
 
 ## Option 2 on PROD
 
-The 22 Dec 2026 apply from the local `feature/option2-auto-export` branch added 3 resources and changed 3. PROD now expects 12 SecureStrings (11 application values and the workspace token).
+The 22 Dec 2026 Option 2 apply added 3 resources and changed 3. PROD now expects 12 SecureStrings (11 application values and the workspace token).
 
 The following procedure was run on PROD on 22 Dec. The host used pinned PyPI packages. The staged overlay remains suspended on disk. After any re-apply, patch the live CronJob back to `suspend=false` to resume extraction.
 

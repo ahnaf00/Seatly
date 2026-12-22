@@ -1,6 +1,6 @@
 # Option 2 daily booking export
 
-Released `v1.0-final` / `v1.0.11` uses manual export. The local `feature/option2-auto-export` branch was applied to PROD and tested on 22 Dec 2026. The weekday schedule is active. The branch has not been merged or tagged for release.
+Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. See the [release record](09-release-declaration.md#v1012-release-automatic-export).
 
 ## Schedule and handoff
 
@@ -35,10 +35,11 @@ This split implements the export part of PLT-MH7-07 (cloud credentials on the ho
 - The VM host reached PostgreSQL on TCP 5432 through both the pod IP and the `postgres` Service ClusterIP. All six Deployments stayed Running with no new restarts.
 - The owner skipped the host runner and its 16:50 timer because DEV data would enter the dashboard's raw bucket and reporting tables before the freeze. The DEV test covered extraction only.
 - DEV retained the suspended CronJob, both NetworkPolicies, the Secret, the ConfigMap, the `export_ro` login and one test batch in the spool.
+- `00bca3d` set `suspend: true` in the export component and added `scheduled-export`, `exporter-egress` and `exporter-to-postgres` to the Jenkins DEV Role get/patch lists. The Role was applied in DEV. A server dry run of the DEV deploy as Jenkins passed. The live DEV CronJob stays suspended.
 
 ## PROD result (22 Dec 2026)
 
-- PROD EC2 was started manually after 18:00 Dhaka. The Terraform apply from the local branch added 3 resources and changed 3. PROD now expects 12 SecureStrings.
+- PROD EC2 was started manually after 18:00 Dhaka. The Option 2 Terraform apply added 3 resources and changed 3. PROD now expects 12 SecureStrings.
 - The exporter image was built and pushed with tag `opt2-a14379b0f821` and digest `sha256:aa72bc4eb1a261765c7f86787140cc586ced15e5d30ce8b78d83d4449e8de136`.
 - 17 branch files were staged on the node. The previous secrets sync script was backed up. The updated script synced 8 Secrets, including `seatly-export`. The new PostgreSQL login `export_ro` could read all 27 bookings. The watermark table was empty.
 - `ops/node/install-export.sh` installed the host service for `seatly-export` (UID 10001). The Python venv used pinned packages installed with pip from PyPI in place of the wheelhouse. The service user owned `/var/lib/seatly-export/spool`, mode 0700. The timer stayed disabled during the test.
@@ -53,12 +54,13 @@ This split implements the export part of PLT-MH7-07 (cloud credentials on the ho
 - The staged manifest still sets `suspend: true`. Re-applying it suspends extraction. Restore the active schedule with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":false}}'`.
 - The 900-second starting deadline had expired for the missed 16:30 extraction. Enabling the timer did not trigger dispatch because `Persistent=false`. The first automatic run is due Wed 23 Dec 2026 at 16:30 Dhaka, with host dispatch at 16:50. A same-day extraction retry reports `already_extracted`.
 
-## Future release
+## Release
 
-The AWS apply, image push, host install, optional overlay and one-off test passed on 22 Dec. The standard PROD overlay still excludes the export resources. See the [PROD procedure](../infra/terraform/prod/README.md#option-2-on-prod).
+Before the planned merge, `main` and `origin/main` were at `ec96463` (docs only). Until the next PROD release, the application stays at `v1.0.11` (`10d0216`). The AWS apply, image push, host install, optional overlay and one-off test passed on 22 Dec. The standard PROD overlay still excludes the export resources. See the [PROD procedure](../infra/terraform/prod/README.md#option-2-on-prod).
 
-1. After 16:55 Dhaka on Wed 23 Dec, check the dated journal. For `run_started`, confirm the Databricks run succeeded. An empty extraction is expected if no bookings are eligible.
-2. If the automatic run passes, merge the local branch and tag and release `v1.0.12` on Thu 24 Dec, 09:10-14:30 Dhaka, before the 17:00 freeze. Until release, main and the PROD application stay at `v1.0.11` (`10d0216`).
+1. On Tue 22 Dec, commit the docs, merge Option 2 into `main` with an explicit merge commit, tag it `v1.0.12` and stop PROD. At 09:10 Dhaka on Wed 23 Dec, with PROD and DEV up, push `main` and `v1.0.12` atomically. Jenkins polls `main` and runs DEV. The PROD decision must follow a DEV pass before 14:30 Dhaka. A normal deploy keeps the live export objects. `prod-apply.sh` deletes only the four named migration and seed Jobs. After a successful release, move and push `v1.0-final` to the `v1.0.12` commit. Record the build, commit, deploy time and digests in a docs-only update to the [release declaration](09-release-declaration.md#v1012-release-automatic-export).
+2. After 16:55 Dhaka on Wed 23 Dec, check the dated journal and watermark. For `run_started`, confirm the reporting run succeeded. If no bookings were eligible, record an empty day. Record the outcome in the release declaration.
+3. If the release or automatic run fails, use Thu 24 Dec from 09:10 up to but excluding 14:30 Dhaka for a `v1.0.13` fix. If a fix cannot be released in that window, follow [Rollback and limits](#rollback-and-limits) before the 17:00 Dhaka freeze.
 
 ## Rollback and limits
 
