@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.6 (draft) · 22 December 2026** · Records the final tag, the v1.0.11 release and the freeze digest check (#660630).
+
 **Version 0.5 (draft) · 22 December 2026** · Corrects the deployment history, digest observation date and freeze references (#660630).
 
 **Version 0.4 (draft) · 22 December 2026** · Records the measured v1.0.10 digests in PROD and DEV (#660629).
@@ -16,16 +18,16 @@ The final freeze is Thursday 24 December at 17:00 Dhaka. The checklist below cov
 
 ## Release identity
 
-PROD runs `v1.0.10` at `afbb103`. The release ran automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
+PROD runs `v1.0.11` at `10d0216`. Build 62 released it manually on 22 December after the automatic window closed. Build 60 released `v1.0.10` at `afbb103` automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
 
 The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n>`. If it points to a different commit from the one deployed to PROD, record both commits and attach a comparison showing no differences in `apps/`, `services/`, `data/`, `deploy/`, `infra/` and `ops/`. Alternatively, release the final commit first with a `v1.0.<n>` tag inside the release window.
 
 | Field | Value | Where to read it |
 | --- | --- | --- |
-| Final tag | To record at the final freeze | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
-| Git commit | To record at the final freeze | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
+| Final tag | `v1.0-final` on `10d0216`, the same commit as `v1.0.11` deployed to PROD | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
+| Git commit | `10d02169600f8916b246ffa1dfbb342689305160` | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
 | Approval/ticket | Passing the DEV gates for the commit tagged `v1.0.<n>` is the client's standing approval (#660612). | Only manual runs (`dry-run`, `deploy`, `rollback-dry-run`, `rollback`) require the typed revision within 30 minutes. |
-| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. The final freeze check re-confirms the deployment (#660630). | Build 60: `ci-results/prod/deploy-afbb103.txt`. |
+| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. Build 62 released `v1.0.11` manually on 22 December 2026. PROD was confirmed at `10d0216` at 09:26:38 UTC (15:26 Dhaka) (#660630). | Build 60: `ci-results/prod/deploy-afbb103.txt`. Build 62: `ci-results/prod/deploy-10d0216.txt`. Running revision: `evidence/660630/660630-prod-check.txt`. |
 
 Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
 
@@ -42,7 +44,7 @@ Freeze demonstration agreement: To record at the final freeze. Identify the appr
 | Redis | `redis` | sha256:b9f6cf0cab55fdd102fd2182deeae150457943d33439d18c6e2fc5666d3228c1 | Yes |
 | Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
 
-Measured for v1.0.10 (build 60). The five application digests were read in PROD on 22 December 2026 after the node replacement. PostgreSQL, Redis and exporter digests were recorded in PROD on 21 December 2026 before replacement (660626-prod-before-1.txt, lines 28-31). The same release pins them. DEV matched on 21 December 2026. Re-check all eight at the final freeze (#660630).
+All eight digests were first measured for v1.0.10 (build 60). PostgreSQL, Redis and exporter digests were also recorded in PROD on 21 December 2026 before the node replacement (`evidence/660626/660626-prod-before-1.txt`, lines 28-31). On 22 December 2026, all eight matched in DEV at 09:01 UTC and in PROD at 09:09 UTC before the v1.0.11 release and 09:26 UTC after it. See `evidence/660630/660630-dev-check.txt` and `evidence/660630/660630-prod-check.txt`.
 
 Use the release build’s archived `deploy/kubernetes/overlays/prod/release/kustomization.yaml` for the image pins. Check them against the running image IDs. The deploy report covers the application pods and the web exporter. Read the PostgreSQL and Redis image IDs from their running pods.
 
@@ -122,9 +124,9 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 | Versions and dates | Check the opening version and date line in each document and decision record. | To record at the final freeze |
 | Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
 | Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
-| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | To record at the final freeze |
-| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | To record at the final freeze |
-| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | To record at the final freeze |
+| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | Done 22 December: DEV and PROD at `10d0216` |
+| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | Done 22 December: all eight match |
+| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62 |
 | Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
 | Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
 | Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |

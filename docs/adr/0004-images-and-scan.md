@@ -34,6 +34,6 @@ Seatly releases five service images. A release must run the same bytes that were
 - **Test gate:** on 14 December, a deliberate failing test (`346e47b`) stopped the demonstration job. The build and all later stages were skipped.
 - **Scan gate:** on 14 December, the seatly-web image without its package patches (`db6e01d`) was blocked with 33 findings, 5 Critical and 28 High. Neither commit has an image in the DEV registry.
 - **Triage:** `seatly-dev` build 2 on 8 December found 87 findings: 33 in seatly-web and 54 in ticket-worker. Patched packages fixed the first group and a change from Debian to Alpine fixed the second. No exception was approved.
-- **Identity:** The v1.0.4 check matched all five application digests. The current PROD release is v1.0.10 (Jenkins build 60, main commit afbb103). Its five application digests match DEV. Document 09 lists all eight image digests.
+- **Identity:** The v1.0.4 check matched all five application digests. The current PROD release is v1.0.11 (Jenkins build 62, main commit 10d0216). Its five application digests match DEV. Document 09 lists all eight image digests.
 
 The logs and the triage table are on ticket #660611.
