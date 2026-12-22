@@ -18,7 +18,7 @@ trap 'rm -f -- "$tmp"/*; rmdir -- "$tmp"' EXIT
 declare -A values
 for key in POSTGRES_PASSWORD EVENTS_DB_PASSWORD BOOKINGS_DB_PASSWORD PAYMENTS_DB_PASSWORD \
   EVENT_SERVICE_APP_KEY BOOKINGS_APP_KEY ADMIN_API_TOKEN REDIS_BOOKING_PRODUCER_PASSWORD \
-  REDIS_TICKET_WORKER_PASSWORD TICKET_HMAC_KEY; do
+  REDIS_TICKET_WORKER_PASSWORD TICKET_HMAC_KEY EXPORT_DB_PASSWORD; do
   for attempt in 1 2 3 4 5; do
     if values[$key]=$("$aws" ssm get-parameter --with-decryption --name "$prefix/$key" \
       --query Parameter.Value --output text 2>/dev/null) && [[ -n ${values[$key]} && ${values[$key]} != None ]]; then
@@ -54,4 +54,6 @@ apply_secret relay DB_PASSWORD:BOOKINGS_DB_PASSWORD APP_KEY:BOOKINGS_APP_KEY RED
 apply_secret payment DB_PASSWORD:PAYMENTS_DB_PASSWORD
 apply_secret worker REDIS_PASSWORD:REDIS_TICKET_WORKER_PASSWORD TICKET_HMAC_KEY
 
-printf '%s\n' 'Synced 7 Secrets from SSM into seatly-prod'
+apply_secret export EXPORT_DB_PASSWORD
+
+printf '%s\n' 'Synced 8 Secrets from SSM into seatly-prod'

@@ -6,6 +6,11 @@ resources:
   - "../../base"
 components:
   - release
+  - ../../components/scheduled-export
+images:
+  - name: scheduled-export
+    newName: 192.168.56.10:5000/trainee-30248-seatly-export
+    newTag: option2-step1
 labels:
   - pairs:
       app.kubernetes.io/part-of: seatly

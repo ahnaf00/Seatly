@@ -20,6 +20,8 @@ and its RBAC bindings. The bootstrap service `seatly-secrets-sync.service`
 loads SSM SecureStrings into Kubernetes Secrets. The overlay therefore
 contains no Secret or Namespace manifests.
 
+The `v1.0.12` automatic export uses the separate `prod-export` overlay. It was applied to PROD and tested on 22 Dec 2026. The live CronJob was unsuspended for the weekday schedule from 23 Dec. This standard overlay excludes the export objects and a normal PROD deploy keeps them. See the [owner release steps](../../../../docs/option2-auto-export.md#release).
+
 ## Release
 
 ### Automatic release after DEV

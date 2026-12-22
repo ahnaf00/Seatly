@@ -129,6 +129,25 @@ Unit=seatly-backup.service
 WantedBy=timers.target
 UNIT
 
+# Stage the optional exporter without starting it before owner configuration.
+install -d -m 0755 /opt/seatly-export
+%{ for name, body in export_modules ~}
+cat > /opt/seatly-export/${name}.py <<'SEATLY_EXPORT_PY'
+${body}
+SEATLY_EXPORT_PY
+chmod 0644 /opt/seatly-export/${name}.py
+%{ endfor ~}
+%{ for name, body in export_node_files ~}
+cat > "$tmp/${name}" <<'SEATLY_EXPORT_FILE'
+${body}
+SEATLY_EXPORT_FILE
+%{ endfor ~}
+install -m 0755 "$tmp/seatly-export-run" /usr/local/sbin/
+install -m 0644 "$tmp"/seatly-export.{service,timer} /etc/systemd/system/
+if [[ ! -e /etc/seatly/export.env ]]; then
+  install -m 0600 "$tmp/export.env.example" /etc/seatly/export.env
+fi
+
 export INSTALL_K3S_VERSION='${k3s_version}'
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/k3s-io/k3s/$INSTALL_K3S_VERSION/install.sh" -o "$tmp/install.sh"
 printf '%s  %s\n' '${k3s_install_sha256}' "$tmp/install.sh" | sha256sum --check

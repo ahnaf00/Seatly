@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "app" {
-  for_each = toset(local.services)
+  for_each = setunion(toset(local.services), ["export"])
 
   name                 = "trainee-30248-seatly-ecr-${each.key}"
   image_tag_mutability = "IMMUTABLE"

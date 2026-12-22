@@ -40,45 +40,106 @@
         ],
         "includeAll": false,
         "multi": false
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "seatly-prometheus"
+        },
+        "definition": "label_values({env=\"$env\",kubernetes_namespace=\"seatly-$env\",__name__=~\"http_requests_total|outbox_pending|tickets_issued_total|nginx_up|up\",service=~\"event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web\"}, service)",
+        "query": {
+          "query": "label_values({env=\"$env\",kubernetes_namespace=\"seatly-$env\",__name__=~\"http_requests_total|outbox_pending|tickets_issued_total|nginx_up|up\",service=~\"event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web\"}, service)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": "event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "refresh": 1,
+        "sort": 1,
+        "skipUrlSync": false
       }
     ]
   },
   "panels": [
     {
-      "id": 14,
+      "id": 1,
       "type": "row",
-      "title": "Traffic",
+      "title": "At a glance",
+      "description": "Customer entry points, application traffic and release health for the selected environment.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 1
       },
       "collapsed": false,
       "panels": []
     },
     {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Request rate per service",
-      "description": "Health, ready and metrics routes are excluded. Event and booking counters restart from zero when their pod restarts; rate() handles the reset.",
+      "id": 2,
+      "type": "stat",
+      "title": "Site probe",
+      "description": "Latest Blackbox result for the home page.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
         "x": 0,
-        "y": 1
+        "y": 1,
+        "w": 4,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -89,33 +150,149 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum by (service) (rate(http_requests_total{env=\"$env\", route!~\"/?(health|ready|metrics)\"}[5m]))",
-          "legendFormat": "{{service}}",
-          "instant": false,
-          "range": true,
+          "expr": "probe_success{env=\"$env\",entry=\"home\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     },
     {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Error rate per service (5xx share)",
-      "description": "Share of answers with a 5xx status. Health, ready and metrics routes are excluded. Counters restart from zero with their pod.",
+      "id": 3,
+      "type": "stat",
+      "title": "API probe",
+      "description": "Latest Blackbox result for /api/events.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 1
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "probe_success{env=\"$env\",entry=\"events\"}",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Probe availability · 24h",
+      "description": "Successful samples as a share of observed probes, separately for the home page and events API.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
           "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.99
+              },
+              {
+                "color": "green",
+                "value": 0.999
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
           "max": 1
         },
         "overrides": []
@@ -127,32 +304,120 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "(sum by (service) (rate(http_requests_total{env=\"$env\", route!~\"/?(health|ready|metrics)\", status=~\"5..\"}[5m])) or sum by (service) (rate(http_requests_total{env=\"$env\", route!~\"/?(health|ready|metrics)\"}[5m])) * 0) / sum by (service) (rate(http_requests_total{env=\"$env\", route!~\"/?(health|ready|metrics)\"}[5m]))",
-          "legendFormat": "{{service}}",
-          "instant": false,
-          "range": true,
+          "expr": "avg by (entry) (avg_over_time(probe_success{env=\"$env\"}[24h]))",
+          "legendFormat": "{{entry}}",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     },
     {
-      "id": 3,
-      "type": "timeseries",
-      "title": "p95 latency per service",
-      "description": "ticket-worker has no request-duration metric, so it has no latency line. Health, ready and metrics routes are excluded.",
+      "id": 5,
+      "type": "stat",
+      "title": "Running web version",
+      "description": "Tag or shortened digest of the most recently started running web container.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "max by (service, version) (label_replace(label_replace(label_replace(topk by (container) (1, (kube_pod_container_info{env=\"$env\",namespace=\"seatly-$env\",container=~\"seatly-web\"} and on (uid, container) (kube_pod_container_status_running{env=\"$env\",namespace=\"seatly-$env\",container=~\"seatly-web\"} == 1)) * on (uid, container) kube_pod_container_state_started{env=\"$env\",namespace=\"seatly-$env\",container=~\"seatly-web\"}), \"version\", \"sha256:$1\", \"image_spec\", \".*@sha256:([0-9a-f]{12}).*\"), \"version\", \"$2\", \"image_spec\", \"([^@]*/)?[^/@:]+:([^/@:]+)(@.*)?\"), \"service\", \"$1\", \"container\", \"(.+)\"))",
+          "legendFormat": "{{version}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "name",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Total request rate",
+      "description": "Five-minute rate of application HTTP calls and web ingress requests, including internal API calls.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
         "x": 0,
-        "y": 9
+        "y": 5,
+        "w": 5,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
@@ -163,31 +428,67 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"$env\", route!~\"/?(health|ready|metrics)\"}[5m])))",
-          "legendFormat": "{{service}}",
-          "instant": false,
-          "range": true,
+          "expr": "sum ((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     },
     {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Web traffic through Traefik",
+      "id": 7,
+      "type": "stat",
+      "title": "Server errors",
+      "description": "5xx share of the measured application and web requests over five minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 9
+        "x": 5,
+        "y": 5,
+        "w": 5,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 1
         },
         "overrides": []
       },
@@ -198,49 +499,2031 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum by (exported_service) (rate(traefik_service_requests_total{env=\"$env\"}[5m]))",
-          "legendFormat": "{{exported_service}}",
-          "instant": false,
-          "range": true,
+          "expr": "(sum ((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",status=~\"5..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",code=~\"5..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\")))) or sum ((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\")))) * 0) / sum ((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     },
     {
-      "id": 15,
+      "id": 8,
+      "type": "stat",
+      "title": "Public API p95",
+      "description": "95th percentile latency of public API routes over five minutes. Amber and red mark slow responses for review; no formal latency target is defined.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.4
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service\",route=~\"/?api/.+\"}[5m])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Tickets issued · 24h",
+      "description": "Estimated new tickets over the last 24 hours from the reset-aware worker counter.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "round(sum (increase(tickets_issued_total{env=\"$env\"}[24h])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Firing alerts",
+      "description": "Current firing alert instances carrying the selected environment label.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count(ALERTS{env=\"$env\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 39,
       "type": "row",
-      "title": "Pods and data stores",
+      "title": "Deployments",
+      "description": "Available or ready pods, desired replicas and container restarts by workload.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 17
+        "y": 9,
+        "w": 24,
+        "h": 1
       },
       "collapsed": false,
       "panels": []
     },
     {
-      "id": 5,
+      "id": 40,
       "type": "stat",
-      "title": "Ready pods",
-      "description": "Pods in the Running phase, and how many of them are ready. Finished Job and CronJob pods are left out.",
+      "title": "seatly-web",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 6,
         "x": 0,
-        "y": 18
+        "y": 10,
+        "w": 6,
+        "h": 5
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"seatly-web\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"seatly-web\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"seatly-web-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "event-service",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 10,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"event-service\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"event-service\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"event-service-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "booking-service",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"booking-service\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"booking-service\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"booking-service-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "booking-relay",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 10,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"booking-relay\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"booking-relay\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"booking-relay-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 44,
+      "type": "stat",
+      "title": "payment-service",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"payment-service\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"payment-service\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"payment-service-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 45,
+      "type": "stat",
+      "title": "ticket-worker",
+      "description": "Available pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=\"ticket-worker\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=\"ticket-worker\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"ticket-worker-[a-z0-9]+-[a-z0-9]{5}\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 46,
+      "type": "stat",
+      "title": "PostgreSQL",
+      "description": "Ready pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_statefulset_status_replicas_ready{env=\"$env\",namespace=\"seatly-$env\",statefulset=\"postgres\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_statefulset_replicas{env=\"$env\",namespace=\"seatly-$env\",statefulset=\"postgres\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"postgres-[0-9]+\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 47,
+      "type": "stat",
+      "title": "Redis",
+      "description": "Ready pods / desired replicas, with container restarts over the last 24 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 15,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:Restarts (24h): ",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Restarts (24h): N/A"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^0 \\/ /"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^([1-9][0-9]*) \\/ \\1$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"running\", max(kube_statefulset_status_replicas_ready{env=\"$env\",namespace=\"seatly-$env\",statefulset=\"redis\"}))\n  * on () group_left (wanted) count_values(\"wanted\", max(kube_statefulset_replicas{env=\"$env\",namespace=\"seatly-$env\",statefulset=\"redis\"}))\n  * scalar(round(sum(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"redis-[0-9]+\"}[24h]))))",
+          "legendFormat": "{{running}} / {{wanted}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background_solid",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "wideLayout": false,
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 30,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 48,
+      "type": "row",
+      "title": "Alerts",
+      "description": "Firing alerts across monitored environments.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 49,
+      "type": "table",
+      "title": "Firing alerts",
+      "description": "Firing alerts across all environments from ops/monitoring/prometheus/rules/seatly.yml. Firing for excludes the pending period defined by each Seatly rule.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(ALERTS{alertstate=\"firing\"} * ignoring(alertstate) group_left() clamp_min(time() - (\n  (ALERTS_FOR_STATE{alertname=~\"SeatlyUnavailable|SeatlyTargetDown|SeatlyProdTunnelDown\"} + 180)\n  or (ALERTS_FOR_STATE{alertname=\"SeatlyHighMemory\",cause=\"node-memory\"} + 300)\n  or ALERTS_FOR_STATE{alertname=\"SeatlyPodCrashLoop\"}\n  or ALERTS_FOR_STATE{alertname=\"SeatlyHighMemory\",cause=\"oomkilled\"}\n), 0))\nor (ALERTS{alertstate=\"firing\"} * (0/0))\nor (label_replace(vector(0/0), \"alertname\", \"No alerts firing\", \"\", \"\") unless on() ALERTS{alertstate=\"firing\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "alertstate": true,
+              "owner": true,
+              "container": true,
+              "pod": true,
+              "cause": true,
+              "entry": true,
+              "endpoint": true,
+              "component": true,
+              "app": true,
+              "kubernetes_name": true,
+              "version": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "severity": 1,
+              "env": 2,
+              "service": 3,
+              "job": 4,
+              "namespace": 5,
+              "kubernetes_namespace": 6,
+              "instance": 7,
+              "Value": 8
+            },
+            "renameByName": {
+              "alertname": "Alert",
+              "severity": "Severity",
+              "env": "Environment",
+              "service": "Service",
+              "job": "Job",
+              "namespace": "Namespace",
+              "kubernetes_namespace": "Target namespace",
+              "instance": "Instance",
+              "Value": "Firing for"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": ""
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Firing for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null+nan",
+                      "result": {
+                        "text": "—"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Service status",
+      "description": "Compare management scrapes, deployment capacity, traffic and running revisions across the selected services.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Deployment health",
+      "description": "Available and desired count deployment replicas, web HTTP comes from ingress, and missing HTTP observations stay blank.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "event-service": {
+                        "text": "event-service",
+                        "color": "#5794F2",
+                        "index": 0
+                      },
+                      "booking-service": {
+                        "text": "booking-service",
+                        "color": "#B877D9",
+                        "index": 1
+                      },
+                      "booking-relay": {
+                        "text": "booking-relay",
+                        "color": "#FF9830",
+                        "index": 2
+                      },
+                      "payment-service": {
+                        "text": "payment-service",
+                        "color": "#56A64B",
+                        "index": 3
+                      },
+                      "ticket-worker": {
+                        "text": "ticket-worker",
+                        "color": "#F2495C",
+                        "index": 4
+                      },
+                      "seatly-web": {
+                        "text": "seatly-web",
+                        "color": "#73BFCA",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Up"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Down",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Up",
+                        "color": "green",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacity"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.01
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "reqps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.01
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.05
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.4
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.5
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Restarts · 24h"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 4
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (service) (up{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"${service:regex}\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "sum by (service) (label_replace(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=~\"${service:regex}\"}, \"service\", \"$1\", \"deployment\", \"(.+)\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "C",
+          "expr": "sum by (service) (label_replace(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=~\"${service:regex}\"}, \"service\", \"$1\", \"deployment\", \"(.+)\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "D",
+          "expr": "sum by (service) (label_replace(kube_deployment_status_replicas_available{env=\"$env\",namespace=\"seatly-$env\",deployment=~\"${service:regex}\"}, \"service\", \"$1\", \"deployment\", \"(.+)\")) / sum by (service) (label_replace(kube_deployment_spec_replicas{env=\"$env\",namespace=\"seatly-$env\",deployment=~\"${service:regex}\"}, \"service\", \"$1\", \"deployment\", \"(.+)\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "E",
+          "expr": "(sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\")))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "F",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"5..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"5..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0) / (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\")))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "G",
+          "expr": "histogram_quantile(0.95, (sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "H",
+          "expr": "sum by (service) (label_replace(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"(${service:regex})-[a-z0-9]+-[a-z0-9]{5}\"}[24h]), \"service\", \"$1\", \"pod\", \"(.+)-[a-z0-9]+-[a-z0-9]{5}\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "I",
+          "expr": "max by (service, version) (label_replace(label_replace(label_replace(topk by (container) (1, (kube_pod_container_info{env=\"$env\",namespace=\"seatly-$env\",container=~\"${service:regex}\"} and on (uid, container) (kube_pod_container_status_running{env=\"$env\",namespace=\"seatly-$env\",container=~\"${service:regex}\"} == 1)) * on (uid, container) kube_pod_container_state_started{env=\"$env\",namespace=\"seatly-$env\",container=~\"${service:regex}\"}), \"version\", \"sha256:$1\", \"image_spec\", \".*@sha256:([0-9a-f]{12}).*\"), \"version\", \"$2\", \"image_spec\", \"([^@]*/)?[^/@:]+:([^/@:]+)(@.*)?\"), \"service\", \"$1\", \"container\", \"(.+)\"))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "A"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Up",
+              "Value #A": "Up"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "B"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Available",
+              "Value #B": "Available"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "C"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Desired",
+              "Value #C": "Desired"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "D"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Capacity",
+              "Value #D": "Capacity"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "E"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Requests/s",
+              "Value #E": "Requests/s"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "F"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "5xx",
+              "Value #F": "5xx"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "G"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "p95",
+              "Value #G": "p95"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "H"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Restarts · 24h",
+              "Value #H": "Restarts · 24h"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "I"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "Value #I": true
+            },
+            "renameByName": {
+              "version": "Image version"
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "service",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "service": 0,
+              "Up": 1,
+              "Available": 2,
+              "Desired": 3,
+              "Capacity": 4,
+              "Requests/s": 5,
+              "5xx": 6,
+              "p95": 7,
+              "Restarts · 24h": 8,
+              "Image version": 9
+            },
+            "renameByName": {
+              "service": "Service"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Service",
+            "desc": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Request rate by service",
+      "description": "Application HTTP calls and web ingress requests per second, averaged over five minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-relay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "payment-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticket-worker"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "seatly-web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BFCA"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\")))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Booking flow",
+      "description": "Follow booking and payment calls through outbox publication, stream delivery and ticket issuance.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 50,
+      "type": "stat",
+      "title": "Bookings (selected range)",
+      "description": "Estimated successful booking creation requests (HTTP 2xx) in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
@@ -251,10 +2534,679 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum(kube_pod_status_ready{env=\"$env\", namespace=\"seatly-$env\", condition=\"true\"} and on(namespace, pod) (kube_pod_status_phase{env=\"$env\", namespace=\"seatly-$env\", phase=\"Running\"} == 1)) or vector(0)",
-          "legendFormat": "ready",
+          "expr": "(sum(increase(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"booking-service\",method=\"POST\",route=\"api/bookings\",status=~\"2..\"}[$__range])) or 0 * sum(count_over_time(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"booking-service\"}[$__range])))",
+          "legendFormat": "",
           "instant": true,
           "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 51,
+      "type": "stat",
+      "title": "Payments (selected range)",
+      "description": "Estimated charge creation requests answered with HTTP 2xx in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 48,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum(increase(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\",method=\"POST\",route=\"/internal/charges\",status=~\"2..\"}[$__range])) or 0 * sum(count_over_time(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 52,
+      "type": "stat",
+      "title": "Payment success",
+      "description": "Share of charge creation requests answered with HTTP 2xx in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 48,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "unit": "percentunit",
+          "noValue": "No payments",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "No payments"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "(sum(increase(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\",method=\"POST\",route=\"/internal/charges\",status=~\"2..\"}[$__range])) or 0 * sum(count_over_time(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\"}[$__range]))) / (sum(increase(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\",method=\"POST\",route=\"/internal/charges\"}[$__range])) or 0 * sum(count_over_time(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Booking requests by route",
+      "description": "Five-minute request rate by normalized method and route on booking-service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (method, route) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"booking-service\",route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{method}} {{route}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Payment requests by route",
+      "description": "Five-minute request rate by normalized method and route on payment-service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (method, route) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=\"payment-service\",route!~\"/?(health|ready|metrics)\"}[5m]))",
+          "legendFormat": "{{method}} {{route}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Pending outbox rows",
+      "description": "Rows in the booking database waiting to be published.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-relay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "payment-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticket-worker"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "seatly-web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BFCA"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_pending{env=\"$env\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Oldest pending row",
+      "description": "Age of the oldest unpublished outbox row, with zero when the queue is empty.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-relay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "payment-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticket-worker"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "seatly-web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BFCA"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "outbox_oldest_pending_seconds{env=\"$env\"}",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Ticket stream backlog",
+      "description": "Undelivered stream entries and deliveries awaiting acknowledgement by the ticket group.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "stream_group_lag{env=\"$env\"}",
+          "legendFormat": "Undelivered",
+          "instant": false,
+          "range": true,
           "format": "time_series"
         },
         {
@@ -263,54 +3215,1080 @@
             "uid": "seatly-prometheus"
           },
           "refId": "B",
-          "expr": "count(kube_pod_status_phase{env=\"$env\", namespace=\"seatly-$env\", phase=\"Running\"} == 1) or vector(0)",
-          "legendFormat": "running",
-          "instant": true,
-          "range": false,
+          "expr": "stream_group_pending{env=\"$env\"}",
+          "legendFormat": "Unacknowledged",
+          "instant": false,
+          "range": true,
           "format": "time_series"
         }
       ],
       "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "graphMode": "none",
-        "textMode": "value_and_name"
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
-      "id": 7,
-      "type": "stat",
-      "title": "PostgreSQL up",
+      "id": 20,
+      "type": "timeseries",
+      "title": "Ticket issuance",
+      "description": "New ticket records issued per second over five minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 3,
-        "x": 6,
-        "y": 18
+        "x": 0,
+        "y": 68,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-relay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "payment-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticket-worker"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "seatly-web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BFCA"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (service) (rate(tickets_issued_total{env=\"$env\"}[5m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Messages processed",
+      "description": "Acknowledged deliveries per second by processing result over five minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 68,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (result) (rate(messages_processed_total{env=\"$env\"}[5m]))",
+          "legendFormat": "{{result}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Ticket issue p95",
+      "description": "95th percentile from confirmation to issuance over 15 minutes, with the 60-second healthy-checkout target as a reference.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 68,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 60
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ticket_issue_latency_seconds_bucket{env=\"$env\"}[15m])))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "Service detail: $service",
+      "description": "HTTP observations and container restarts for this deployable.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "repeat": "service"
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Requests by route",
+      "description": "Five-minute rates for normalized application routes where the service exposes route labels.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (method, route) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m]))",
+          "legendFormat": "{{method}} {{route}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Responses by status class",
+      "description": "Five-minute rates for successful responses, client errors and server errors, including web ingress.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"2..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"2..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "legendFormat": "2xx",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"4..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"4..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "legendFormat": "4xx",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "C",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"5..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"5..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "legendFormat": "5xx",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Request latency",
+      "description": "Median, p95 and p99 over five minutes for services with observed HTTP durations.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.4
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, (sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "p50",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, (sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, (sum by (service, le) (rate(http_request_duration_seconds_bucket{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))))",
+          "legendFormat": "p99",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Container restarts",
+      "description": "Estimated restarts across deployment pods and sidecars in each trailing 15-minute window.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 85,
+        "w": 12,
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "min": 0,
           "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 4
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "booking-relay"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "payment-service"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56A64B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ticket-worker"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "seatly-web"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BFCA"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (service) (label_replace(increase(kube_pod_container_status_restarts_total{env=\"$env\",namespace=\"seatly-$env\",pod=~\"(${service:regex})-[a-z0-9]+-[a-z0-9]{5}\"}[15m]), \"service\", \"$1\", \"pod\", \"(.+)-[a-z0-9]+-[a-z0-9]{5}\"))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "row",
+      "title": "Platform",
+      "description": "Node headroom, data store availability and customer probe timings.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 93,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Available node memory",
+      "description": "Available memory as a share of total RAM, with a 10% minimum in the capacity requirement.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "green",
+                "value": 0.15
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 1,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "node_memory_MemAvailable_bytes{env=\"$env\"} / node_memory_MemTotal_bytes{env=\"$env\"}",
+          "legendFormat": "Available",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Node CPU busy",
+      "description": "Share of CPU time outside idle mode, averaged across all cores over five minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 1,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{env=\"$env\",mode=\"idle\"}[5m]))",
+          "legendFormat": "Busy",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Root disk used",
+      "description": "Share of the root filesystem unavailable to ordinary processes, including reserved blocks.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 1,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "1 - node_filesystem_avail_bytes{env=\"$env\",mountpoint=\"/\"} / node_filesystem_size_bytes{env=\"$env\",mountpoint=\"/\"}",
+          "legendFormat": "Used",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "PostgreSQL up",
+      "description": "Latest PostgreSQL connection result reported by its exporter.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 12,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
+                  "text": "Down",
                   "color": "red",
                   "index": 0
                 },
                 "1": {
-                  "text": "UP",
+                  "text": "Up",
                   "color": "green",
                   "index": 1
                 }
@@ -328,53 +4306,72 @@
           },
           "refId": "A",
           "expr": "pg_up{env=\"$env\"}",
+          "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "time_series"
         }
       ],
       "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
         "reduceOptions": {
-          "values": false,
           "calcs": [
             "lastNotNull"
           ],
-          "fields": ""
-        },
-        "graphMode": "none",
-        "textMode": "value",
-        "colorMode": "value"
+          "fields": "",
+          "values": false
+        }
       }
     },
     {
-      "id": 8,
+      "id": 33,
       "type": "stat",
       "title": "Redis up",
+      "description": "Latest Redis connection result reported by its exporter.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 3,
-        "x": 9,
-        "y": 18
+        "x": 12,
+        "y": 102,
+        "w": 12,
+        "h": 4
       },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "min": 0,
           "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
+                  "text": "Down",
                   "color": "red",
                   "index": 0
                 },
                 "1": {
-                  "text": "UP",
+                  "text": "Up",
                   "color": "green",
                   "index": 1
                 }
@@ -392,44 +4389,403 @@
           },
           "refId": "A",
           "expr": "redis_up{env=\"$env\"}",
+          "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "time_series"
         }
       ],
       "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
         "reduceOptions": {
-          "values": false,
           "calcs": [
             "lastNotNull"
           ],
-          "fields": ""
-        },
-        "graphMode": "none",
-        "textMode": "value",
-        "colorMode": "value"
+          "fields": "",
+          "values": false
+        }
       }
     },
     {
-      "id": 9,
+      "id": 34,
       "type": "timeseries",
-      "title": "Node memory available",
-      "description": "NFR-PERF-02: at least 10 % of memory must stay available.",
+      "title": "Active PostgreSQL connections",
+      "description": "Database sessions in the active state, summed across databases.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 6,
-        "w": 12,
-        "x": 12,
-        "y": 18
+        "x": 0,
+        "y": 106,
+        "w": 8,
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
+          "unit": "short",
           "min": 0,
-          "max": 100,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 25
+              },
+              {
+                "color": "red",
+                "value": 35
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum (pg_stat_activity_count{env=\"$env\",state=\"active\"})",
+          "legendFormat": "Active",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Redis memory used",
+      "description": "Bytes allocated by Redis as reported by the exporter.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 106,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "redis_memory_used_bytes{env=\"$env\"}",
+          "legendFormat": "Used",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Probe duration over time",
+      "description": "End-to-end Blackbox HTTP check time by entry point.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 106,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "probe_duration_seconds{env=\"$env\"}",
+          "legendFormat": "{{entry}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 53,
+      "type": "row",
+      "title": "Monitoring",
+      "description": "Prometheus scrape health across all jobs and connectivity to PROD.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 114,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 54,
+      "type": "stat",
+      "title": "Scrape targets up",
+      "description": "Healthy targets / all discovered targets across every scrape job.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 115,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#E0A526"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red"
+                },
+                "1": {
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "count_values(\"healthy\", count(up == 1) or vector(0))\n* on() group_left(total) count_values(\"total\", count(up) or vector(0))\n* on() group_left() (avg(up) or vector(0))",
+          "legendFormat": "{{healthy}} / {{total}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "name",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 55,
+      "type": "bargauge",
+      "title": "Targets up by job",
+      "description": "Share of healthy scrape targets in each Prometheus job.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 115,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (job) (up) / count by (job) (up)",
+          "legendFormat": "{{job}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 56,
+      "type": "stat",
+      "title": "PROD link",
+      "description": "PROD is reached through the monitoring tunnel. This shows Down while PROD is stopped, for either environment selection.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 115,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -439,15 +4795,30 @@
               },
               {
                 "color": "green",
-                "value": 10
+                "value": 1
               }
             ]
           },
-          "custom": {
-            "thresholdsStyle": {
-              "mode": "line"
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green",
+                  "index": 1
+                }
+              }
             }
-          }
+          ]
         },
         "overrides": []
       },
@@ -458,33 +4829,125 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "100 * node_memory_MemAvailable_bytes{env=\"$env\"} / node_memory_MemTotal_bytes{env=\"$env\"}",
-          "instant": false,
-          "range": true,
+          "expr": "1 - (count(sum(up{env=\"prod\", job=~\"prod-kubernetes|prod-traefik\"}) == 0 or absent(up{env=\"prod\", job=~\"prod-kubernetes|prod-traefik\"})) or vector(0))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     },
     {
-      "id": 6,
-      "type": "table",
-      "title": "Container restarts per pod",
-      "description": "Restart count of each running container. The count starts again at zero when a pod is replaced.",
+      "id": 37,
+      "type": "row",
+      "title": "Scheduled jobs",
+      "description": "Scheduler state and successful completions for the two maintenance jobs.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
       },
       "gridPos": {
-        "h": 9,
-        "w": 24,
         "x": 0,
-        "y": 24
+        "y": 123,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 38,
+      "type": "table",
+      "title": "CronJob state and last success",
+      "description": "DEV pauses scheduled-export by design. Only deployed jobs appear, with a timestamp after their first successful run.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "seatly-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 124,
+        "w": 24,
+        "h": 5
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "min": 0,
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Schedule"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Active",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Paused",
+                        "color": "blue",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last success"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
@@ -493,8 +4956,20 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum by (pod, container) (kube_pod_container_status_restarts_total{env=\"$env\", namespace=\"seatly-$env\"})",
-          "legendFormat": "{{pod}} / {{container}}",
+          "expr": "sum by (cronjob) (kube_cronjob_spec_suspend{env=\"$env\",namespace=\"seatly-$env\",cronjob=~\"expire-holds|scheduled-export\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "seatly-prometheus"
+          },
+          "refId": "B",
+          "expr": "sum by (cronjob) (kube_cronjob_status_last_successful_time{env=\"$env\",namespace=\"seatly-$env\",cronjob=~\"expire-holds|scheduled-export\"}) * 1000",
+          "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "table"
@@ -503,194 +4978,108 @@
       "transformations": [
         {
           "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "A"
+          },
           "options": {
             "excludeByName": {
               "Time": true
             },
-            "indexByName": {},
             "renameByName": {
-              "Value": "Restarts"
+              "Value": "Schedule",
+              "Value #A": "Schedule"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "filter": {
+            "id": "byRefId",
+            "options": "B"
+          },
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Last success",
+              "Value #B": "Last success"
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "cronjob",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "cronjob": 0,
+              "Schedule": 1,
+              "Last success": 2
+            },
+            "renameByName": {
+              "cronjob": "CronJob"
             }
           }
         }
       ],
       "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Restarts",
-            "desc": true
+            "displayName": "CronJob",
+            "desc": false
           }
         ]
       }
-    },
-    {
-      "id": 16,
-      "type": "row",
-      "title": "Backlog",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "seatly-prometheus"
-      },
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 33
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Outbox pending",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "seatly-prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 34
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "seatly-prometheus"
-          },
-          "refId": "A",
-          "expr": "outbox_pending{env=\"$env\"}",
-          "legendFormat": "{{service}}",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Oldest pending outbox row",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "seatly-prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 34
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "seatly-prometheus"
-          },
-          "refId": "A",
-          "expr": "outbox_oldest_pending_seconds{env=\"$env\"}",
-          "legendFormat": "{{service}}",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 12,
-      "type": "timeseries",
-      "title": "Ticket stream lag and pending",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "seatly-prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 42
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "seatly-prometheus"
-          },
-          "refId": "A",
-          "expr": "stream_group_lag{env=\"$env\"}",
-          "legendFormat": "lag",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "seatly-prometheus"
-          },
-          "refId": "B",
-          "expr": "stream_group_pending{env=\"$env\"}",
-          "legendFormat": "pending",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "p95 ticket issue latency",
-      "description": "Time from booking confirmation to ticket issue, 95th percentile over 15 minutes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "seatly-prometheus"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 42
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "seatly-prometheus"
-          },
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(ticket_issue_latency_seconds_bucket{env=\"$env\"}[15m])))",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ]
     }
-  ]
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Seatly DEV and PROD",
+      "url": "/d/seatly-dev-prod",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Deployments rolled out",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "seatly-prometheus"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "rgba(142, 148, 158, 1)",
+        "expr": "changes(kube_deployment_status_observed_generation{namespace=\"seatly-$env\"}[2m]) > 0",
+        "step": "1m",
+        "titleFormat": "{{deployment}}",
+        "textFormat": "{{deployment}} observed a new deployment generation."
+      }
+    ]
+  }
 }

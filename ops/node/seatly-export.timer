@@ -1,0 +1,11 @@
+[Unit]
+Description=Dispatch Seatly booking exports after the weekday extract
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 16:50:00 Asia/Dhaka
+AccuracySec=1min
+Persistent=false
+Unit=seatly-export.service
+
+[Install]
+WantedBy=timers.target

@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | DEV | K3s application, registry, Jenkins and monitoring on one VirtualBox VM | From Windows, browse `http://localhost:8180` (check `vagrant port`). On the host-only network, use `http://192.168.56.10:8081` for Jenkins, port 9090 for Prometheus and port 3000 for Grafana. | On demand. Keep DEV awake throughout PROD monitoring. |
 | PROD | Application, PostgreSQL and Redis on one EC2 K3s node | From an approved workstation, browse `https://<node>/` at the current PROD address. Use Session Manager for a node shell. | Monday to Friday, 09:00–18:00, except 16 and 25 December. Backup at 17:30. |
-| Reporting | Daily sales job, private Volume and Silver and Gold tables | In the reporting workspace, open Jobs → `seatly_w1_smoke`. | Per export batch. The host booking export has no schedule. |
+| Reporting | Daily sales job, private Volume and Silver and Gold tables | In the reporting workspace, open Jobs → `seatly_w1_smoke`. | Per export batch. Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. See the [weekday schedule and retry steps](option2-auto-export.md) and the [release record](09-release-declaration.md#v1012-release-automatic-export). |
 
 ## Start and stop DEV
 
@@ -253,6 +253,6 @@ Sources: `infra/terraform/prod/README.md`, “Handover clean-up”, and `docs/08
 | Handover check | Position on 21 December (#660628) |
 | --- | --- |
 | Cost | USD 4.1333 billed for 1–21 December against USD 14.32 planned for the engagement. Standard month USD 16.23 with the USD 5.00 allowance against USD 19.00 planned. Second Week 4 check: To record before the freeze. |
-| Security | The source and five images had 0 secret scan findings. The public certificate is self-signed (PLT-MH7-05). The pipeline has no secret scan (PLT-MH7-06). Private Volume grants were not rechecked. The backup bucket has no expiry rule. The daily booking export has no host schedule. |
+| Security | The source and five images had 0 secret scan findings. The public certificate is self-signed (PLT-MH7-05). The pipeline has no secret scan (PLT-MH7-06). Private Volume grants were not rechecked. The backup bucket has no expiry rule. Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. |
 
 Source: `docs/08-cost-report.md`, “Monthly projection worksheet”, “Cost Explorer check” and “Security checks”.

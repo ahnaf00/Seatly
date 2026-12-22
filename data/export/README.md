@@ -4,11 +4,11 @@
 
 **Owns:** Export watermark, batch manifest, and raw booking files.
 
-**Talks to:** Reads the booking database and hands the batch to the node upload timer for S3 and the Databricks Files API.
+**Talks to:** Reads the booking database and sends the batch to S3 and the private Volume through the Files API.
 
 **Tech:** Python 3.12, PostgreSQL 16, Amazon S3 and the Databricks Files API.
 
-**Status:** Week 1 smoke path.
+**Status:** Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. See the [release record](../../docs/09-release-declaration.md#v1012-release-automatic-export).
 
 **Requirements:** DR-DATA-01, PLT-MH8-01 through PLT-MH8-03, PLT-MH7-07.
 
@@ -63,3 +63,13 @@ $workspace = Read-Host 'Databricks workspace HTTPS origin'
 ```
 
 The host script writes `data/out/evidence/<business-date>-<batch-id>.md` on success. If a run stops after export, rerun with `-Manifest data/out/<batch-id>.manifest.json` once the reported blocker is cleared. It verifies the same immutable keys again. The `*.pending-job.json` file records the verified handoff while the job is outstanding. Provide `-VolumeRoot` to use a different configured catalog, schema or volume. Provide `EXPORT_DB_NAME` and `EXPORT_DB_PORT` in the host environment if the database differs from `bookings_db` on port 5432.
+
+## Option 2 automatic export
+
+The DEV overlay defines `scheduled-export` with a weekday schedule of 16:30 Asia/Dhaka. The DEV CronJob stays suspended. For a nonempty extract, the Job publishes one directory per Dhaka business date under `EXPORT_SPOOL_DIR` (default `/var/lib/seatly-export/spool`). Consumers open only `YYYY-MM-DD/` directories. Each contains `<batch_id>.csv`, `<batch_id>.manifest.json` and `journal.json`. Hidden staging directories are private and safe to ignore after a crash. An empty extract publishes nothing. An earlier batch awaiting a watermark commit blocks a new extract to avoid overlapping windows.
+
+At 16:50 Asia/Dhaka the weekday host timer verifies both remote copies and their manifests, records `uploaded_verified` and `run_owed`, then commits the watermark. From `watermark_committed` it submits run-now to the deployed `seatly_w1_smoke` job with `business_date` and `batch_id`. The batch ID is also the idempotency token. If the reply is lost, the run remains owed at this checkpoint and a retry only resubmits run-now. Acknowledgement records `run_started`. Empty batches never submit a job.
+
+Before DEV use, provision the `export_ro` login and grants, the `seatly-export` Secret key `EXPORT_DB_PASSWORD`, and the `seatly-export` ConfigMap key `SOURCE_GIT_COMMIT` with the full exporter source revision. Make the image referenced by the CronJob available on the DEV node. Pre-create the shared host spool with mode 0700 and owner 10001:10001 for both extraction and dispatch. For owner installation on an existing node and DEV operation with an explicitly empty `ASSUME_ROLE_ARN` and current credentials, follow the [host export instructions](../../ops/node/README.md#option-2-host-export-owner-install).
+
+With the exporter requirements installed, run the offline tests from `data/export` using `python -m pytest tests/test_scheduled_extract.py tests/test_dispatch.py tests/test_host_dispatch.py -q`. The existing PostgreSQL integration tests also need the dedicated test fixture described above.

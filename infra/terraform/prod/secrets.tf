@@ -4,6 +4,7 @@ locals {
     "EVENTS_DB_PASSWORD",
     "BOOKINGS_DB_PASSWORD",
     "PAYMENTS_DB_PASSWORD",
+    "EXPORT_DB_PASSWORD",
     "EVENT_SERVICE_APP_KEY",
     "BOOKINGS_APP_KEY",
     "ADMIN_API_TOKEN",
@@ -23,7 +24,7 @@ variable "app_secrets" {
     condition = toset(keys(var.app_secrets)) == toset(local.app_secret_keys) && alltrue([
       for value in values(var.app_secrets) : try(trimspace(value) != "", false)
     ])
-    error_message = "Supply exactly the ten application keys in secrets.tfvars.example with a non-empty value for each."
+    error_message = "Supply exactly the eleven application keys in secrets.tfvars.example with a non-empty value for each."
   }
 }
 

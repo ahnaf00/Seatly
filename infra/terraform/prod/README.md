@@ -76,15 +76,16 @@ Phase 2 adds the instance. For backup access without an inbound rule, run `aws s
 Check the rendered state and raw backend state in memory. The checks print only a count. Each SecureString must have an empty or null `value`, no stored write-only or insecure value, and `has_value_wo` set to true. AWS provider 6.x records an empty string for write-only parameters.
 
 ```powershell
+$expectedCount = 12  # PROD after the Option 2 apply on 22 Dec 2026.
 function Test-ParameterState($parameters) {
-    if ($parameters.Count -ne 11) { throw 'Expected eleven SSM parameters.' }
+    if ($parameters.Count -ne $expectedCount) { throw "Expected $expectedCount SSM parameters." }
     foreach ($p in $parameters) {
         if ($p.type -ne 'SecureString' -or $p.has_value_wo -ne $true -or
             -not [string]::IsNullOrEmpty($p.value) -or $null -ne $p.value_wo -or -not [string]::IsNullOrEmpty($p.insecure_value)) {
             throw 'A parameter failed the write-only state check.'
         }
     }
-    Write-Output '11 SecureStrings passed the write-only state check.'
+    Write-Output "$expectedCount SecureStrings passed the write-only state check."
 }
 $shown = terraform -chdir=infra/terraform/prod show -json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Could not render the state.' }
@@ -229,7 +230,7 @@ The template pins the K3s release used by DEV. Rebuilding the instance picks up 
 
 ## Week 2 working-day power schedule
 
-Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. The D8-02 export and backup timers must both finish before the 18:00 stop.
+Two enabled EventBridge rules invoke `trainee-30248-seatly-lambda-power` Monday through Friday. The defaults are 09:00 and 18:00 Dhaka time, or 03:00 and 12:00 UTC. The Lambda skips a start on a listed Dhaka holiday and always requests a stop on the evening rule, even on holidays. The preceding working day's stop covers the night before a holiday. The `v1.0.12` export timer dispatches at 16:50 Dhaka on weekdays from 23 Dec 2026. Check export and the 17:30 backup before the 18:00 stop.
 
 To change the window, set `start_hour_dhaka` and `stop_hour_dhaka` in the local `terraform.tfvars`. Use whole hours from 6 through 23 with the stop later than the start. Earlier hours fall on the previous UTC weekday. Set `holidays` to the full list of Dhaka dates to skip, in `YYYY-MM-DD` format. The defaults are `["2026-12-16", "2026-12-25"]`. To pause both rules, set `state = "DISABLED"` in the shared `aws_cloudwatch_event_rule.power` block in `schedule.tf`. Set it back to `"ENABLED"` to resume. Review and apply each change through Terraform.
 
@@ -286,3 +287,18 @@ Look for `action=stop result=stopping` (or `stopped`) and `action=start result=p
 The guideline requires destroying everything at handover. Preserve the required evidence outside AWS first. Both the raw bucket and the state bucket use `prevent_destroy`. Removing that protection requires an explicit, reviewed code change. Empty the ECR repositories and all versions and delete markers in the raw bucket before destroying the production root.
 
 Run `terraform -chdir=infra/terraform/prod destroy '-var-file=terraform.tfvars' '-var-file=secrets.tfvars'` first and review the proposed deletions at the confirmation prompt. Keep the state backend available through that operation. Then migrate the bootstrap state to a protected local backend with `terraform init -migrate-state` in the bootstrap root after removing its S3 backend configuration. Verify the local bootstrap state before emptying all versions and delete markers from the state bucket. Run `terraform -chdir=infra/terraform/bootstrap destroy` last. Check the final inventory for retained disks, snapshots, images, bucket versions and logs.
+
+## Option 2 on PROD
+
+The 22 Dec 2026 Option 2 apply added 3 resources and changed 3. PROD now expects 12 SecureStrings (11 application values and the workspace token).
+
+The following procedure was run on PROD on 22 Dec. The host used pinned PyPI packages. The staged overlay remains suspended on disk. After any re-apply, patch the live CronJob back to `suspend=false` to resume extraction.
+
+1. Add the privately generated `EXPORT_DB_PASSWORD` for `export_ro` to the existing private `app_secrets` input. Preserve the ten existing values, the workspace token and `secrets_version`. Each key owns a separate SSM SecureString.
+2. Review a PROD Terraform plan using the normal private inputs. Expect one parameter, one repository and its lifecycle policy, node pull and AssumeRole access, an additional export trust statement, an entry in `ecr_repository_urls`, and a new default launch-template version. Stop for an instance change, parameter rotation, replacement, or unrelated drift.
+3. Apply the reviewed plan with the same private inputs. The current instance keeps its bootstrap files. A future rebuild stages the exporter with its timer disabled.
+4. From the approved source, build the Linux amd64 image with `data/export` as context. Using an authorized publisher, push an immutable revision tag to the `export` entry of `ecr_repository_urls` and verify the registry digest. In a private release copy of `deploy/kubernetes/overlays/prod-export/kustomization.yaml`, set a Kustomize `images` entry with `name: scheduled-export`, the output URL as `newName`, and the verified `digest`. Add a `configMapGenerator` named `seatly-export` with literal `SOURCE_GIT_COMMIT` set to the full image source commit. Render and verify the digest, ConfigMap reference, PROD namespace and suspension.
+5. In an owner Session Manager shell, stage the same source with Linux line endings. Install `infra/terraform/prod/bootstrap/seatly-secrets-sync.sh` as root, mode 0700, at `/usr/local/sbin/seatly-secrets-sync` and restart `seatly-secrets-sync.service`. Verify the new `seatly-export` Secret exists without displaying its contents. After booking migrations, provision or verify the restricted `export_ro` login with that password, booking database CONNECT, schema USAGE, SELECT on bookings, and SELECT/INSERT/UPDATE on export_watermarks. Confirm host and pod connectivity. Run `sudo bash ops/node/install-export.sh install`, prepare its venv from the approved wheelhouse, fill the private mode-0600 host environment (including the same password and export role), and create the spool owned by 10001:10001, mode 0700, per the [host instructions](../../../ops/node/README.md#option-2-host-export-owner-install). Apply only the prepared optional overlay.
+6. With the timer disabled and CronJob suspended, create a one-off Job from `cronjob/scheduled-export` in `seatly-prod` and wait for completion. For an approved eligible booking, check the dated journal, start `seatly-export.service`, and verify service success, journal state `run_started`, the committed watermark, and the corresponding successful reporting run. An empty extraction cannot verify dispatch. After verification, unsuspend the CronJob in the optional release and enable `seatly-export.timer`. Check the next weekday extraction at 16:30 and dispatch at 16:50 Dhaka.
+
+**Rollback.** Suspend the CronJob and run `sudo bash ops/node/install-export.sh disable`. Let active work finish and preserve the spool, journal and watermark for retry. Remove only the optional release's CronJob, two NetworkPolicies and revision ConfigMap. To retire the infrastructure, restore the prior sync script before removing the new parameter, review removal of the node trust/access and new resources, and arrange retention or authorized removal of images before retiring the non-empty repository. Remove only the export Secret and retire the dedicated database login when unused. Keep the existing application parameters and token version.
