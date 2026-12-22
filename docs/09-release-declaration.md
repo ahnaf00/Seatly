@@ -1,0 +1,153 @@
+# Seatly release declaration
+
+**Version 0.5 (draft) · 22 December 2026** · Corrects the deployment history, digest observation date and freeze references (#660630).
+
+**Version 0.4 (draft) · 22 December 2026** · Records the measured v1.0.10 digests in PROD and DEV (#660629).
+
+**Version 0.3 (draft) · 22 December 2026** · Records the full PROD rebuild result (#660626).
+
+**Version 0.2 (draft) · 21 December 2026** · This draft records the live release rule, measured results, open issues and final freeze checks.
+
+**Version 0.1 (draft) · 18 December 2026** · D16-02, Redmine #660629.
+
+This declaration identifies the PROD release and brings together its service level, recovery results, cost and open issues.
+
+The final freeze is Thursday 24 December at 17:00 Dhaka. The checklist below covers verification (#660630) and Redmine submission (D17-02).
+
+## Release identity
+
+PROD runs `v1.0.10` at `afbb103`. The release ran automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
+
+The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n>`. If it points to a different commit from the one deployed to PROD, record both commits and attach a comparison showing no differences in `apps/`, `services/`, `data/`, `deploy/`, `infra/` and `ops/`. Alternatively, release the final commit first with a `v1.0.<n>` tag inside the release window.
+
+| Field | Value | Where to read it |
+| --- | --- | --- |
+| Final tag | To record at the final freeze | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
+| Git commit | To record at the final freeze | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
+| Approval/ticket | Passing the DEV gates for the commit tagged `v1.0.<n>` is the client's standing approval (#660612). | Only manual runs (`dry-run`, `deploy`, `rollback-dry-run`, `rollback`) require the typed revision within 30 minutes. |
+| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. The final freeze check re-confirms the deployment (#660630). | Build 60: `ci-results/prod/deploy-afbb103.txt`. |
+
+Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
+
+## Versions and digests in PROD
+
+| Component | Image | Digest in PROD | Same digest in DEV |
+| --- | --- | --- | --- |
+| Web frontend | `seatly-web` | sha256:8d0af8e41f68b19f2159e10cb0e04debaeca3491a684b1a72348d866e12633b2 | Yes |
+| Events | `event-service` | sha256:86912caf7ece2f8ea7b5cbc075e1bcbc18efcfa5208fd77cf51dcf397e424e23 | Yes |
+| Bookings and booking relay | `booking-service` | sha256:ebc0a3c3fcc25d7581bb895312259e7267568fabf85b1c9090c62e9d8d18d6bb | Yes |
+| Payments | `payment-service` | sha256:b04cfa1bb0edffda86fd8e637d564ad4cd96545095847660eabaff0b7fe6892e | Yes |
+| Ticket worker | `ticket-worker` | sha256:54feb09bef4fef8411a06bfa3a417c3a617acbf59bf64bba4edf2f2090db6cb7 | Yes |
+| PostgreSQL | `postgres` | sha256:63cf43b1a12b5b9d1f7a576f8f5852d7ce0792618661969135ac6c276237eec9 | Yes |
+| Redis | `redis` | sha256:b9f6cf0cab55fdd102fd2182deeae150457943d33439d18c6e2fc5666d3228c1 | Yes |
+| Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
+
+Measured for v1.0.10 (build 60). The five application digests were read in PROD on 22 December 2026 after the node replacement. PostgreSQL, Redis and exporter digests were recorded in PROD on 21 December 2026 before replacement (660626-prod-before-1.txt, lines 28-31). The same release pins them. DEV matched on 21 December 2026. Re-check all eight at the final freeze (#660630).
+
+Use the release build’s archived `deploy/kubernetes/overlays/prod/release/kustomization.yaml` for the image pins. Check them against the running image IDs. The deploy report covers the application pods and the web exporter. Read the PostgreSQL and Redis image IDs from their running pods.
+
+Compare the five built images with the archived DEV `deploy/kubernetes/overlays/dev/release/digest-record.json` and `ci-results/prod/promotion-*.json`. For the three third-party images, compare with the DEV release component and running containers. Enter the verified DEV digest beside its PROD counterpart.
+
+## Service level
+
+PROD runs 09:00–18:00 Dhaka on weekdays, except 16 and 25 December. Backup runs at 17:30 and PROD stops at 18:00.
+
+| Measurement | Result |
+| --- | --- |
+| Probe window | 17–18 December, 09:10–17:55 Dhaka |
+| Scheduled home and events probes | 2,100 |
+| Collected and successful | 1,628 |
+| Missing | 472, all counted as failures |
+| Availability | **77.52%** (1,628 / 2,100). The **99.00% objective is not proven**. |
+
+See `docs/06-runbook.md`, “Service level”, for the probe definition and `docs/08-cost-report.md`, “Monthly projection worksheet”, for the PROD schedule.
+
+## Recovery
+
+The full rebuild target is at most 60 minutes from service loss to a fresh booking with a ticket. The data loss target is at most 9 h, measured from the latest verified confirmation.
+
+| Drill | Date | Recovery time | Data loss | Evidence |
+| --- | --- | --- | --- | --- |
+| Isolated restore of PROD backup | 21 December | 10 s for the isolated restore | Backup age 3 h 05 min. Latest confirmation 5 h 31 min old, within the 9 h target. | #660624. Backup finished at 05:53:06 UTC. All 6 checksums matched. Restored 21 confirmed bookings, 21 payments and 21 tickets. Confirmed total SGD 51600 minor units. Nine linked-record checks found 0 problems. |
+| Pod kill | 21 December | About 6 s | 0 | #660625. No confirmed record missing, extra or changed. |
+| Database restart | 21 December | About 13 s | 0 | #660625. No confirmed record missing, extra or changed. |
+| Node reboot | 21 December | About 89 s (upper bound) | 0 | #660625. No confirmed record missing, extra or changed. The automatic certificate check after boot is unverified (NFR-AVL-03). |
+| Full PROD rebuild | 22 December | 24 min 46 s to a fresh booking with a ticket (browse 14 min 0 s) | 0 | #660626. Within the 60-minute target. 25 confirmed bookings, payments and tickets matched before and after. PROD runs v1.0.10 on the new node. The DEV rehearsal on 21 December matched records after 55 s. |
+
+See `ops/recovery/README.md`, “Result on 21 December 2026”, and `docs/07-recovery.md`, “Evidence and results” and “Rebuild evidence and results”.
+
+## Cost
+
+| Period | Billed or projected | Planned |
+| --- | --- | --- |
+| Engagement | USD 4.1333 billed for 1–21 December | USD 14.32 for the engagement |
+| Standard month | USD 16.23 projected, including the USD 5.00 allowance | USD 19.00 |
+
+The 21 December check includes partial billing for 20 December. Second Week 4 check: To record before the final freeze (#660628). See `docs/08-cost-report.md`, “Monthly projection worksheet” and “Cost Explorer check”.
+
+## Known issues
+
+- Availability was 77.52%. Missing probes count as failures. The 99.00% objective is not proven.
+- The 2-second release probe reads the PROD address once at start. After a node replacement it must be restarted. Blackbox supplied the 22 December rebuild bounds (#660626).
+- The public certificate is self-signed (PLT-MH7-05). The smoke probe skips trust verification. Automatic certificate verification after reboot remains unverified (NFR-AVL-03).
+- The 21 December secret scan found 0 secrets in the source and five released images. The pipeline has no secret scan (PLT-MH7-06). Deployed digests are rescanned only on a later build.
+- The private Volume grants were not rechecked. The backup bucket has no expiry rule.
+- The daily booking export has no host schedule. Scheduled synthetic activity is also open. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
+- The CI access key is long-lived. Its allowed SSM document can run commands as root on the PROD node.
+- Running pods keep their old credentials after rotation until restarted. The node CLI version is unpinned and bootstrap user data is close to the 16 KB limit.
+
+See `docs/04-technical-specification.md`, “Deviations and known gaps” and “Hardening roadmap”, and `docs/08-cost-report.md`, “Security checks” and “Reviewed risk list”. For the reboot and report evidence, see `docs/07-recovery.md`, “Evidence and results”, and `docs/06-runbook.md`, “Reporting re-run, backfill and rebuild”.
+
+## Handover pack
+
+| Document | File or directory |
+| --- | --- |
+| 01 · Business requirements | [01-brd.md](01-brd.md) |
+| 02 · Work breakdown structure | [02-wbs.md](02-wbs.md) |
+| 03 · Project plan | [03-project-plan.md](03-project-plan.md) |
+| 04 · Technical specification, architecture v2, hardening roadmap and scan triage | [04-technical-specification.md](04-technical-specification.md) |
+| 05 · Decision records | [adr/](adr/) |
+| 06 · Operations runbook | [06-runbook.md](06-runbook.md) |
+| 07 · Recovery plan and test report | [07-recovery.md](07-recovery.md) |
+| 08 · Cost report | [08-cost-report.md](08-cost-report.md) |
+| 09 · Release declaration | [09-release-declaration.md](09-release-declaration.md) |
+
+## Final freeze checklist (D17-01, #660630)
+
+Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 and final freeze on Thursday 24 December, 17:00”. See Documentation Guideline, section 2, Where and how, `docs/03-project-plan.md`, “Delivery calendar” and “Dependencies and risks”, and Deliverables and Timeline, The final week.
+
+| Check | How | Result |
+| --- | --- | --- |
+| Document names | Open each handover link above. Match documents 01–09 to the guideline names, including numbered decision records in `docs/adr/`. | To record at the final freeze |
+| Versions and dates | Check the opening version and date line in each document and decision record. | To record at the final freeze |
+| Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
+| Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
+| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | To record at the final freeze |
+| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | To record at the final freeze |
+| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | To record at the final freeze |
+| Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
+| Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
+| Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |
+| CI access key | Deactivate the key after the final release check and verify its inactive status. | To record at the final freeze |
+| Redmine submission | Link documents 01–09 on the evidence page. Submit the declaration and at most eight slides on Redmine before 17:00 Dhaka on 24 December. Check the links and submission time. | To record at the final freeze |
+| No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. Show the frozen digest and recorded change at the presentation. | To record at the final freeze |
+| Holiday shutdown | Verify shutdown before 25 December and record stop evidence on Redmine. | To record at the final freeze |
+
+## Redmine slide outline
+
+1. Checkout, recovery and daily sales must agree
+2. DEV gates control which release reaches PROD
+3. The daily sales report can be rebuilt from retained exports
+4. Missing probes leave the 99.00% objective unproven
+5. The isolated restore recovered 21 confirmed bookings in 10 seconds
+6. Three drills and a full PROD rebuild lost no confirmed records
+7. The standard month projects at USD 16.23 against USD 19.00 planned
+8. The freeze will tie the handover to the verified PROD release
+
+## Sign-off
+
+| Field | Value |
+| --- | --- |
+| Prepared by | To record at the final freeze |
+| Reviewed by | To record at the final freeze |
+| Date | To record at the final freeze |

@@ -1,11 +1,15 @@
 import hashlib
 import json
+import runpy
 import sys
+from datetime import timezone
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import reporting
 import smoke
 
 DAY = "2026-12-06"
@@ -54,3 +58,26 @@ def test_smoke_rejects_modified_csv(files):
     csv_path.write_bytes(b"status,amount_minor\r\nCONFIRMED,100\r\n")
     with pytest.raises(ValueError, match="SHA-256"):
         smoke.verify_batch(VOLUME, DAY, BATCH)
+
+
+@pytest.mark.parametrize("history_error", [None, OSError("History unavailable")])
+def test_smoke_notebook_failure_line(monkeypatch, history_error):
+    dbutils = Mock()
+    dbutils.widgets.get.side_effect = {
+        "volume_root": VOLUME, "business_date": DAY, "batch_id": BATCH, "job_run_id": "42",
+    }.__getitem__
+    write_history = Mock(side_effect=history_error)
+    monkeypatch.setattr(reporting, "write_report_run", write_history)
+    error = OSError("Manifest read failed\nTry again")
+    monkeypatch.setattr(Path, "read_bytes", Mock(side_effect=error))
+    with pytest.raises(RuntimeError) as raised:
+        runpy.run_path(smoke.__file__, init_globals={"dbutils": dbutils, "spark": None})
+    assert str(raised.value) == f"day={DAY} step=verify_batch reason=Manifest read failed Try again"
+    assert raised.value.__cause__ is (history_error or error)
+    write_history.assert_called_once()
+    record = write_history.call_args.args[1]
+    assert (record["business_date"], record["batch_id"], record["run_id"]) == (DAY, BATCH, "42")
+    assert (record["status"], record["failed_step"], record["publication"]) == ("FAILED", "verify_batch", "skipped")
+    assert record["reason"] == "Manifest read failed Try again" and json.loads(record["checks"]) == []
+    assert record["started_at"].tzinfo is timezone.utc and record["started_at"] <= record["finished_at"]
+    dbutils.notebook.exit.assert_not_called()

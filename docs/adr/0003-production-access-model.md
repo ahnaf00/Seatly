@@ -1,5 +1,7 @@
 # 0003 — Production access model
 
+**Version 1.0 · 22 December 2026**
+
 **Status:** Accepted. Decided 9 December 2026 (#660603), recorded 14 December 2026.
 
 ## Context
@@ -8,7 +10,7 @@ PROD is one EC2 instance with a public address. It serves the customer site, and
 
 ## Decision
 
-- **Site:** the security group allows inbound TCP 443 only, and only from the addresses in `allowed_ingress_cidrs`. At present that is the project workstation. Terraform rejects an empty list and a `/0` network.
+- **Site:** the security group allows inbound TCP 443 only, and only from the addresses in `allowed_ingress_cidrs`. The 21 December check found two approved single-address ranges. Terraform rejects an empty list and a `/0` network.
 - **Administration:** use SSM Session Manager. Ports 22 and 6443 stay closed. An operator reaches the Kubernetes API through an SSM port-forward.
 - **Deploys:** Jenkins uses SSM Run Command, described in [0002](0002-jenkins-ci-user.md). The deploy runs as the `seatly-deployer` ServiceAccount, which is limited to one namespace and cannot read Secrets.
 - **Instance credentials:** IMDSv2 is required with a hop limit of 1, so ordinary pods cannot use the node role.
