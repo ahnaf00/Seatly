@@ -26,4 +26,4 @@ The control plane and workloads share memory on each node. A PROD node reboot in
 
 - **PROD memory.** On 10 December the node used 1710–1734 MiB at idle. During the booking-service surge rollout, use peaked at 1745 MiB of 3844 MiB (45%), with 2098 MiB available. See `docs/04-technical-specification.md`, “Measured capacity (D9-01)”.
 - **Node reboot (#660625).** On 21 December HTTPS recovered in about 89 s. A gap before the healthy probes makes this an upper bound. The confirmed records matched and data loss was 0 s. The automatic certificate check after boot (NFR-AVL-03) remains unverified. See `docs/07-recovery.md`, “Evidence and results”.
-- **Full PROD rebuild time (#660626).** To record after the node replacement, restore and first fresh booking with a ticket, by the final freeze. See `docs/07-recovery.md`, “Rebuild evidence and results”.
+- **Full PROD rebuild time (#660626).** On 22 December a new K3s node was ready 1 min 35 s after failure start. A fresh booking had its ticket after 24 min 46 s, within the 60-minute target. See `docs/07-recovery.md`, “Rebuild evidence and results”.

@@ -8,7 +8,7 @@
 
 **Tech:** Markdown. Diagrams as Mermaid source (`.mmd`) with an exported image (`.svg`).
 
-**Status:** The BRD is v1.1, the WBS is v1.2 and the project plan is v1.3. The technical specification is v1.8 and the SRS is v1.4. The seven decision records are accepted. The runbook is v0.4 and the recovery report is v0.3. The cost report is v0.2. The release declaration is v0.2 (draft). Record the final values for document 9 and the PROD rebuild result by the final freeze on Thursday 24 December 2026 at 17:00 Dhaka.
+**Status:** The BRD is v1.1, the WBS is v1.2 and the project plan is v1.3. The technical specification is v1.9 and the SRS is v1.4. The seven decision records are accepted. The runbook is v0.5 and the recovery report is v0.4. The cost report is v0.2. The release declaration is v0.3 (draft). The PROD rebuild passed on 22 December 2026. Record the final values for document 9 by the final freeze on Thursday 24 December 2026 at 17:00 Dhaka.
 
 **Requirements:** PLT-MH10-01 through PLT-MH10-03.
 

@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.3 (draft) · 22 December 2026** · Records the full PROD rebuild result (#660626).
+
 **Version 0.2 (draft) · 21 December 2026** · This draft records the live release rule, measured results, open issues and final freeze checks.
 
 **Version 0.1 (draft) · 18 December 2026** · D16-02, Redmine #660629.
@@ -64,7 +66,7 @@ The full rebuild target is at most 60 minutes from service loss to a fresh booki
 | Pod kill | 21 December | About 6 s | 0 | #660625. No confirmed record missing, extra or changed. |
 | Database restart | 21 December | About 13 s | 0 | #660625. No confirmed record missing, extra or changed. |
 | Node reboot | 21 December | About 89 s (upper bound) | 0 | #660625. No confirmed record missing, extra or changed. The automatic certificate check after boot is unverified (NFR-AVL-03). |
-| Full PROD rebuild | To record | To record | To record | #660626. To record at the PROD rebuild drill. DEV rehearsal only on 21 December: records matched after 55 s and a fresh booking had a ticket after 85 s. The one-off redeploy job passed its dry run against PROD. |
+| Full PROD rebuild | 22 December | 24 min 46 s to a fresh booking with a ticket (browse 14 min 0 s) | 0 | #660626. Within the 60-minute target. 25 confirmed bookings, payments and tickets matched before and after. PROD runs v1.0.10 on the new node. The DEV rehearsal on 21 December matched records after 55 s. |
 
 See `ops/recovery/README.md`, “Result on 21 December 2026”, and `docs/07-recovery.md`, “Evidence and results” and “Rebuild evidence and results”.
 
@@ -80,7 +82,7 @@ The 21 December check includes partial billing for 20 December. Second Week 4 ch
 ## Known issues
 
 - Availability was 77.52%. Missing probes count as failures. The 99.00% objective is not proven.
-- The full PROD rebuild and its 60-minute target remain untested (#660626).
+- The 2-second release probe reads the PROD address once at start. After a node replacement it must be restarted. Blackbox supplied the 22 December rebuild bounds (#660626).
 - The public certificate is self-signed (PLT-MH7-05). The smoke probe skips trust verification. Automatic certificate verification after reboot remains unverified (NFR-AVL-03).
 - The 21 December secret scan found 0 secrets in the source and five released images. The pipeline has no secret scan (PLT-MH7-06). Deployed digests are rescanned only on a later build.
 - The private Volume grants were not rechecked. The backup bucket has no expiry rule.

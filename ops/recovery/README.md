@@ -8,7 +8,7 @@
 
 **Tech:** PostgreSQL 16.11, Redis 7.4.7, AWS CLI v2, systemd, Amazon S3.
 
-**Status:** Backup implemented - D8-02 (#660606). Restore script and checks passed on 21 December 2026 for D14-02 (#660624). Rebuild drill D16-01 (#660626).
+**Status:** Backup implemented - D8-02 (#660606). Restore script and checks passed on 21 December 2026 for D14-02 (#660624). Rebuild drill D16-01 (#660626) passed on 22 December 2026: full rebuild RTO 24 min 46 s and RPO 0.
 
 **Requirements:** PLT-MH6-01 through PLT-MH6-04, PLT-MH7-07, DR-5.
 

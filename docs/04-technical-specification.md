@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.9 (v2, as built) · 22 December 2026** · v1.9 records the full PROD rebuild result (#660626, #660629).
+
 **Version 1.8 (v2, as built) · 21 December 2026** · v1.8 adds architecture v2 as built, the hardening roadmap, the scan triage summary and the decision records for DR-1 and DR-5 (#660629).
 
 **Version 1.7 (v1, design) · 21 December 2026** · v1.7 records automatic PROD promotion for tagged commits that pass the DEV gates (#660612).
@@ -66,11 +68,11 @@ DEV and PROD each run a single K3s node. They share the workload definitions and
 
 **Backup and recovery.** The PROD host backs up the databases, role definitions and Redis files at 17:30 Dhaka before the 18:00 stop. It uploads checksums last. On 21 December the manually started PROD backup finished at 05:53:06 UTC. The isolated restore took 10 s. All 6 checksums matched. It recovered 21 confirmed bookings, 21 payments and 21 tickets, totalling SGD 51600 minor units. Nine linked-record checks found 0 problems. The backup was 3 h 05 min old and the latest confirmation was 5 h 31 min old, both within the 9 h target (#660624). See [Daily backup](../ops/recovery/README.md#daily-backup) and the [isolated restore result](../ops/recovery/README.md#result-on-21-december-2026).
 
-On 21 December recovery took about 6 s after a pod kill, about 13 s after a database restart and about 89 s after a node reboot (upper bound). Data loss was 0 in each drill. No confirmed record was missing, extra or changed (#660625). In the DEV rebuild rehearsal, records matched after 55 s and a new booking had a ticket after 85 s. The one-off redeploy job passed its PROD dry run. Full PROD rebuild (#660626): To record at the replacement drill due by 23 December. See [Recovery, Evidence and results](07-recovery.md#evidence-and-results) and [Rebuild evidence and results](07-recovery.md#rebuild-evidence-and-results).
+On 21 December recovery took about 6 s after a pod kill, about 13 s after a database restart and about 89 s after a node reboot (upper bound). Data loss was 0 in each drill. No confirmed record was missing, extra or changed (#660625). In the DEV rebuild rehearsal, records matched after 55 s and a new booking had a ticket after 85 s. The one-off redeploy job passed its PROD dry run. On 22 December the full PROD rebuild (#660626) passed. A fresh booking had its ticket 24 min 46 s after failure start, within the 60-minute target. Browse recovered after 14 min 0 s and data loss was 0. See [Recovery, Evidence and results](07-recovery.md#evidence-and-results) and [Rebuild evidence and results](07-recovery.md#rebuild-evidence-and-results).
 
 ![Off-node backup, isolated restore and rebuild](diagrams/12_backup_recovery.svg)
 
-*Daily backup and recovery checks. The isolated restore and three drills passed on 21 December. The full PROD rebuild is pending. Source: [`diagrams/12_backup_recovery.mmd`](diagrams/12_backup_recovery.mmd).*
+*Daily backup and recovery checks. The isolated restore and three drills passed on 21 December. The full PROD rebuild passed on 22 December. Source: [`diagrams/12_backup_recovery.mmd`](diagrams/12_backup_recovery.mmd).*
 
 **Data export.** The manual export script `run-w1-smoke.ps1` reads a consistent booking snapshot. It sends identical bytes to raw S3 and to the private Unity Catalog Volume through the Files API. It verifies both copies and their manifests by checksum before advancing the timestamp and booking-ID watermark. It records a pending job for retry after handoff. Bronze retains batch lineage. Silver removes customer identifiers. Five checks gate publication to Gold, which feeds the dashboard. See [Daily reporting and recovery](#daily-reporting-and-recovery) for the retained runs and replay results. The daily booking export has no host schedule. The daily generator is still pending. (`data/export/README.md`, Local database setup, `data/export/README.md`, Run the approved cloud smoke test, `data/databricks/README.md`, Staged reporting (#660620))
 

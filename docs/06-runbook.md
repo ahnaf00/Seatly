@@ -1,5 +1,7 @@
 # Seatly operations runbook
 
+**Version 0.5 · 22 December 2026** · Recorded the full PROD rebuild result (#660629).
+
 **Version 0.4 · 21 December 2026** · Added start, stop, release, rollback and rebuild procedures, alert actions and demonstration checklists (#660629).
 
 **Version 0.3 · 21 December 2026** · Added the same-workspace reporting rebuild and both failure emails (#660623).
@@ -94,7 +96,7 @@ Sources: `Jenkinsfile`, “PROD rollback preflight” through “PROD manual rol
 | --- | --- |
 | Isolated restore (#660624) | PROD backup finished 05:53:06 UTC. All 6 checksums matched. The restore took 10 s. It recovered 21 confirmed bookings, 21 payments and 21 tickets for SGD 51600 minor units. All 9 linked-record checks found 0 problems. Backup age was 3 h 05 min and the latest confirmation was 5 h 31 min old against the 9 h target. |
 | Failure drills (#660625) | Pod kill about 6 s, database restart about 13 s, node reboot about 89 s (upper bound). Data loss was 0 in each drill. No confirmed record was missing, extra or changed. The automatic certificate check after boot (NFR-AVL-03) is unverified. |
-| Full rebuild (#660626) | DEV records matched after 55 s. A new booking had a ticket after 85 s. The one-off redeploy job passed its dry run against PROD. Full PROD rebuild: To record at the PROD rebuild. |
+| Full rebuild (#660626) | DEV records matched after 55 s. A new booking had a ticket after 85 s. The one-off redeploy job passed its dry run against PROD. On 22 December the full PROD rebuild passed: a fresh booking had its ticket after 24 min 46 s, browse recovered after 14 min 0 s and data loss was 0. |
 
 Sources: `ops/recovery/README.md`, “Daily backup” and “Result on 21 December 2026”, and `docs/07-recovery.md`, “Evidence and results” and “Rebuild evidence and results”.
 

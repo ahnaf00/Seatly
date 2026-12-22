@@ -1,5 +1,7 @@
 # Seatly recovery plan and test report
 
+**Version 0.4 · 22 December 2026** · v0.4 records the PROD node replacement, restore and fresh booking results and the corrective actions (#660626).
+
 **Version 0.3 · 21 December 2026** · v0.3 merges the drill results (#660625) with the single-node replacement procedure (#660626). It also records the DEV rehearsal and the PROD redeploy dry run.
 
 **Version 0.2 · 21 December 2026** · v0.2 records the results of the three drills (#660625).
