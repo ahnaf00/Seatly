@@ -20,18 +20,18 @@ TOKEN_PARAMETER = "/trainee-30248/seatly/databricks-token"
 VOLUME_ROOT = "/Volumes/workspace/seatly/raw/orders"
 
 
-def upload_s3(s3, key, content, content_type):
+def upload_s3(s3, key, content, content_type, bucket=RAW_BUCKET):
     digest = sha256(content)
     checksum = base64.b64encode(bytes.fromhex(digest)).decode("ascii")
     try:
         s3.put_object(
-            Bucket=RAW_BUCKET, Key=key, Body=content, ContentType=content_type,
+            Bucket=bucket, Key=key, Body=content, ContentType=content_type,
             ChecksumSHA256=checksum, IfNoneMatch="*",
         )
     except ClientError as error:
         if error.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
             raise
-    head = s3.head_object(Bucket=RAW_BUCKET, Key=key, ChecksumMode="ENABLED")
+    head = s3.head_object(Bucket=bucket, Key=key, ChecksumMode="ENABLED")
     if head.get("ChecksumSHA256") != checksum or head["ContentLength"] != len(content):
         raise RuntimeError(f"S3 checksum or length mismatch for {key}")
     version = head.get("VersionId")
@@ -83,12 +83,11 @@ def upload_volume(session, workspace, path, content):
     return {"path": path, "sha256": digest}
 
 
-def upload_batch(manifest_path, profile, host, volume_root):
-    workspace = workspace_url(host)
-    check_volume_root(volume_root)
+def batch_payloads(manifest_path, manifest):
     manifest_bytes = manifest_path.read_bytes()
-    manifest = json.loads(manifest_bytes)
-    day, batch_id = batch_names(manifest)
+    if json.loads(manifest_bytes) != manifest:
+        raise ValueError("Manifest changed during dispatch")
+    _, batch_id = batch_names(manifest)
     manifest_name = f"{batch_id}.manifest.json"
     if manifest_path.name != manifest_name:
         raise ValueError("Manifest filename must match the batch ID")
@@ -96,33 +95,50 @@ def upload_batch(manifest_path, profile, host, volume_root):
     csv_bytes = manifest_path.with_name(csv_name).read_bytes()
     if sha256(csv_bytes) != manifest["sha256"]:
         raise ValueError("CSV checksum does not match its manifest")
-    payloads = (
+    return (
         ("csv", csv_name, csv_bytes, "text/csv"),
         ("manifest", manifest_name, manifest_bytes, "application/json"),
     )
-    aws = boto3.Session(profile_name=profile, region_name=REGION)
-    arn = aws.client("sts").get_caller_identity()["Arn"]
-    if not re.fullmatch(rf"arn:aws:sts::[0-9]{{12}}:assumed-role/{EXPORT_ROLE}/[^/]+", arn):
-        raise RuntimeError(f"AWS profile must assume {EXPORT_ROLE}")
+
+
+def verify_upload(manifest_path, manifest, aws, host, volume_root, bucket, token_parameter):
+    workspace = workspace_url(host)
+    check_volume_root(volume_root)
+    day, _ = batch_names(manifest)
+    payloads = batch_payloads(manifest_path, manifest)
     s3 = aws.client("s3")
     s3_results = {
-        label: upload_s3(s3, f"orders/date={day}/{name}", content, content_type)
+        label: upload_s3(s3, f"orders/date={day}/{name}", content, content_type, bucket)
         for label, name, content, content_type in payloads
     }
 
-    parameter = aws.client("ssm").get_parameter(Name=TOKEN_PARAMETER, WithDecryption=True)["Parameter"]
-    if parameter["Type"] != "SecureString" or not parameter["Value"].strip():
-        raise RuntimeError("Databricks token must be a nonempty SecureString")
     directory = f"{volume_root}/date={day}"
     with requests.Session() as session:
-        session.headers["Authorization"] = f"Bearer {parameter['Value']}"
+        authorize_workspace(session, aws, token_parameter)
         files_request(session, "PUT", workspace + "/api/2.0/fs/directories" + quote(directory, safe="/"))
         volume_results = {
             label: upload_volume(session, workspace, f"{directory}/{name}", content)
             for label, name, content, _ in payloads
         }
+    return {"bucket": bucket, "s3": s3_results, "volume": volume_results}
+
+
+def authorize_workspace(session, aws, parameter_name):
+    parameter = aws.client("ssm").get_parameter(Name=parameter_name, WithDecryption=True)["Parameter"]
+    if parameter["Type"] != "SecureString" or not parameter["Value"].strip():
+        raise RuntimeError("Databricks token must be a nonempty SecureString")
+    session.headers["Authorization"] = f"Bearer {parameter['Value']}"
+
+
+def upload_batch(manifest_path, profile, host, volume_root):
+    aws = boto3.Session(profile_name=profile, region_name=REGION)
+    arn = aws.client("sts").get_caller_identity()["Arn"]
+    if not re.fullmatch(rf"arn:aws:sts::[0-9]{{12}}:assumed-role/{EXPORT_ROLE}/[^/]+", arn):
+        raise RuntimeError(f"AWS profile must assume {EXPORT_ROLE}")
+    manifest = json.loads(manifest_path.read_bytes())
+    result = verify_upload(manifest_path, manifest, aws, host, volume_root, RAW_BUCKET, TOKEN_PARAMETER)
     commit_watermark(manifest)
-    return {"bucket": RAW_BUCKET, "s3": s3_results, "volume": volume_results}
+    return result
 
 
 def main():
