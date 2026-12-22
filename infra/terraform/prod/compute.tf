@@ -81,12 +81,18 @@ resource "aws_launch_template" "app" {
     traefik_config     = chomp(file("${path.module}/../../../deploy/kubernetes/overlays/dev/traefik-config.yaml"))
     secrets_sync       = file("${path.module}/bootstrap/seatly-secrets-sync.sh")
     deployer_rbac      = chomp(file("${path.module}/bootstrap/seatly-deployer.yaml"))
-    backup_script      = file("${path.module}/../../../ops/recovery/backup.sh")
-    backup_bucket      = local.backup_bucket
-    backup_role_arn    = aws_iam_role.backup.arn
-    cloudwatch_agent   = file("${path.module}/bootstrap/cloudwatch-agent.sh")
-    monitoring_yaml    = { for f in local.monitoring_manifests : f => chomp(file("${local.monitoring_k8s}/${f}")) }
-    db_monitor         = file("${local.monitoring_k8s}/create-db-monitor.sh")
+    export_node_files = { for name in ["seatly-export-run", "seatly-export.service", "seatly-export.timer", "export.env.example"] :
+      name => file("${path.module}/../../../ops/node/${name}")
+    }
+    export_modules = { for name in ["batch", "commit_watermark", "dispatch", "host_dispatch", "upload"] :
+      name => file("${path.module}/../../../data/export/${name}.py")
+    }
+    backup_script    = file("${path.module}/../../../ops/recovery/backup.sh")
+    backup_bucket    = local.backup_bucket
+    backup_role_arn  = aws_iam_role.backup.arn
+    cloudwatch_agent = file("${path.module}/bootstrap/cloudwatch-agent.sh")
+    monitoring_yaml  = { for f in local.monitoring_manifests : f => chomp(file("${local.monitoring_k8s}/${f}")) }
+    db_monitor       = file("${local.monitoring_k8s}/create-db-monitor.sh")
   }))
 
   lifecycle {

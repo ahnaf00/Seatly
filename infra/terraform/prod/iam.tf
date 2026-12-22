@@ -62,7 +62,7 @@ resource "aws_iam_role_policy" "node" {
         Sid      = "PullSeatlyImages"
         Effect   = "Allow"
         Action   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
-        Resource = [for service in local.services : "arn:aws:ecr:${var.region}:${local.account_id}:repository/trainee-30248-seatly-ecr-${service}"]
+        Resource = [for repo in aws_ecr_repository.app : repo.arn]
       },
       {
         # AWS does not support repository scoping for GetAuthorizationToken.
@@ -102,6 +102,12 @@ resource "aws_iam_role_policy" "node" {
         Effect   = "Allow"
         Action   = "sts:AssumeRole"
         Resource = aws_iam_role.backup.arn
+      },
+      {
+        Sid      = "AssumeExportRole"
+        Effect   = "Allow"
+        Action   = "sts:AssumeRole"
+        Resource = aws_iam_role.export.arn
       }
     ]
   })
@@ -119,7 +125,14 @@ resource "aws_iam_role" "export" {
     }
   }
 
-  assume_role_policy = local.trainee_mfa_trust
+  assume_role_policy = jsonencode(merge(jsondecode(local.trainee_mfa_trust), {
+    Statement = concat(jsondecode(local.trainee_mfa_trust).Statement, [{
+      Sid       = "TrustNode"
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = aws_iam_role.node.arn }
+    }])
+  }))
 }
 
 resource "aws_iam_role" "pipeline" {
@@ -156,7 +169,7 @@ resource "aws_iam_role_policy" "pipeline" {
           "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
           "ecr:BatchGetImage", "ecr:DescribeImages",
         ]
-        Resource = [for repo in aws_ecr_repository.app : repo.arn]
+        Resource = [for name in sort(local.services) : aws_ecr_repository.app[name].arn]
       },
     ]
   })
@@ -193,7 +206,7 @@ resource "aws_iam_user_policy" "ci" {
           "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage",
           "ecr:BatchGetImage", "ecr:DescribeImages",
         ]
-        Resource = [for repo in aws_ecr_repository.app : repo.arn]
+        Resource = [for name in sort(local.services) : aws_ecr_repository.app[name].arn]
       },
       {
         Effect   = "Allow"
