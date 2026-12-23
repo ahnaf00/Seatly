@@ -1,6 +1,6 @@
 # Option 2 daily booking export
 
-Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. See the [release record](09-release-declaration.md#v1012-release-automatic-export).
+Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. The [first automatic run](#prod-automatic-run-23-dec-2026) succeeded. See the [release record](09-release-declaration.md#v1012-release-automatic-export).
 
 ## Schedule and handoff
 
@@ -53,6 +53,13 @@ This split implements the export part of PLT-MH7-07 (cloud credentials on the ho
 - On 22 Dec evening, with owner approval, the CronJob was patched to `suspend=false` and `seatly-export.timer` was enabled and started.
 - The staged manifest still sets `suspend: true`. Re-applying it suspends extraction. Restore the active schedule with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":false}}'`.
 - The 900-second starting deadline had expired for the missed 16:30 extraction. Enabling the timer did not trigger dispatch because `Persistent=false`. The first automatic run is due Wed 23 Dec 2026 at 16:30 Dhaka, with host dispatch at 16:50. A same-day extraction retry reports `already_extracted`.
+
+## PROD automatic run (23 Dec 2026)
+
+- At 16:30 Dhaka (10:30 UTC), the `scheduled-export` CronJob created Job `scheduled-export-29967030`. It completed 1/1 in 7s. The batch for business date `2026-12-23` had 6 rows, all 6 confirmed.
+- At 16:50 Dhaka, `seatly-export.timer` started `seatly-export.service`. It finished at 16:50:08 Dhaka (10:50:08 UTC) with `Result=success` and exit status 0. The journal at `/var/lib/seatly-export/spool/2026-12-23/journal.json` shows `run_started`.
+- `seatly_w1_smoke` started at 16:50 Dhaka and succeeded in 59s. Databricks shows the trigger as manual because the node submitted the run through the API. Nobody pressed **Run now**.
+- No manual action was taken. The export needs no `v1.0.13` fix in the Thu 24 Dec fallback window.
 
 ## Release
 

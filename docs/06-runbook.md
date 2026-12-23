@@ -85,6 +85,8 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
    Add `GRAFANA_CLOUD_LOKI_URL`, `GRAFANA_CLOUD_LOKI_USERNAME` and `GRAFANA_CLOUD_LOKI_WRITE_TOKEN` to the same Secret before release. Use the complete push endpoint. Enter the values at hidden prompts and pass them to kubectl through standard input. Keep the metrics keys. Alloy cannot start without all six keys.
 
+   Create the Loki token from an access policy with only the `logs:write` scope for the stack used by Seatly. Without that scope, Alloy logs `final error sending batch` with status 401 and `loki_write_sent_entries_total` stays at 0. After changing any key, run `sudo k3s kubectl -n seatly-prod rollout restart deploy/seatly-alloy` because Alloy reads the Secret only at startup.
+
 2. **Check after release.** Run `sudo k3s kubectl -n seatly-prod get deployment seatly-alloy`. Expect `1/1` ready. In Grafana Cloud Explore, `up{env="prod"}` returns the `prod-kubernetes` and `prod-traefik` targets. `probe_success{job="blackbox-prod-internal"}` returns two series.
 
    Select the Loki data source in Explore. Check that `{env="prod"}` returns lines from all six services. Check that no line contains an email address, IP address or token.
@@ -99,6 +101,8 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
    The next release restores one replica. An older rollback slot without Alloy leaves it running. Scale it to zero if needed.
 
 4. **Rotate or remove the metrics-write token before 31 January 2027.** At the same time, renew or remove the Trivy exception in `infra/vagrant/jenkins/triage.json`. Otherwise every Jenkins build fails after that date.
+
+**DEV data source.** If the DEV column is empty and you see `socks connect` errors, check `pdc-agent` with `sudo docker ps -a` in the DEV VM. If it stopped, run `sudo docker start pdc-agent` and check that its restart policy is `unless-stopped`.
 
 ## Deploy a release
 

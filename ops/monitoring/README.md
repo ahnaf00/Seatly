@@ -90,6 +90,10 @@ Only the 38 metric names in `config.alloy` are sent. DEV measured about 533 seri
 
 In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Select hosted Prometheus for PROD and the VM’s Prometheus for **DEV data source**. The dashboard compares node health, workloads, traffic and alerts side by side. The DEV column requires the VM to be running and shows probes from the VM. The PROD column shows in-cluster probes, with service details, booking flow, platform health, monitoring, scheduled jobs and deployments in collapsed rows below.
 
+**Logs (v1.0.14).** Alloy sends filtered application logs from all six PROD services to Grafana Cloud Logs. It drops non-JSON lines and health, readiness and metrics requests, then masks emails, IP addresses, tokens and long numbers before sending. On import, select the Grafana Cloud Logs data source for **PROD logs data source**. CloudWatch remains the 7-day store of record, and Grafana Cloud keeps a copy for 14 days (ADR 0005, with node steps under “PROD collector (Grafana Cloud)” in `docs/06-runbook.md`).
+
+**Uptime (v1.0.14).** The separate dashboard `cloud/seatly-uptime-cloud.json` shows DEV and PROD status, availability while running, time running, an up/down timeline and a stop and start history. It uses existing probe, node and container metrics. Grey STOPPED means no samples arrived, as during scheduled PROD stops. These gaps do not count as downtime. Stop times are estimates within about 5 minutes. On import, select the same PROD and DEV metrics data sources as the main dashboard.
+
 Grafana-managed rules in `Seatly PROD` use the hosted Prometheus data source and run every 30 s.
 
 | Rule | Query | Condition | Pending | Labels |
