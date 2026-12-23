@@ -63,6 +63,32 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 2. In Prometheus, open **Targets**. Check that `prod-kubernetes` and `prod-traefik` are up. Query `probe_success` and check that both PROD entries return 1. A green browse probe alone cannot verify the tunnel.
 3. If targets stay down, check the power state and AWS session, then restart the tunnel. After node replacement, refresh the scrape token and CA as described in `ops/monitoring/README.md`, “PROD access”. Run `vagrant provision` in `infra/vagrant` and check Targets again.
 
+## PROD collector (Grafana Cloud)
+
+1. **Set up on the node.** The owner does this once and again after every node rebuild, before the next release. Create the ServiceAccount and three RoleBindings from `ops/monitoring/kubernetes/overlays/prod/alloy-reader.yaml`.
+
+   ```sh
+   sudo k3s kubectl create serviceaccount seatly-alloy -n seatly-prod
+   sudo k3s kubectl create rolebinding seatly-alloy-reader --role=prometheus-reader --serviceaccount=seatly-prod:seatly-alloy -n seatly-prod
+   sudo k3s kubectl create rolebinding seatly-alloy-reader --role=prometheus-reader --serviceaccount=seatly-prod:seatly-alloy -n monitoring
+   sudo k3s kubectl create rolebinding seatly-alloy-reader-traefik --role=prometheus-reader-traefik --serviceaccount=seatly-prod:seatly-alloy -n kube-system
+   ```
+
+   Create Secret `seatly-grafana-cloud` in `seatly-prod`. Enter `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN` at hidden prompts and pass the values to kubectl through standard input. Keep the token out of the command line, shell history and chat. Terraform and the secrets sync do not restore this Secret. Without it the Alloy pod cannot start and the release fails while waiting for rollout.
+
+2. **Check after release.** Run `sudo k3s kubectl -n seatly-prod get deployment seatly-alloy`. Expect `1/1` ready. In Grafana Cloud Explore, `up{env="prod"}` returns the `prod-kubernetes` and `prod-traefik` targets. `probe_success{job="blackbox-prod-internal"}` returns two series.
+
+3. **Stop without a release.** Run these commands on the node.
+
+   ```sh
+   sudo k3s kubectl -n seatly-prod scale deployment/seatly-alloy --replicas=0
+   sudo k3s kubectl -n seatly-prod get deployment seatly-alloy
+   ```
+
+   The next release restores one replica. An older rollback slot without Alloy leaves it running. Scale it to zero if needed.
+
+4. **Rotate or remove the metrics-write token before 31 January 2027.** At the same time, renew or remove the Trivy exception in `infra/vagrant/jenkins/triage.json`. Otherwise every Jenkins build fails after that date.
+
 ## Deploy a release
 
 1. **Automatic release (#660612).** Put exactly one matching `v1.0.<n>` tag on the main merge commit. Use the next free number. For a local merge, push both refs with `git push --atomic origin main <tag>`. A tag push alone starts no build. Follow the `seatly-dev` build with `PROD_MODE=off`. Tests, Trivy, DEV rollout, synthetic checkout and digest checks must pass. Passing the DEV gates is the client's standing approval. The decision runs Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. No matching tag ends at DEV. Multiple matches fail the decision.
@@ -177,6 +203,7 @@ Record one when the report lists a gap, or when the DEV VM, the workstation or i
 | --- | --- | --- |
 | Tunnel (`prod-tunnel.sh` closed or broken) | After 3 minutes `SeatlyProdTunnelDown` fires and is emailed during the PROD alert hours. It holds back the single PROD `SeatlyTargetDown` and `SeatlyUnavailable` alerts. PROD Kubernetes metrics stop. Blackbox probes continue. | Check the tunnel window in Git Bash. Restart it with `bash ops/monitoring/prod-tunnel.sh`. If it is running, check that the PROD node is up and that the scrape token was copied again after a rebuild. The resolved email confirms recovery. |
 | Collector (DEV VM or a monitoring container down) | No probes, no scrapes and no Alertmanager email. Only the CloudWatch alarms still send email. | Start the VM with `vagrant up` in `infra/vagrant`. The containers restart by themselves. Record the gap as an instrumentation incident. |
+| Grafana Cloud collector (seatly-alloy stopped, Secret missing or token expired) | No PROD data reaches Grafana Cloud; after 3 minutes SeatlyProdTelemetryDown fires there. The DEV stack, tunnel and outside probe are not affected. | Check the Deployment and its logs on the node, recreate the Secret if missing, then check Explore as in “PROD collector (Grafana Cloud)”. |
 
 To test the tunnel alert (NFR-OBS-02), during the PROD alert hours: close `prod-tunnel.sh` with Ctrl+C and note the time. Wait for the `SeatlyProdTunnelDown` firing email. Start the tunnel again and note the time. Wait for the resolved email. Check in Prometheus that `blackbox-prod` probes continued during the test.
 

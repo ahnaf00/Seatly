@@ -165,6 +165,27 @@ else
   kubectl kustomize "$overlay" > "$tmp/app.yaml"
   render_list "$overlay" "$tmp/app.json"
 fi
+
+# Older rollback slots may not include Alloy.
+alloy_image="$(python3 - "$tmp/app.json" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    deployments = [item for item in json.load(source)["items"]
+                   if item["kind"] == "Deployment" and item["metadata"].get("name") == "seatly-alloy"]
+if deployments:
+    if len(deployments) != 1:
+        sys.exit("Duplicate seatly-alloy Deployment")
+    containers = deployments[0]["spec"]["template"]["spec"]["containers"]
+    images = [c.get("image") or "" for c in containers if c["name"] == "alloy"]
+    if len(images) != 1 or not re.fullmatch(r"\S+@sha256:[0-9a-f]{64}", images[0]):
+        sys.exit("seatly-alloy: expected one alloy container with a pinned image digest")
+    sys.stdout.write(images[0])
+PY
+)"
+
 if [[ -v SEATLY_RENDER_DIR ]]; then
   for file in app.json kustomization.yaml; do
     [[ ! -e "$SEATLY_RENDER_DIR/$file" && ! -L "$SEATLY_RENDER_DIR/$file" ]] ||
@@ -215,18 +236,21 @@ k patch cronjob expire-holds --type=merge -p '{"spec":{"suspend":false}}'
 for name in event-service booking-service booking-relay payment-service ticket-worker seatly-web; do
   k rollout status "deployment/$name" --timeout=5m
 done
+if [[ -n "$alloy_image" ]]; then
+  k rollout status deployment/seatly-alloy --timeout=3m
+fi
 
 verify_pods() {
   local revision="$1" tag="$2" kustomization="$3" evidence="$4" label="$5"
   k get pods -o json > "$tmp/pods.json"
   mkdir -p ci-results/prod
-  python3 - "$tmp/pods.json" "$kustomization" "$revision" "$tag" "$evidence" "$label" <<'PY'
+  python3 - "$tmp/pods.json" "$kustomization" "$revision" "$tag" "$evidence" "$label" "$alloy_image" <<'PY'
 import json
 import re
 import sys
 from datetime import datetime, timezone
 
-pods_path, release_path, revision, tag, evidence_path, label = sys.argv[1:]
+pods_path, release_path, revision, tag, evidence_path, label, alloy_image = sys.argv[1:]
 services = {"event-service", "booking-service", "payment-service", "ticket-worker", "seatly-web"}
 images = {}
 with open(release_path, encoding="ascii") as source:
@@ -256,6 +280,8 @@ for name in sorted(services):
         sys.exit(f"Incomplete release image for {name}")
     expected[name] = image["newName"] + "@" + image["digest"]
 expected["booking-relay"] = expected["booking-service"]
+if alloy_image:
+    expected["seatly-alloy"] = alloy_image
 
 with open(pods_path, encoding="utf-8") as source:
     pods = json.load(source)["items"]
@@ -272,7 +298,10 @@ for pod in pods:
         sys.exit(f"{pod_name}: incorrect revision")
     containers = {c["name"]: c["image"] for c in pod["spec"]["containers"]}
     statuses = {c["name"]: c for c in status.get("containerStatuses", [])}
-    if containers.get(app) != expected[app]:
+    if app == "seatly-alloy" and app in seen:
+        sys.exit("Expected one running seatly-alloy pod")
+    main = "alloy" if app == "seatly-alloy" else app
+    if containers.get(main) != expected[app]:
         sys.exit(f"{pod_name}: application image differs from release")
     if containers.keys() != statuses.keys():
         sys.exit(f"{pod_name}: container status names differ from spec")

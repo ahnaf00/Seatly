@@ -21,12 +21,14 @@ bundle_rev=abc1234
 slot_rev=def5678
 bundle_digest="sha256:$(printf '%064x' 9)"
 slot_digest="sha256:$(printf '%064x' 4)"
+alloy_image="registry.example/alloy:v1@sha256:$(printf 'a%.0s' {1..64})"
 jobs=(migrate-event migrate-booking migrate-payment seed-events)
 apps=(event-service booking-service booking-relay payment-service ticket-worker seatly-web)
 export FAKE_CALLS="$scratch/calls" FAKE_APPLIED="$scratch/applied"
 export SEATLY_KUBECONFIG="$scratch/credential" SEATLY_RELEASE_TAG=v1.0.9
 export SEATLY_DRY_RUN=1 FAKE_REVISION="$bundle_rev" FAKE_DIGEST="$bundle_digest"
 unset SEATLY_ROLLBACK_DIR SEATLY_RENDER_DIR FAKE_SECRETS FAKE_FAIL_WAIT
+unset FAKE_ALLOY_IMAGE FAKE_ALLOY_ID
 
 cleanup() {
   local dir
@@ -80,7 +82,7 @@ case "$*" in
   'get deployments -o go-template='*) printf 'abc1234\n' ;;
   'kustomize '*) printf 'kind: List\nitems: []\n' ;;
   'create --dry-run=client -o json -k '*)
-    python3 - "$6" <<'PY'
+    python3 - "$6" "${FAKE_ALLOY_IMAGE:-}" <<'PY'
 import json
 import sys
 
@@ -93,15 +95,20 @@ if sys.argv[1].endswith("/jobs"):
 else:
     items = [item("Deployment", "event-service"), item("ConfigMap", "config"),
              item("CronJob", "expire-holds")]
+    if sys.argv[2]:
+        alloy = item("Deployment", "seatly-alloy")
+        container = {"name": "alloy", "image": sys.argv[2]}
+        alloy["spec"] = {"template": {"spec": {"containers": [container]}}}
+        items.append(alloy)
 print(json.dumps({"apiVersion": "v1", "kind": "List", "items": items}))
 PY
     ;;
   'get pods -o json')
-    python3 - "$FAKE_REVISION" "$FAKE_DIGEST" <<'PY'
+    python3 - "$FAKE_REVISION" "$FAKE_DIGEST" "${FAKE_ALLOY_IMAGE:-}" "${FAKE_ALLOY_ID:-}" <<'PY'
 import json
 import sys
 
-revision, digest = sys.argv[1:]
+revision, digest, alloy_image, alloy_id = sys.argv[1:]
 pods = []
 for app in ("event-service", "booking-service", "booking-relay", "payment-service", "ticket-worker", "seatly-web"):
     service = "booking-service" if app == "booking-relay" else app
@@ -110,6 +117,14 @@ for app in ("event-service", "booking-service", "booking-relay", "payment-servic
         "metadata": {"name": app + "-pod", "labels": {"app.kubernetes.io/name": app, "seatly/revision": revision}},
         "spec": {"containers": [{"name": app, "image": image}]},
         "status": {"phase": "Running", "containerStatuses": [{"name": app, "ready": True, "imageID": image}]},
+    })
+if alloy_image:
+    labels = {"app.kubernetes.io/name": "seatly-alloy", "seatly/revision": revision}
+    status = {"name": "alloy", "ready": True, "imageID": alloy_id or alloy_image}
+    pods.append({
+        "metadata": {"name": "seatly-alloy-pod", "labels": labels},
+        "spec": {"containers": [{"name": "alloy", "image": alloy_image}]},
+        "status": {"phase": "Running", "containerStatuses": [status]},
     })
 print(json.dumps({"items": pods}))
 PY
@@ -129,7 +144,7 @@ run_apply() {
 reject() {
   if run_apply; then fail; fi
   grep -Fq -- "$1" "$out"
-  if grep -Fq -- ' apply -f ' "$FAKE_CALLS"; then fail; fi
+  if grep -Fq -- ' apply ' "$FAKE_CALLS"; then fail; fi
 }
 
 # Compare complete command sequences after omitting preflight reads and temporary path prefixes.
@@ -158,6 +173,7 @@ real_actions() {
   done
   printf '%s\n' "$patch"
   for app in "${apps[@]}"; do printf 'rollout status deployment/%s --timeout=5m\n' "$app"; done
+  if [[ "${2:-}" == alloy ]]; then printf 'rollout status deployment/seatly-alloy --timeout=3m\n'; fi
   printf 'get pods -o json\n'
 }
 check_evidence() {
@@ -167,7 +183,7 @@ check_evidence() {
     IFS= read -r columns
   } < "$1"
   [[ "$header" == "$2 "* && "$columns" == $'pod\tcontainer\tspec image\timageID' ]] || fail
-  [[ "$(wc -l < "$1")" -eq 8 ]] || fail
+  [[ "$(wc -l < "$1")" -eq "${3:-8}" ]] || fail
 }
 
 name='a - bundle dry run'
@@ -208,6 +224,8 @@ unset SEATLY_RENDER_DIR
 pass
 
 name='e - roll back from saved manifests with and without bundle'
+# A live Alloy pod must be ignored when the saved manifest predates Alloy.
+export FAKE_ALLOY_IMAGE="$alloy_image"
 export SEATLY_ROLLBACK_DIR="$slot" FAKE_REVISION="$slot_rev" FAKE_DIGEST="$slot_digest" SEATLY_DRY_RUN=0
 cat > "$slot/app.json" <<'JSON'
 {"apiVersion":"v1","kind":"List","items":[
@@ -226,6 +244,7 @@ rmdir -- "$release"
 unset SEATLY_RELEASE_TAG
 run_apply
 diff -u <(real_actions rollback) <(actions)
+unset FAKE_ALLOY_IMAGE
 pass
 
 name='f - rollback dry run'
@@ -275,6 +294,29 @@ cp -- "$render/kustomization.yaml" "$release/kustomization.yaml"
 printf 'APP_REVISION=%s\n' "$bundle_rev" > "$release/revision.env"
 export SEATLY_RELEASE_TAG=v1.0.9
 reject 'Refusing deployment: an over-privileged credential was supplied.'
+pass
+
+name='k - wait for Alloy and record its pinned image'
+unset FAKE_SECRETS
+export FAKE_REVISION="$bundle_rev" FAKE_DIGEST="$bundle_digest" FAKE_ALLOY_IMAGE="$alloy_image"
+run_apply
+diff -u <(real_actions deploy alloy) <(actions)
+check_evidence "$results/deploy-$bundle_rev.txt" "Revision $bundle_rev (tag v1.0.9)" 9
+grep -Fxq $'seatly-alloy-pod\talloy\t'"$alloy_image"$'\t'"$alloy_image" "$results/deploy-$bundle_rev.txt"
+pass
+
+name='l - reject a running Alloy digest that differs from the pin'
+export FAKE_ALLOY_ID="registry.example/alloy@$bundle_digest"
+if run_apply; then fail; fi
+grep -Fq 'seatly-alloy-pod/alloy: running digest differs from pinned image' "$out"
+unset FAKE_ALLOY_ID
+pass
+
+name='m - reject an unpinned Alloy image before apply'
+export FAKE_ALLOY_IMAGE=registry.example/alloy:v1
+reject 'seatly-alloy: expected one alloy container with a pinned image digest'
+export SEATLY_DRY_RUN=1
+reject 'seatly-alloy: expected one alloy container with a pinned image digest'
 pass
 
 printf 'All prod-apply tests passed.\n'

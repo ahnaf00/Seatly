@@ -29,6 +29,7 @@ Scrape and rule evaluation interval: 30 s. Blackbox probes: every 60 s.
 | `dev-traefik`, `prod-traefik` | Traefik metrics through the same proxy |
 | `blackbox-dev` | `http://192.168.56.10/` and `/api/events` |
 | `blackbox-prod` | `https://prod.seatly.internal/` and `/api/events` |
+| `blackbox-prod-internal` | `/` and `/api/events` inside PROD, sent to Grafana Cloud by `seatly-alloy` (see “PROD in Grafana Cloud”) |
 | `monitoring-stack` | Prometheus, Alertmanager and Blackbox Exporter themselves |
 
 The cluster side (namespace `monitoring`, exporters, scrape identity, Roles and NetworkPolicies) is in `kubernetes/`: `base/` plus one overlay per environment. The DEV overlay is applied by `50-monitoring.sh`. The PROD overlay is written into the node's user data (`infra/terraform/prod/bootstrap/node.sh.tftpl`) and applied at first boot. After the first deploy, run `seatly-db-monitor seatly-prod` as root on the node (`create-db-monitor.sh` on DEV) to create the read-only `monitor_ro` database role and the exporter Secret.
@@ -68,6 +69,43 @@ The CSV adds release evidence between the one-minute Blackbox probes (#660613).
 `sli-report.sh` reports the availability SLI against the 99 % SLO for one day or a range of up to 15 days. It counts the scheduled one-minute probes of `/` and `/api/events` in the service window (Monday to Friday, 09:10–17:55 Dhaka, not on 16 or 25 December), with the numerator, the denominator, missing samples, failed probes and the alerts that fired.
 Run it in the DEV VM after the window has closed, with `bash /seatly/ops/monitoring/sli-report.sh prod <YYYY-MM-DD>[..YYYY-MM-DD] [report.txt]`.
 The definition and the procedure for gaps are in the runbook, `docs/06-runbook.md`.
+
+## PROD in Grafana Cloud (v1.0.13)
+
+Jenkins releases Deployment `seatly-alloy` in `seatly-prod` with the application. It uses one replica, Recreate and ServiceAccount `seatly-alloy`. See `deploy/kubernetes/overlays/prod/alloy.yaml` and `deploy/kubernetes/overlays/prod/config.alloy` (ConfigMap `seatly-alloy-config`). The container runs as UID 473 with a read-only root filesystem and all capabilities dropped. Requests are 50m/150Mi and limits are 500m/250Mi.
+
+Every release adds the `seatly/revision` label and rolls Alloy. `prod-apply.sh` rejects an Alloy image without a digest, waits up to 3 minutes for rollout and records the pod in the deploy evidence.
+
+The owner creates the ServiceAccount, RoleBindings and Secret once on the node. `prod-apply.sh` cannot create them. In `kubernetes/overlays/prod/alloy-reader.yaml`, `seatly-alloy-reader` binds Role `prometheus-reader` in `seatly-prod` and `monitoring`. In `kube-system`, `seatly-alloy-reader-traefik` binds Role `prometheus-reader-traefik`. The bindings use existing Roles and grant no access to pods, endpoints or Secrets.
+
+Secret `seatly-grafana-cloud` in `seatly-prod` has keys `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN`. The metrics-write-only token expires on 31 January 2027.
+
+All series carry `env=prod` and `owner=trainee-30248`.
+
+- `prod-kubernetes` scrapes services and exporters in `seatly-prod` and `monitoring` through the API-server proxy.
+- `prod-traefik` scrapes Traefik.
+- `blackbox-prod-internal` uses the embedded Blackbox probe for `/` and `/api/events` through the Traefik Service inside PROD. Labels are `entry=home|events`, `instance=https://prod.seatly.internal/...` and `vantage=internal`.
+
+Only the 38 metric names in `config.alloy` are sent. DEV measured about 533 series. The free tier allows 10,000 active series and keeps 14 days of data.
+
+In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Choose the hosted Prometheus data source.
+
+Grafana-managed rules in `Seatly PROD` use the hosted Prometheus data source and run every 30 s.
+
+| Rule | Query | Condition | Pending | Labels |
+| --- | --- | --- | --- | --- |
+| `SeatlyUnavailable` | `probe_success{env="prod",job="blackbox-prod-internal"}` | below 1 | 3m | severity=critical; no data → Alerting |
+| `SeatlyTargetDown` | `up{env="prod",job=~"prod-kubernetes\|prod-traefik"}` | below 1 | 3m | severity=warning |
+| `SeatlyProdTelemetryDown` | `sum(up{env="prod",job=~"prod-kubernetes\|prod-traefik"}) or vector(0)` | below 1 | 3m, keep firing 2m | severity=critical, env=prod, service=prod-telemetry; no data → Alerting |
+| `SeatlyPodCrashLoop` | `label_replace(max by (env, namespace, pod, container) (max_over_time(kube_pod_container_status_waiting_reason{env="prod",reason="CrashLoopBackOff"}[5m])) == 1 or max by (env, namespace, pod, container) (max_over_time(kube_pod_container_status_restarts_total{env="prod"}[15m]) - min_over_time(kube_pod_container_status_restarts_total{env="prod"}[15m])) > 3, "service", "$1", "container", "(.+)")` | above 0 | 0s | severity=warning; no data → Normal |
+| `SeatlyHighMemory` (node) | `node_memory_MemAvailable_bytes{env="prod"} / node_memory_MemTotal_bytes{env="prod"}` | below 0.10 | 5m | severity=warning, cause=node-memory |
+| `SeatlyHighMemory` (OOM) | `label_replace(max by (env, namespace, pod, container) (kube_pod_container_status_last_terminated_reason{env="prod",reason="OOMKilled"}) == 1 and on (env, namespace, pod, container) time() - kube_pod_container_status_last_terminated_timestamp{env="prod"} < 900, "service", "$1", "container", "(.+)")` | above 0 | 0s | severity=warning, cause=oomkilled; no data → Normal |
+
+The `env=prod` child policy routes to `seatly-cloud-email` and groups by `alertname`, `env` and `service`. Group wait is 30s, group interval 5m and repeat interval 4h. The active interval `seatly-prod-hours` is Monday to Friday 09:10–17:55 Asia/Dhaka. The mute interval `seatly-holidays` covers 16 and 25 December.
+
+The DEV stack, tunnel and Alertmanager remain the fallback. The outside probe `blackbox-prod` from the DEV VM remains the official availability SLI. The internal probe cannot verify public DNS or routing. Never include it in the SLI numerator.
+
+To stop Alloy without a release, run `sudo k3s kubectl -n seatly-prod scale deployment/seatly-alloy --replicas=0` on the node. The next release restores one replica.
 
 ## Evidence and limits
 

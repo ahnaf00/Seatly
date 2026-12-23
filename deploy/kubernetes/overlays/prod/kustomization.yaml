@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: seatly-prod
 resources:
   - "../../base"
+  - alloy.yaml
 components:
   - release
 labels:
@@ -13,6 +14,9 @@ labels:
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
+  - name: seatly-alloy-config
+    files:
+      - config.alloy
   - name: seatly-runtime
     envs:
       - runtime.env
