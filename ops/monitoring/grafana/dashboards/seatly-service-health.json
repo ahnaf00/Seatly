@@ -3563,7 +3563,7 @@
       "id": 24,
       "type": "timeseries",
       "title": "Requests by route",
-      "description": "Five-minute rates for normalized application routes where the service exposes route labels.",
+      "description": "Five-minute request rates by route are unavailable for booking-relay (no HTTP metrics) and seatly-web (no route label).",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -3578,7 +3578,7 @@
         "defaults": {
           "unit": "reqps",
           "min": 0,
-          "noValue": "No data",
+          "noValue": "Not exposed by this service",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3609,7 +3609,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "sum by (method, route) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m]))",
+          "expr": "sum by (method, route) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m]))",
           "legendFormat": "{{method}} {{route}}",
           "instant": false,
           "range": true,
@@ -3632,7 +3632,7 @@
       "id": 25,
       "type": "timeseries",
       "title": "Responses by status class",
-      "description": "Five-minute rates for successful responses, client errors and server errors, including web ingress.",
+      "description": "Five-minute 2xx, 4xx and 5xx rates use Traefik for seatly-web and are unavailable for booking-relay, which exposes no HTTP metrics.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -3647,7 +3647,7 @@
         "defaults": {
           "unit": "reqps",
           "min": 0,
-          "noValue": "No data",
+          "noValue": "Not exposed by this service",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -3678,7 +3678,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "A",
-          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"2..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"2..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"2..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"2..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
           "legendFormat": "2xx",
           "instant": false,
           "range": true,
@@ -3690,7 +3690,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "B",
-          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"4..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"4..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"4..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"4..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
           "legendFormat": "4xx",
           "instant": false,
           "range": true,
@@ -3702,7 +3702,7 @@
             "uid": "seatly-prometheus"
           },
           "refId": "C",
-          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"5..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"5..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
+          "expr": "((sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\",status=~\"5..\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\",code=~\"5..\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) or (sum by (service) (rate(http_requests_total{env=\"$env\",kubernetes_namespace=\"seatly-$env\",service=~\"event-service|booking-service|payment-service|ticket-worker\",route!~\"/?(health|ready|metrics)\",service=~\"${service:regex}\"}[5m])) or sum by (service) (label_replace(rate(traefik_service_requests_total{env=\"$env\",exported_service=\"seatly-$env-seatly-web-8080@kubernetes\",exported_service=~\"seatly-$env-(${service:regex})-8080@kubernetes\"}[5m]), \"service\", \"seatly-web\", \"exported_service\", \".+\"))) * 0)",
           "legendFormat": "5xx",
           "instant": false,
           "range": true,
@@ -3725,7 +3725,7 @@
       "id": 26,
       "type": "timeseries",
       "title": "Request latency",
-      "description": "Median, p95 and p99 over five minutes for services with observed HTTP durations.",
+      "description": "Median, p95 and p99 latency use Traefik for seatly-web and are unavailable for booking-relay and ticket-worker, which lack HTTP latency histograms.",
       "datasource": {
         "type": "prometheus",
         "uid": "seatly-prometheus"
@@ -3740,7 +3740,7 @@
         "defaults": {
           "unit": "s",
           "min": 0,
-          "noValue": "No data",
+          "noValue": "Not exposed by this service",
           "thresholds": {
             "mode": "absolute",
             "steps": [

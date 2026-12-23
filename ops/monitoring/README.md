@@ -88,7 +88,7 @@ All series carry `env=prod` and `owner=trainee-30248`.
 
 Only the 38 metric names in `config.alloy` are sent. DEV measured about 533 series. The free tier allows 10,000 active series and keeps 14 days of data.
 
-In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Choose the hosted Prometheus data source.
+In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Select hosted Prometheus for PROD and the VM’s Prometheus for **DEV data source**. The dashboard compares node health, workloads, traffic and alerts side by side. The DEV column requires the VM to be running and shows probes from the VM. The PROD column shows in-cluster probes, with service details, booking flow, platform health, monitoring, scheduled jobs and deployments in collapsed rows below.
 
 Grafana-managed rules in `Seatly PROD` use the hosted Prometheus data source and run every 30 s.
 
