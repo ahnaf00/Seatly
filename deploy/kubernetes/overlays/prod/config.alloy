@@ -1,0 +1,220 @@
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+discovery.kubernetes "prod_services" {
+  role = "service"
+
+  namespaces {
+    names = ["seatly-prod", "monitoring"]
+  }
+}
+
+discovery.relabel "prod_kubernetes" {
+  targets = discovery.kubernetes.prod_services.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_service_port_name"]
+    regex         = "(seatly-prod;(event-service|booking-service|booking-relay|payment-service|ticket-worker|seatly-web);management|monitoring;(kube-state-metrics;http-metrics|node-exporter;metrics|postgres-exporter;metrics|redis-exporter;metrics))"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_service_port_name"]
+    regex         = "(.+);(.+);(.+)"
+    target_label  = "__metrics_path__"
+    replacement   = "/api/v1/namespaces/${1}/services/${2}:${3}/proxy/metrics"
+  }
+
+  rule {
+    target_label = "__address__"
+    replacement  = "kubernetes.default.svc:443"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name"]
+    regex         = "(.+);(.+)"
+    target_label  = "instance"
+    replacement   = "prod/${1}/${2}"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_service_name"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "kubernetes_namespace"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "prod"
+  }
+
+  rule {
+    target_label = "owner"
+    replacement  = "trainee-30248"
+  }
+}
+
+prometheus.scrape "prod_kubernetes" {
+  targets                  = discovery.relabel.prod_kubernetes.output
+  job_name                 = "prod-kubernetes"
+  scheme                   = "https"
+  scrape_interval          = "30s"
+  scrape_timeout           = "10s"
+  sample_limit             = 20000
+  scrape_fallback_protocol = "PrometheusText0.0.4"
+  forward_to               = [prometheus.relabel.allowlist.receiver]
+
+  authorization {
+    type             = "Bearer"
+    credentials_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  }
+
+  tls_config {
+    ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  }
+}
+
+prometheus.scrape "prod_traefik" {
+  targets = [{
+    __address__          = "kubernetes.default.svc:443",
+    service              = "traefik",
+    kubernetes_namespace = "kube-system",
+    env                  = "prod",
+    owner                = "trainee-30248",
+    instance             = "prod/kube-system/traefik-metrics",
+  }]
+
+  job_name                 = "prod-traefik"
+  metrics_path             = "/api/v1/namespaces/kube-system/services/traefik-metrics:metrics/proxy/metrics"
+  scheme                   = "https"
+  scrape_interval          = "30s"
+  scrape_timeout           = "10s"
+  sample_limit             = 20000
+  scrape_fallback_protocol = "PrometheusText0.0.4"
+  forward_to               = [prometheus.relabel.allowlist.receiver]
+
+  authorization {
+    type             = "Bearer"
+    credentials_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  }
+
+  tls_config {
+    ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  }
+}
+
+prometheus.exporter.blackbox "prod_internal" {
+  config = `
+modules:
+  http_2xx_prod_internal:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      fail_if_not_ssl: true
+      tls_config:
+        # PROD serves Traefik's default self-signed certificate.
+        insecure_skip_verify: true
+`
+
+  target {
+    name    = "home"
+    address = "https://traefik.kube-system.svc.cluster.local/"
+    module  = "http_2xx_prod_internal"
+    labels  = { entry = "home", service = "seatly-web" }
+  }
+
+  target {
+    name    = "events"
+    address = "https://traefik.kube-system.svc.cluster.local/api/events"
+    module  = "http_2xx_prod_internal"
+    labels  = { entry = "events", service = "event-service" }
+  }
+}
+
+discovery.relabel "blackbox_prod_internal" {
+  targets = prometheus.exporter.blackbox.prod_internal.targets
+
+  rule {
+    target_label = "job"
+    replacement  = "blackbox-prod-internal"
+  }
+
+  rule {
+    source_labels = ["entry"]
+    regex         = "home"
+    target_label  = "instance"
+    replacement   = "https://prod.seatly.internal/"
+  }
+
+  rule {
+    source_labels = ["entry"]
+    regex         = "events"
+    target_label  = "instance"
+    replacement   = "https://prod.seatly.internal/api/events"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "prod"
+  }
+
+  rule {
+    target_label = "owner"
+    replacement  = "trainee-30248"
+  }
+
+  rule {
+    target_label = "vantage"
+    replacement  = "internal"
+  }
+}
+
+prometheus.scrape "blackbox_prod_internal" {
+  targets         = discovery.relabel.blackbox_prod_internal.output
+  job_name        = "blackbox-prod-internal"
+  scrape_interval = "60s"
+  scrape_timeout  = "15s"
+  forward_to      = [prometheus.relabel.allowlist.receiver]
+}
+
+prometheus.relabel "allowlist" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "^(http_request_duration_seconds_bucket|http_requests_total|kube_cronjob_spec_suspend|kube_cronjob_status_last_successful_time|kube_deployment_spec_replicas|kube_deployment_status_observed_generation|kube_deployment_status_replicas_available|kube_pod_container_info|kube_pod_container_state_started|kube_pod_container_status_last_terminated_reason|kube_pod_container_status_last_terminated_timestamp|kube_pod_container_status_restarts_total|kube_pod_container_status_running|kube_pod_container_status_waiting_reason|kube_statefulset_replicas|kube_statefulset_status_replicas_ready|messages_processed_total|nginx_up|node_cpu_seconds_total|node_filesystem_avail_bytes|node_filesystem_size_bytes|node_memory_MemAvailable_bytes|node_memory_MemTotal_bytes|outbox_oldest_pending_seconds|outbox_pending|pg_stat_activity_count|pg_up|probe_duration_seconds|probe_success|redis_memory_used_bytes|redis_up|stream_group_lag|stream_group_pending|ticket_issue_latency_seconds_bucket|tickets_issued_total|traefik_service_request_duration_seconds_bucket|traefik_service_requests_total|up)$"
+    action        = "keep"
+  }
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_REMOTE_WRITE_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_WRITE_TOKEN")
+    }
+
+    queue_config {
+      capacity             = 2500
+      max_shards           = 2
+      max_samples_per_send = 500
+    }
+  }
+
+  wal {
+    truncate_frequency = "15m"
+    min_keepalive_time = "5m"
+    max_keepalive_time = "1h"
+  }
+}

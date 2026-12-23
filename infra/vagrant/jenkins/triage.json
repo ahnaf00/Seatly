@@ -1,1 +1,41 @@
-[]
+[
+  {
+    "service": "seatly-alloy",
+    "finding": "CVE-2026-150246",
+    "package": "login",
+    "installedVersion": "1:4.13+dfsg1-4ubuntu3.2",
+    "fixedVersion": "1:4.13+dfsg1-4ubuntu3.4",
+    "decision": "approved",
+    "owner": "trainee-30248",
+    "dueDate": "2027-01-31",
+    "evidence": "ci-results/prod/trivy-alloy-v1.23.0.txt",
+    "exposure": "The flaw requires a local user to run the setuid tools, but the collector runs as UID 473 with no shell entry point and no one logs in to the container.",
+    "compensatingControl": "The collector runs as UID 473 with runAsNonRoot set to true, allowPrivilegeEscalation set to false, all capabilities dropped, a read-only root filesystem and the RuntimeDefault seccomp profile, and we will replace the image with a fixed Alloy release before the due date."
+  },
+  {
+    "service": "seatly-alloy",
+    "finding": "CVE-2026-150246",
+    "package": "passwd",
+    "installedVersion": "1:4.13+dfsg1-4ubuntu3.2",
+    "fixedVersion": "1:4.13+dfsg1-4ubuntu3.4",
+    "decision": "approved",
+    "owner": "trainee-30248",
+    "dueDate": "2027-01-31",
+    "evidence": "ci-results/prod/trivy-alloy-v1.23.0.txt",
+    "exposure": "The flaw requires a local user to run the setuid tools, but the collector runs as UID 473 with no shell entry point and no one logs in to the container.",
+    "compensatingControl": "The collector runs as UID 473 with runAsNonRoot set to true, allowPrivilegeEscalation set to false, all capabilities dropped, a read-only root filesystem and the RuntimeDefault seccomp profile, and we will replace the image with a fixed Alloy release before the due date."
+  },
+  {
+    "service": "seatly-alloy",
+    "finding": "CVE-2026-97044",
+    "package": "golang.org/x/net",
+    "installedVersion": "v0.63.0",
+    "fixedVersion": "0.64.0",
+    "decision": "approved",
+    "owner": "trainee-30248",
+    "dueDate": "2027-01-31",
+    "evidence": "ci-results/prod/trivy-alloy-v1.23.0.txt",
+    "exposure": "The collector resolves only in-cluster service names and the Grafana Cloud endpoint, so the worst case is a collector restart that leaves the application unaffected.",
+    "compensatingControl": "The 250Mi memory limit and liveness probe can trigger a collector restart while the application keeps running and the outside check remains the official uptime figure, and we will replace the image with a fixed Alloy release before the due date."
+  }
+]

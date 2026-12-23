@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seatly-alloy
+  labels:
+    app.kubernetes.io/name: seatly-alloy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seatly-alloy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seatly-alloy
+    spec:
+      serviceAccountName: seatly-alloy
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy/data
+            - --disable-reporting
+            - /etc/alloy/config.alloy
+          ports:
+            - name: http
+              containerPort: 12345
+          env:
+            - name: GRAFANA_CLOUD_REMOTE_WRITE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_REMOTE_WRITE_URL
+            - name: GRAFANA_CLOUD_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_USERNAME
+            - name: GRAFANA_CLOUD_WRITE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_WRITE_TOKEN
+            - name: GOMEMLIMIT
+              value: 200MiB
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 150Mi
+            limits:
+              cpu: 500m
+              memory: 250Mi
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/alloy/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: seatly-alloy-config
+        - name: data
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

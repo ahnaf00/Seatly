@@ -49,6 +49,23 @@ Build 64 released `v1.0.12` on Wed 23 Dec 2026 within the 09:10-14:30 Dhaka wind
 
 Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
 
+### v1.0.13 release (PROD monitoring in Grafana Cloud)
+
+This release adds the `seatly-alloy` collector and leaves the five application images unchanged.
+
+| Field | Value |
+| --- | --- |
+| Deployment tag | `v1.0.13` |
+| Merge commit | To record |
+| Jenkins build | To record |
+| PROD deploy time | To record |
+| Alloy image | `docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74` |
+| Alloy rollout and pin check (`ci-results/prod/deploy-<revision>.txt` row for `seatly-alloy`) | To record |
+| First data in Grafana Cloud | To record |
+| Hosted alert test (firing and resolved email) | To record |
+| DEV powered off test | To record |
+| Final tag | To record |
+
 ## Versions and digests in PROD
 
 | Component | Image | Digest in PROD | Same digest in DEV |
@@ -61,6 +78,7 @@ Freeze demonstration agreement: To record at the final freeze. Identify the appr
 | PostgreSQL | `postgres` | sha256:63cf43b1a12b5b9d1f7a576f8f5852d7ce0792618661969135ac6c276237eec9 | Yes |
 | Redis | `redis` | sha256:b9f6cf0cab55fdd102fd2182deeae150457943d33439d18c6e2fc5666d3228c1 | Yes |
 | Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
+| PROD collector | grafana/alloy v1.23.0 | sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74 | Not used in DEV |
 
 All eight digests were first measured for v1.0.10 (build 60). PostgreSQL, Redis and exporter digests were also recorded in PROD on 21 December 2026 before the node replacement (`evidence/660626/660626-prod-before-1.txt`, lines 28-31). On 22 December 2026, all eight matched in DEV at 09:01 UTC and in PROD at 09:09 UTC before the v1.0.11 release and 09:26 UTC after it. See `evidence/660630/660630-dev-check.txt` and `evidence/660630/660630-prod-check.txt`. v1.0.12 (build 64, 23 December 2026) kept the same five application digests, and the release record matched all five with DEV.
 
@@ -115,6 +133,11 @@ The 21 December check includes partial billing for 20 December. Second Week 4 ch
 - The daily booking export has no host schedule. Scheduled synthetic activity is also open. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
 - The CI access key is long-lived. Its allowed SSM document can run commands as root on the PROD node.
 - Running pods keep their old credentials after rotation until restarted. The node CLI version is unpinned and bootstrap user data is close to the 16 KB limit.
+- The internal probe checks PROD through the Traefik Service. It cannot verify public DNS or routing and never counts towards the official SLI. The outside probe stops while the DEV VM is off.
+- Trivy 0.77.0 exited 1 on the pinned Alloy image with 3 HIGH and 0 CRITICAL. CVE-2026-150246 affects `login` and `passwd` (1:4.13+dfsg1-4ubuntu3.2, fixed in 1:4.13+dfsg1-4ubuntu3.4). CVE-2026-97044 affects `golang.org/x/net` (v0.63.0, fixed in 0.64.0). The exception in `infra/vagrant/jenkins/triage.json` (ADR 0004) is due 2027-01-31. The write token expires the same day. Jenkins scans only the five application images.
+- The owner creates the Secret and read access by hand and must recreate them after a rebuild. Adding them to Terraform and the secrets sync is a follow-up after the freeze.
+- The PROD monitoring overlay now includes `alloy-reader.yaml`. This adds about 0.3 KB after compression to the node user data that Terraform writes. Check the rendered size at the next reviewed Terraform plan.
+- CloudWatch logs are not sent to Grafana Cloud.
 
 See `docs/04-technical-specification.md`, “Deviations and known gaps” and “Hardening roadmap”, and `docs/08-cost-report.md`, “Security checks” and “Reviewed risk list”. For the reboot and report evidence, see `docs/07-recovery.md`, “Evidence and results”, and `docs/06-runbook.md`, “Reporting re-run, backfill and rebuild”.
 

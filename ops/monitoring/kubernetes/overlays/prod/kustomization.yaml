@@ -4,6 +4,7 @@ resources:
   - ../../base
   - rbac.yaml
   - network-policies.yaml
+  - alloy-reader.yaml
 labels:
   - pairs:
       app.kubernetes.io/part-of: seatly-monitoring
