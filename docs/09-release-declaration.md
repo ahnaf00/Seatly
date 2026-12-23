@@ -56,15 +56,15 @@ This release adds the `seatly-alloy` collector and leaves the five application i
 | Field | Value |
 | --- | --- |
 | Deployment tag | `v1.0.13` |
-| Merge commit | To record |
-| Jenkins build | To record |
-| PROD deploy time | To record |
+| Merge commit | `5487adf` (`--no-ff` merge of `371c640` on `main`, tag `v1.0.13`). |
+| Jenkins build | 65 (SCM change). Standing approval applied. Jenkins promoted the release automatically after the DEV gates passed. A second SCM-polled build on the same commit also passed and applied the same manifests. |
+| PROD deploy time | 05:21:37 UTC (11:21 Dhaka) on 23 December 2026. See `ci-results/prod/smoke-20261223T052137Z.log` and `ci-results/prod/deploy-5487adf.txt` in the Jenkins workspace. Synthetic booking `07fad6f2` passed. |
 | Alloy image | `docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74` |
-| Alloy rollout and pin check (`ci-results/prod/deploy-<revision>.txt` row for `seatly-alloy`) | To record |
-| First data in Grafana Cloud | To record |
-| Hosted alert test (firing and resolved email) | To record |
-| DEV powered off test | To record |
-| Final tag | To record |
+| Alloy rollout and pin check (`ci-results/prod/deploy-<revision>.txt` row for `seatly-alloy`) | Build 65 created `seatly-alloy` and reported `deployment "seatly-alloy" successfully rolled out`. `prod-apply.sh` checked that the running Alloy pod uses the pinned digest above; the deploy stops if it differs. |
+| First data in Grafana Cloud | Data arrived after the 05:21 UTC rollout. Explore on the hosted data source showed `up{env="prod"}` with 13 series, all 1, `probe_success{job="blackbox-prod-internal"}` with 2 series at 1, 21 service and route series of `http_requests_total{env="prod"}` and 3 Traefik services. The cloud dashboard shows the PROD panels. |
+| Hosted alert test (firing and resolved email) | Passed on 23 December 2026. `seatly-alloy` was scaled to 0 at 07:42:34 UTC. At about 07:51 UTC (13:51 Dhaka) three firing emails arrived: `SeatlyProdTelemetryDown` and `SeatlyUnavailable` for `events` and `home`. Alloy was scaled back to 1 and rolled out at 07:52:57 UTC. Three resolved emails arrived at about 07:56 UTC (13:56 Dhaka); `SeatlyProdTelemetryDown` resolved with all 11 targets back. |
+| DEV powered off test | Passed on 23 December 2026. The DEV VM was halted at about 08:00 UTC (14:00 Dhaka); the DEV data source then failed as unreachable. The hosted data source kept `up{env="prod"}` at 13 series, all 1, with no gap after 08:00 UTC. The only gap, 07:47 to 07:54 UTC, came from the alert test. |
+| Final tag | `v1.0-final` moved from `90a7e84` to `5487adf` on 23 December 2026 after the successful release. `main`, `v1.0.13` and `v1.0-final` all point to it on GitHub. |
 
 ## Versions and digests in PROD
 
