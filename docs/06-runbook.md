@@ -65,7 +65,7 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
 ## PROD collector (Grafana Cloud)
 
-1. **Set up on the node.** The owner does this once and again after every node rebuild, before the next release. Create the ServiceAccount and three RoleBindings from `ops/monitoring/kubernetes/overlays/prod/alloy-reader.yaml`.
+1. **Set up on the node.** The owner does this once and again after every node rebuild, before the next release. Create the ServiceAccount and three metrics RoleBindings from `ops/monitoring/kubernetes/overlays/prod/alloy-reader.yaml`.
 
    ```sh
    sudo k3s kubectl create serviceaccount seatly-alloy -n seatly-prod
@@ -76,7 +76,18 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
    Create Secret `seatly-grafana-cloud` in `seatly-prod`. Enter `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN` at hidden prompts and pass the values to kubectl through standard input. Keep the token out of the command line, shell history and chat. Terraform and the secrets sync do not restore this Secret. Without it the Alloy pod cannot start and the release fails while waiting for rollout.
 
+   Before the first release with logs, create the log Role and RoleBinding on the node.
+
+   ```sh
+   sudo k3s kubectl create role seatly-alloy-logs --verb=get,list,watch --resource=pods,pods/log -n seatly-prod
+   sudo k3s kubectl create rolebinding seatly-alloy-logs --role=seatly-alloy-logs --serviceaccount=seatly-prod:seatly-alloy -n seatly-prod
+   ```
+
+   Add `GRAFANA_CLOUD_LOKI_URL`, `GRAFANA_CLOUD_LOKI_USERNAME` and `GRAFANA_CLOUD_LOKI_WRITE_TOKEN` to the same Secret before release. Use the complete push endpoint. Enter the values at hidden prompts and pass them to kubectl through standard input. Keep the metrics keys. Alloy cannot start without all six keys.
+
 2. **Check after release.** Run `sudo k3s kubectl -n seatly-prod get deployment seatly-alloy`. Expect `1/1` ready. In Grafana Cloud Explore, `up{env="prod"}` returns the `prod-kubernetes` and `prod-traefik` targets. `probe_success{job="blackbox-prod-internal"}` returns two series.
+
+   Select the Loki data source in Explore. Check that `{env="prod"}` returns lines from all six services. Check that no line contains an email address, IP address or token.
 
 3. **Stop without a release.** Run these commands on the node.
 

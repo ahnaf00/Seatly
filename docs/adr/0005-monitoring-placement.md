@@ -1,10 +1,12 @@
 # 0005 — Monitoring outside PROD
 
+**Version 1.2 · 23 December 2026** · Adds PROD application logs in Grafana Cloud in v1.0.14 (#660630).
+
 **Version 1.1 · 23 December 2026** · Adds the PROD collector for Grafana Cloud in v1.0.13 (#660630).
 
 **Version 1.0 · 17 December 2026**
 
-**Status:** Accepted. Proposed in the technical specification (v1, design), built 15 December 2026 (#660615, #660616), recorded 17 December 2026 (#660617). This is DR-4 in the technical specification. Amended 23 December 2026 (v1.0.13), see Update below.
+**Status:** Accepted. Proposed in the technical specification (v1, design), built 15 December 2026 (#660615, #660616), recorded 17 December 2026 (#660617). This is DR-4 in the technical specification. Amended 23 December 2026 (v1.0.13 and v1.0.14), see the updates below.
 
 ## Context
 
@@ -43,6 +45,14 @@ Seatly needs monitoring in both environments. A failed service probe and a loss 
 - **Alerts:** Six Grafana-managed rules send firing and resolved emails Monday to Friday from 09:10 to 17:55 Asia/Dhaka, excluding 16 and 25 December. The DEV VM no longer has to run for PROD alerts.
 - **Unchanged:** The DEV stack, tunnel, Alertmanager and CloudWatch alarms stay as the fallback. The outside probe from the DEV VM stays the official availability SLI. The internal probe never counts towards it.
 - **Evidence:** On 23 December Alloy was stopped and three firing and three resolved emails arrived. With the DEV VM halted, PROD data continued without a gap. See `docs/09-release-declaration.md`, “v1.0.13 release (PROD monitoring in Grafana Cloud)”, and `ops/monitoring/README.md`, “PROD in Grafana Cloud (v1.0.13)”.
+
+## Update, 23 December 2026 (v1.0.14, application logs)
+
+- **Collection:** `seatly-alloy` also reads the container logs of the six applications in `seatly-prod` through the Kubernetes API and sends them to Grafana Cloud Logs. Role `seatly-alloy-logs` lets it read pods and pod logs in `seatly-prod` only. PostgreSQL, Redis, exporter, job and Alloy logs are not sent. The Alloy memory limit rises from 250Mi to 350Mi.
+- **Privacy:** Alloy filters every line inside PROD before it leaves the node. Lines that are not JSON, and health, readiness and metrics requests, are dropped. Each line is rebuilt from a fixed list of fields. Booking IDs keep only their first 8 characters. Email addresses, IP addresses, tokens, passwords and runs of 12 or more digits are masked, and invalid correlation IDs are replaced. Stream labels are limited to `env`, `namespace`, `service`, `container`, `level` and `owner`.
+- **Retention:** CloudWatch stays the store of record for application logs, with 7 days (PLT-MH5-04, PLT-MH9-03). Grafana Cloud keeps a filtered copy for viewing. The free tier keeps logs for 14 days and this cannot be shortened. The owner accepted this on 23 December 2026 because the copy holds no customer data or secrets and is deleted automatically after 14 days. At handover the logs token is revoked with the other Grafana Cloud tokens.
+- **Credentials:** a separate token that can only write logs is stored in Secret `seatly-grafana-cloud`, which the owner creates on the node like the metrics token (`docs/06-runbook.md`, “PROD collector (Grafana Cloud)”).
+- **Alternatives:** a paid plan with shorter retention adds cost. Not sending logs keeps them out of the shared dashboard.
 
 ## Evidence
 
