@@ -53,8 +53,23 @@ spec:
                 secretKeyRef:
                   name: seatly-grafana-cloud
                   key: GRAFANA_CLOUD_WRITE_TOKEN
+            - name: GRAFANA_CLOUD_LOKI_URL
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_LOKI_URL
+            - name: GRAFANA_CLOUD_LOKI_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_LOKI_USERNAME
+            - name: GRAFANA_CLOUD_LOKI_WRITE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: seatly-grafana-cloud
+                  key: GRAFANA_CLOUD_LOKI_WRITE_TOKEN
             - name: GOMEMLIMIT
-              value: 200MiB
+              value: 280MiB
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
@@ -66,7 +81,7 @@ spec:
               memory: 150Mi
             limits:
               cpu: 500m
-              memory: 250Mi
+              memory: 350Mi
           readinessProbe:
             httpGet:
               path: /-/ready
