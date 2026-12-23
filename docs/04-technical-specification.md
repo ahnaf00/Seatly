@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.11 (v2, as built) · 23 December 2026** · Records the PROD collector that sends metrics to Grafana Cloud in v1.0.13 (#660630).
+
 **Version 1.10 (v2, as built) · 22 December 2026** · Updates diagram notes, repository layout, access, disk use, recovery results and the accepted decision register (#660630).
 
 **Version 1.9 (v2, as built) · 22 December 2026** · v1.9 records the full PROD rebuild result (#660626, #660629).
@@ -70,7 +72,7 @@ DEV and PROD each run a single K3s node. They share the workload definitions and
 
 *Release flow. Passing DEV gives standing approval for automatic releases. The prompt applies only to manual PROD runs. Jenkins deploys by Run Command. The port-forward is the operator path. Source: [`diagrams/09_cicd_pipeline.mmd`](diagrams/09_cicd_pipeline.mmd).*
 
-**Monitoring.** Prometheus, Grafana, Alertmanager and Blackbox Exporter run on the DEV VM outside both clusters. Prometheus scrapes DEV directly and reads PROD metrics through the API-server proxy over SSM. The minute-by-minute HTTPS probes run independently of that tunnel. CloudWatch host alarms reach SNS even if DEV is down. The [operations runbook](06-runbook.md) explains how to count missing probes. (`docs/adr/0005-monitoring-placement.md`, Decision, `docs/06-runbook.md`, Record an instrumentation incident)
+**Monitoring.** Prometheus, Grafana, Alertmanager and Blackbox Exporter run on the DEV VM outside both clusters. Prometheus scrapes DEV directly and reads PROD metrics through the API-server proxy over SSM. The minute-by-minute HTTPS probes run independently of that tunnel. CloudWatch host alarms reach SNS even if DEV is down. The [operations runbook](06-runbook.md) explains how to count missing probes. Since `v1.0.13` (23 December), the `seatly-alloy` collector in `seatly-prod` also sends a reduced set of PROD metrics to hosted Prometheus in Grafana Cloud. Six Grafana-managed rules there send PROD alert emails. If PROD data stops for 3 minutes, `SeatlyProdTelemetryDown` fires outside PROD, so a failed node is still reported. The DEV stack stays the fallback and the outside probe stays the official availability SLI. See `ops/monitoring/README.md`, “PROD in Grafana Cloud (v1.0.13)”. (`docs/adr/0005-monitoring-placement.md`, Decision, `docs/06-runbook.md`, Record an instrumentation incident)
 
 ![Monitoring paths from DEV and independent host alarms](diagrams/11_monitoring.svg)
 
@@ -343,7 +345,7 @@ Decision records live in [`adr/`](adr/) as `NNNN-<decision>.md`, with problem, o
 | DR-1 · Kubernetes, accepted 21 December 2026 in [0007](adr/0007-kubernetes-distribution.md) | K3s on both nodes simplifies reboot and parity. Kind adds a container-host layer. | Rebuild time, idle and loaded memory, restart behavior. |
 | DR-2 · Images and scan, recorded in [0004](adr/0004-images-and-scan.md) | Preserve immutable manifests by digest. Mutable tags alone cannot identify a tested build. | Failed gate, triage outcome and DEV/ECR/PROD identity trace. |
 | DR-3 · Deployment access, recorded in [0003](adr/0003-production-access-model.md) | Use SSM tunnels and namespace-scoped deployment credentials. A public cluster endpoint increases exposure. | Role restrictions, failed out-of-scope action, release after node restart. |
-| DR-4 · Monitoring, recorded in [0005](adr/0005-monitoring-placement.md) | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. |
+| DR-4 · Monitoring, recorded in [0005](adr/0005-monitoring-placement.md) | Place Prometheus and Grafana on DEV. An in-PROD collector shares the failure of the only node. Since v1.0.13 a small PROD collector also sends metrics to Grafana Cloud, where a no-data alert reports node failure. | Both environments visible, lost-tunnel alarm and independent CloudWatch notification. Hosted alert and DEV powered off tests passed on 23 December. |
 | DR-5 · Recovery, accepted 21 December 2026 in [0006](adr/0006-recovery-backups.md) | Choose logical PostgreSQL backups plus Redis recovery data and retained confirmation events. Volume snapshots alone do not prove restorability. | Verified isolated restore, latest recovered booking, measured RPO/RTO. |
 
 **Design authorities.** Final Project Handbook (December 2026 update), §§3–6 · AWS Guideline · Data Engineering Guideline · Documentation Guideline, §1.

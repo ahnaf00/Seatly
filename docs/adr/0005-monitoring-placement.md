@@ -1,8 +1,10 @@
 # 0005 — Monitoring outside PROD
 
+**Version 1.1 · 23 December 2026** · Adds the PROD collector for Grafana Cloud in v1.0.13 (#660630).
+
 **Version 1.0 · 17 December 2026**
 
-**Status:** Accepted. Proposed in the technical specification (v1, design), built 15 December 2026 (#660615, #660616), recorded 17 December 2026 (#660617). This is DR-4 in the technical specification.
+**Status:** Accepted. Proposed in the technical specification (v1, design), built 15 December 2026 (#660615, #660616), recorded 17 December 2026 (#660617). This is DR-4 in the technical specification. Amended 23 December 2026 (v1.0.13), see Update below.
 
 ## Context
 
@@ -33,6 +35,14 @@ Seatly needs monitoring in both environments. A failed service probe and a loss 
 - The PROD probe skips certificate verification because PROD serves Traefik's self-signed default certificate.
 - After a PROD node rebuild, the scrape token must be copied again.
 - If the DEV VM goes down, only the CloudWatch alarms remain. Tests never force the system status alarm because its recover action would restart the PROD node.
+
+## Update, 23 December 2026 (v1.0.13)
+
+- **Collector:** Deployment `seatly-alloy` (Grafana Alloy `v1.23.0`, pinned by digest) runs one replica in `seatly-prod` and requests 50m CPU and 150Mi memory. It scrapes PROD through the API-server proxy and sends only the 38 metric names allowed in `config.alloy` to hosted Prometheus in Grafana Cloud. The free tier allows 10,000 active series and keeps 14 days of data.
+- **Node failure:** The collector still fails with the node. The hosted rule `SeatlyProdTelemetryDown` fires when PROD data stops for 3 minutes, so the outage is reported from outside PROD.
+- **Alerts:** Six Grafana-managed rules send firing and resolved emails Monday to Friday from 09:10 to 17:55 Asia/Dhaka, excluding 16 and 25 December. The DEV VM no longer has to run for PROD alerts.
+- **Unchanged:** The DEV stack, tunnel, Alertmanager and CloudWatch alarms stay as the fallback. The outside probe from the DEV VM stays the official availability SLI. The internal probe never counts towards it.
+- **Evidence:** On 23 December Alloy was stopped and three firing and three resolved emails arrived. With the DEV VM halted, PROD data continued without a gap. See `docs/09-release-declaration.md`, “v1.0.13 release (PROD monitoring in Grafana Cloud)”, and `ops/monitoring/README.md`, “PROD in Grafana Cloud (v1.0.13)”.
 
 ## Evidence
 

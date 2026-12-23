@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.9 (draft) · 23 December 2026** · Records the v1.0.13 release, the hosted alert and DEV powered off tests and the final tag move (#660630).
+
 **Version 0.8 (draft) · 23 December 2026** · Records the v1.0.12 release, the final tag move and the running check after it (#660630).
 
 **Version 0.7 (draft) · 22 December 2026** · Adds the v1.0.12 release entry for automatic export.
@@ -22,16 +24,16 @@ The final freeze is Thursday 24 December at 17:00 Dhaka. The checklist below cov
 
 ## Release identity
 
-PROD runs `v1.0.12` at `90a7e84`. Build 64 released it automatically on 23 December inside the release window. Build 62 released `v1.0.11` at `10d0216` manually on 22 December after the automatic window closed. Build 60 released `v1.0.10` at `afbb103` automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
+PROD runs `v1.0.13` at `5487adf`. Build 65 released it automatically on 23 December inside the release window. It added the `seatly-alloy` collector and left the five application images unchanged. Build 64 released `v1.0.12` at `90a7e84` automatically earlier on 23 December. Build 62 released `v1.0.11` at `10d0216` manually on 22 December after the automatic window closed. Build 60 released `v1.0.10` at `afbb103` automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
 
 The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n>`. If it points to a different commit from the one deployed to PROD, record both commits and attach a comparison showing no differences in `apps/`, `services/`, `data/`, `deploy/`, `infra/` and `ops/`. Alternatively, release the final commit first with a `v1.0.<n>` tag inside the release window.
 
 | Field | Value | Where to read it |
 | --- | --- | --- |
-| Final tag | `v1.0-final` on `90a7e84`, the same commit as `v1.0.12` deployed to PROD (moved from `10d0216` on 23 December 2026) | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
-| Git commit | `90a7e84b4ec8fbad3d5204a1a2daf548fd64733c` | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
+| Final tag | `v1.0-final` on `5487adf`, the same commit as `v1.0.13` deployed to PROD (moved from `10d0216` to `90a7e84` and then to `5487adf` on 23 December 2026) | Resolve `v1.0-final` and compare its commit with the commit behind the deployment tag in the successful Jenkins release record. |
+| Git commit | `5487adfd5b58949d39d16a023e1e1be1336af1a3` | Full commit in the Jenkins release build description. Compare it with the commit referenced by the final tag. |
 | Approval/ticket | Passing the DEV gates for the commit tagged `v1.0.<n>` is the client's standing approval (#660612). | Only manual runs (`dry-run`, `deploy`, `rollback-dry-run`, `rollback`) require the typed revision within 30 minutes. |
-| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. Build 62 released `v1.0.11` manually on 22 December 2026. PROD was confirmed at `10d0216` at 09:26:38 UTC (15:26 Dhaka) (#660630). Build 64 released `v1.0.12` (`90a7e84`) automatically on 23 December 2026 at 09:22 Dhaka. Both servers were confirmed at `90a7e84` at 03:48 UTC (09:48 Dhaka). | Build 60: `ci-results/prod/deploy-afbb103.txt`. Build 62: `ci-results/prod/deploy-10d0216.txt`. Running revision: `evidence/660630/660630-prod-check.txt`. Build 64: `ci-results/prod/deploy-90a7e84.txt`. |
+| PROD deploy time | v1.0.10 (build 60, afbb103) deployed on 21 December 2026. `seatly-prod-redeploy` redeployed the same release on 22 December 2026 after the node replacement. Build 62 released `v1.0.11` manually on 22 December 2026. PROD was confirmed at `10d0216` at 09:26:38 UTC (15:26 Dhaka) (#660630). Build 64 released `v1.0.12` (`90a7e84`) automatically on 23 December 2026 at 09:22 Dhaka. Both servers were confirmed at `90a7e84` at 03:48 UTC (09:48 Dhaka). Build 65 released `v1.0.13` (`5487adf`) automatically on 23 December 2026 at 05:21:37 UTC (11:21 Dhaka). | Build 60: `ci-results/prod/deploy-afbb103.txt`. Build 62: `ci-results/prod/deploy-10d0216.txt`. Running revision: `evidence/660630/660630-prod-check.txt`. Build 64: `ci-results/prod/deploy-90a7e84.txt`. Build 65: `ci-results/prod/deploy-5487adf.txt`. |
 
 ### v1.0.12 release (automatic export)
 
@@ -130,7 +132,7 @@ The 21 December check includes partial billing for 20 December. Second Week 4 ch
 - The public certificate is self-signed (PLT-MH7-05). The smoke probe skips trust verification. Automatic certificate verification after reboot remains unverified (NFR-AVL-03).
 - The 21 December secret scan found 0 secrets in the source and five released images. The pipeline has no secret scan (PLT-MH7-06). Deployed digests are rescanned only on a later build.
 - The private Volume grants were not rechecked. The backup bucket has no expiry rule.
-- The daily booking export has no host schedule. Scheduled synthetic activity is also open. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
+- The daily export schedule was activated on PROD on 22 December and released in `v1.0.12`. The first automatic run on 23 December is to be recorded. Scheduled synthetic activity is also open. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
 - The CI access key is long-lived. Its allowed SSM document can run commands as root on the PROD node.
 - Running pods keep their old credentials after rotation until restarted. The node CLI version is unpinned and bootstrap user data is close to the 16 KB limit.
 - The internal probe checks PROD through the Traefik Service. It cannot verify public DNS or routing and never counts towards the official SLI. The outside probe stops while the DEV VM is off.
@@ -166,8 +168,8 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 | Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
 | Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
 | DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | Done 22 December: DEV and PROD at `10d0216`; rechecked 23 December after v1.0.12: DEV and PROD at `90a7e84` |
-| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | Done 22 December: all eight match; rechecked 23 December after v1.0.12: all eight unchanged |
-| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62; rechecked 23 December: `v1.0-final` and `v1.0.12` on `90a7e84`, build 64 |
+| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | Done 22 December: all eight match; rechecked 23 December after v1.0.12: all eight unchanged; rechecked 23 December after v1.0.13: build 65 matched the five application digests and the pinned Alloy digest |
+| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62; rechecked 23 December: `v1.0-final` and `v1.0.12` on `90a7e84`, build 64; rechecked 23 December: `v1.0-final` and `v1.0.13` on `5487adf`, build 65 |
 | Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
 | Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
 | Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |
