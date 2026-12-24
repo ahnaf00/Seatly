@@ -36,13 +36,22 @@ flowchart TB
     graf["Grafana<br/>RED · readiness · restarts<br/>PostgreSQL / Redis · backlog · ticket age"]
     prom["Prometheus<br/>labels: service · env · owner"]
     am["Alertmanager<br/>probe failures · tunnel / target down"]
-    bb["Blackbox exporter<br/>1-min synthetic browse"]
+    bb["Blackbox exporter<br/>External browse every minute<br/>official availability SLI"]
+    pdc["PDC agent<br/>private data source connection"]
     devsvc["seatly-dev workloads<br/>/metrics"]
   end
   subgraph prodn["PROD EC2 · seatly-prod"]
     ing["Ingress HTTPS 443"]
     m["/metrics on every service<br/>node · kube-state · postgres · redis exporters"]
-    logs["stdout JSON logs<br/>CloudWatch agent"]
+    logs["Application logs · stdout JSON"]
+    alloy["Alloy · seatly-alloy"]
+    internal["Internal probes via Traefik Service<br/>home + events · excluded from SLI"]
+  end
+  subgraph hosted["Grafana Cloud · PROD writes until 24 Dec"]
+    metrics[("Hosted Prometheus")]
+    loki[("Filtered logs · 14 days")]
+    alerts["Hosted alerts<br/>including SeatlyProdTelemetryDown"]
+    dashboards["Service health + uptime"]
   end
   subgraph awsx["AWS · independent of the node"]
     cwl[("CloudWatch Logs<br/>7-day retention")]
@@ -56,8 +65,17 @@ flowchart TB
   bb -->|"HTTPS probe"| ing
   prom -->|"one SSM tunnel to K3s API :6443<br/>API-server proxy · read-only SA"| m
   prom -->|"alert rules"| am
-  am -->|"firing + resolved"| email
-  logs -->|"ship"| cwl
+  am -->|"firing + resolved"| sns
+  logs -->|"CloudWatch agent"| cwl
+  m -->|"scrape results"| alloy
+  internal -->|"probe results"| alloy
+  logs -->|"pod logs via API"| alloy
+  alloy -->|"selected metrics"| metrics
+  alloy -->|"filter and mask"| loki
+  metrics --> alerts -->|"firing + resolved"| email
+  dashboards -->|"PROD metrics"| metrics
+  dashboards -->|"PROD logs"| loki
+  dashboards -->|"DEV queries"| pdc --> prom
   m ~~~ cw
   prodn -->|"EC2 metrics"| cw
   cw -->|"alarm"| sns
@@ -73,7 +91,7 @@ flowchart TB
   classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
   classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
 
-  class prom,bb,cw,m,devsvc,ing,logs ops;
-  class graf service;
-  class cwl store;
-  class am,email,sns alert;
+  class prom,bb,cw,m,devsvc,ing,logs,alloy,internal,pdc ops;
+  class graf,dashboards service;
+  class cwl,metrics,loki store;
+  class am,email,sns,alerts alert;

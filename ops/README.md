@@ -6,9 +6,9 @@
 
 **Talks to:** DEV monitoring, PROD host timers, application stores, and AWS services.
 
-**Tech:** Prometheus, Grafana, Alertmanager, Blackbox Exporter (versions TBD), systemd and the AWS CLI v2.
+**Tech:** Prometheus 3.17.0, Grafana 13.4.0, Alertmanager 0.35.1, Blackbox Exporter 0.30.0, Alloy 1.23.0, systemd and the AWS CLI v2.
 
-**Status:** In progress - node operations and daily backup implemented in Week 2; monitoring and recovery drills follow.
+**Status:** Monitoring, daily backup and weekday export are in place. Recovery drills passed on 21 December and the PROD rebuild passed on 22 December 2026.
 
 **Requirements:** PLT-MH5-01, PLT-MH6-01 through PLT-MH6-04, PLT-MH7-07.
 

@@ -32,31 +32,39 @@
   "themeCSS": ".flowchart-link.edge-thickness-normal{stroke-width:2px;} .edgeLabel rect.background{fill:#fff;opacity:1;} .cluster-label text, .cluster-label span{font-weight:600;fill:#2D4E61;} .nodeLabel, .label text{font-weight:400;}"
 }}%%
 flowchart TB
-  subgraph platform["1 · Seatly PROD · daily, during service hours"]
+  subgraph platform["1 · Seatly PROD · weekdays · Dhaka"]
     direction LR
-    gen["data/generator CronJob<br/>synthetic customers<br/>known outcome mix<br/>records expected count + sum"]
+    gen["Daily synthetic generator<br/>not implemented"]
     api["Public booking API<br/>ingress HTTPS 443"]
     bdb[("bookings_db")]
-    exp["data/export CronJob<br/>export_ro login · rows up to now() − 5 min<br/>watermark: updated_at + booking_id<br/>writes extract to node-local path"]
-    up["Host systemd timer · export role<br/>no AWS credentials in pods<br/>S3 upload + Files API push<br/>watermark saved after verify"]
-    gen -->|"reserve + checkout<br/>like a customer"| api --> bdb -->|"rows changed<br/>since watermark"| exp --> up
+    exp["16:30 · scheduled-export CronJob<br/>changed rows to five-minute cutoff<br/>watermark · updated_at + id"]
+    spool[("Node spool<br/>CSV + manifest + journal")]
+    up["16:50 · host dispatch<br/>systemd timer · export role"]
+    gen -.->|"planned"| api
+    api --> bdb --> exp -->|"eligible rows"| spool --> up
   end
-  raw[("S3 trainee-30248-seatly-s3-data-raw<br/>orders/date=YYYY-MM-DD/<br/>immutable batch + manifest<br/>rows · sum · schema · sha256")]
-  subgraph dbx["2 · Databricks Free Edition · one scheduled job, after the upload window"]
+  raw[("Raw S3 bucket<br/>orders/date=YYYY-MM-DD/<br/>immutable batch + manifest")]
+  verified["Host verifies both copies<br/>and commits the watermark"]
+  subgraph dbx["2 · Databricks Free Edition · API-triggered job"]
     direction LR
-    vol[("UC Volume<br/>/Volumes/…/raw/orders")]
+    vol[("Private Unity Catalog Volume")]
+    job["Jobs API · run-now<br/>business date + batch ID"]
     brz["Bronze<br/>as-is + lineage"]
     slv["Silver<br/>typed · deduplicated<br/>PII masked<br/>MERGE on booking_id"]
     chk{{"5 quality checks<br/>non-empty · unique<br/>required · sensible<br/>totals match"}}
     gold["Gold<br/>daily sales by event"]
-    dash["AI/BI dashboard"]
+    dash["Daily sales dashboard"]
     mail["Failure email<br/>date · step · reason · run id<br/>last good report kept"]
+    job --> brz
     vol --> brz --> slv --> chk
     chk -->|pass| gold --> dash
     chk -->|fail| mail
   end
   up -->|"keep raw copy"| raw
   up -->|"Files API PUT · token from SSM"| vol
+  raw -->|"checksum"| verified
+  vol -->|"checksum"| verified
+  verified -->|"submit after upload"| job
 
   classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
   classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
@@ -68,9 +76,10 @@ flowchart TB
   classDef ext fill:#F3F4F6,stroke:#6B7280,color:#132F3B,stroke-width:2px;
   classDef note fill:#FFFBEA,stroke:#B9A46A,color:#4A3B12,stroke-width:1px,stroke-dasharray:4 3;
 
-  class gen,exp,api service;
-  class up ops;
-  class bdb,raw,vol,brz,slv store;
+  class gen note;
+  class exp,api,job service;
+  class up,verified ops;
+  class bdb,spool,raw,vol,brz,slv store;
   class chk gate;
   class mail alert;
   class gold,dash success;

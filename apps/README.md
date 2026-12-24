@@ -6,9 +6,9 @@
 
 **Talks to:** Public event and booking APIs through the ingress.
 
-**Tech:** Vue 3 and Vite (Vite version TBD).
+**Tech:** Vue 3.5.47 and Vite 8.4.1.
 
-**Status:** Not started — planned for Week 1 local booking demonstration.
+**Status:** The web application runs in DEV and PROD. The release smoke test covers checkout.
 
 **Requirements:** FR-WEB-01 through FR-WEB-08.
 

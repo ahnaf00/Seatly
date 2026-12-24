@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 0.10 (draft) · 24 December 2026** · Records build 70, the approved manual release of v1.0.14 at `419c200`, and the handover issues (#660631).
+
 **Version 0.9 (draft) · 23 December 2026** · Records the v1.0.13 release, the hosted alert and DEV powered off tests and the final tag move (#660630).
 
 **Version 0.8 (draft) · 23 December 2026** · Records the v1.0.12 release, the final tag move and the running check after it (#660630).
@@ -24,7 +26,7 @@ The final freeze is Thursday 24 December at 17:00 Dhaka. The checklist below cov
 
 ## Release identity
 
-PROD runs `v1.0.14` at `419c200`. Build 70 released it manually with owner approval on 23 December after the automatic window closed. Build 65 released `v1.0.13` at `5487adf` automatically on 23 December inside the release window. It added the `seatly-alloy` collector and left the five application images unchanged. Build 64 released `v1.0.12` at `90a7e84` automatically earlier on 23 December. Build 62 released `v1.0.11` at `10d0216` manually on 22 December after the automatic window closed. Build 60 released `v1.0.10` at `afbb103` automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
+PROD runs `v1.0.14` at `419c200`. Build 70 released it manually with owner approval on 23 December 2026 at 16:08 Dhaka (10:08 UTC), after the automatic window closed. Build 65 released `v1.0.13` at `5487adf` automatically on 23 December inside the release window. It added the `seatly-alloy` collector and left the five application images unchanged. Build 64 released `v1.0.12` at `90a7e84` automatically earlier on 23 December. Build 62 released `v1.0.11` at `10d0216` manually on 22 December after the automatic window closed. Build 60 released `v1.0.10` at `afbb103` automatically on 21 December. A commit on main with exactly one `v1.0.<n>` tag goes to PROD when it passes the DEV gates, Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. See `docs/04-technical-specification.md`, “Build, promote and observe” (#660612).
 
 The freeze tag `v1.0-final` starts no release because it does not match `v1.0.<n>`. If it points to a different commit from the one deployed to PROD, record both commits and attach a comparison showing no differences in `apps/`, `services/`, `data/`, `deploy/`, `infra/` and `ops/`. Alternatively, release the final commit first with a `v1.0.<n>` tag inside the release window.
 
@@ -46,14 +48,14 @@ Build 64 released `v1.0.12` on Wed 23 Dec 2026 within the 09:10-14:30 Dhaka wind
 | Jenkins build | 64 (SCM change). Standing approval applied. Jenkins promoted the release automatically after the DEV gates passed. |
 | PROD deploy time | 03:22:41 UTC (09:22 Dhaka) on 23 December 2026. See `ci-results/prod/smoke-20261223T032241Z.log` and `ci-results/prod/deploy-90a7e84.txt`. |
 | DEV and PROD digests | The five application digests were unchanged from `v1.0.11`. All five ECR digests matched DEV in the release record. See the table below. |
-| Final tag | `v1.0-final` moves from `10d0216` to the `v1.0.12` commit after a successful release, so the final tag and PROD match. Its 22 December position is kept in this record. It moved to `90a7e84` on 23 December 2026 after the successful release. `v1.0-final` and `v1.0.12` both point to it on GitHub. |
+| Final tag | `v1.0-final` pointed to `90a7e84` after build 64 on 23 December 2026. |
 | First automatic export run (Wed 23 Dec, 16:30/16:50 Dhaka) | Job `scheduled-export-29967030` completed 1/1 in 7s. 6 rows, 6 confirmed. `seatly-export.service` succeeded at 16:50:08 Dhaka (exit 0). Journal state `run_started`. `seatly_w1_smoke` succeeded in 59s. Databricks shows the API-submitted run as manual. |
 
-Freeze demonstration agreement: To record at the final freeze. Identify the approved digest and the recorded change to show.
+Freeze demonstration agreement: To record at the final freeze. Agree with the lead which checks to show live and which to replay, including the approved digest and recorded change. Keep the release key inactive.
 
 ### v1.0.13 release (PROD monitoring in Grafana Cloud)
 
-This release adds the `seatly-alloy` collector and leaves the five application images unchanged.
+This release added the `seatly-alloy` collector and left the five application images unchanged.
 
 | Field | Value |
 | --- | --- |
@@ -66,7 +68,7 @@ This release adds the `seatly-alloy` collector and leaves the five application i
 | First data in Grafana Cloud | Data arrived after the 05:21 UTC rollout. Explore on the hosted data source showed `up{env="prod"}` with 13 series, all 1, `probe_success{job="blackbox-prod-internal"}` with 2 series at 1, 21 service and route series of `http_requests_total{env="prod"}` and 3 Traefik services. The cloud dashboard shows the PROD panels. |
 | Hosted alert test (firing and resolved email) | Passed on 23 December 2026. `seatly-alloy` was scaled to 0 at 07:42:34 UTC. At about 07:51 UTC (13:51 Dhaka) three firing emails arrived: `SeatlyProdTelemetryDown` and `SeatlyUnavailable` for `events` and `home`. Alloy was scaled back to 1 and rolled out at 07:52:57 UTC. Three resolved emails arrived at about 07:56 UTC (13:56 Dhaka); `SeatlyProdTelemetryDown` resolved with all 11 targets back. |
 | DEV powered off test | Passed on 23 December 2026. The DEV VM was halted at about 08:00 UTC (14:00 Dhaka); the DEV data source then failed as unreachable. The hosted data source kept `up{env="prod"}` at 13 series, all 1, with no gap after 08:00 UTC. The only gap, 07:47 to 07:54 UTC, came from the alert test. |
-| Final tag | `v1.0-final` moved from `90a7e84` to `5487adf` on 23 December 2026 after the successful release. `main`, `v1.0.13` and `v1.0-final` all point to it on GitHub. |
+| Final tag | `v1.0-final` pointed to `5487adf` after build 65 on 23 December 2026. |
 
 ### v1.0.14 release (PROD application logs in Grafana Cloud)
 
@@ -83,10 +85,18 @@ This release adds filtered PROD application logs to Grafana Cloud and leaves the
 | Application digests | All five application digests were unchanged from `v1.0.13`. The release record reads “PROD release 419c200 written with five ECR digests matching DEV.” |
 | First log delivery | Grafana Cloud rejected the first token with HTTP 401. `loki.write` logged `final error sending batch` and `loki_write_sent_entries_total` stayed at 0. Metrics were unaffected. The username, URL and token format were correct, but the token lacked write access to the logs. A new access policy token limited to `logs:write` for the stack replaced it in the Secret. An empty push returned 204. Logs arrived after Alloy restarted and read the updated Secret. |
 | Log check | On 23 December, the check in Explore covered the last hour on the hosted logs data source. It showed 42 lines for `seatly-web`, 19 for `event-service`, 5 for `booking-service`, 2 for `ticket-worker` and 1 for `booking-relay`. On the node, all 355 `payment-service` lines in the last two hours were requests to `health`, `ready` or `metrics`. The filter drops these by design. These were also the most common routes for `event-service`, `booking-service` and `booking-relay`. Other routes such as `api/events` reached Grafana Cloud. Searches for email addresses and IPv4 addresses over the last hour returned no lines. |
-| Cloud dashboard | The “PROD logs” row uses the new `PROD logs data source` variable for log volume, separate counts of warnings and errors (0 when there are none), and logs per service with a log level filter. The “PROD deployments” and “PROD at a glance” rows now follow the “PROD logs” row. The saved defaults are PROD metrics, DEV through the private data source connection and PROD logs. The DEV column was empty because the `pdc-agent` container stopped when the DEV VM restarted. The agent was started again with its Docker restart policy set to `unless-stopped` so it returns after a VM restart. A separate “Seatly uptime” dashboard (`ops/monitoring/cloud/seatly-uptime-cloud.json`) shows DEV and PROD status, availability while running, time running, an up/down timeline and a stop and start history, with scheduled stops marked STOPPED. |
+| Cloud dashboard | The “PROD logs” row uses the new `PROD logs data source` variable for log volume, separate counts of warnings and errors (0 when there are none), and logs per service with a log level filter. The “PROD deployments” and “PROD at a glance” rows now follow the “PROD logs” row. The saved defaults are PROD metrics, DEV through the private data source connection and PROD logs. The DEV column was empty because the `pdc-agent` container stopped when the DEV VM restarted. The agent was started again with its Docker restart policy set to `unless-stopped` so it returns after a VM restart. A separate “Seatly uptime” dashboard (`ops/monitoring/cloud/seatly-uptime-cloud.json`) shows DEV and PROD status, availability while running, time running, an up/down timeline and a stop and start history, with gaps marked STOPPED. A gap alone does not prove a scheduled stop. |
 | Final tag | `v1.0-final` moved from `5487adf` to `419c200` on 23 December 2026 after the successful release. `v1.0.14` and `v1.0-final` both point to it on GitHub. |
 
+### After build 70 (23 December 2026)
+
+PR #60 (`897740d`, merged as `48864fc`) updated documentation, changed the Grafana Cloud service health dashboard and added the uptime dashboard. It made no application release.
+
+[Jenkins build 71](http://192.168.56.10:8081/job/seatly-dev/71/) failed during DEV deployment of the merge. The old `booking-relay` pod stayed in `Terminating` and blocked its replacement under `Recreate`. After the stuck pod was removed, manual [build 72](http://192.168.56.10:8081/job/seatly-dev/72/) passed in DEV with `PROD_MODE=off`. Neither build changed PROD.
+
 ## Versions and digests in PROD
+
+DEV and PROD shared eight image digests. The booking service and relay use the same image. Alloy runs only in PROD. The scheduled export image is listed separately below.
 
 | Component | Image | Digest in PROD | Same digest in DEV |
 | --- | --- | --- | --- |
@@ -100,11 +110,12 @@ This release adds filtered PROD application logs to Grafana Cloud and leaves the
 | Web metrics exporter | `nginx-prometheus-exporter` | sha256:915e36a769486e8c6f8f75934473e1683407d565ca65498b834b91c3f6147c29 | Yes |
 | PROD collector | grafana/alloy v1.23.0 | sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74 | Not used in DEV |
 
-All eight digests were first measured for v1.0.10 (build 60). PostgreSQL, Redis and exporter digests were also recorded in PROD on 21 December 2026 before the node replacement (`evidence/660626/660626-prod-before-1.txt`, lines 28-31). On 22 December 2026, all eight matched in DEV at 09:01 UTC and in PROD at 09:09 UTC before the v1.0.11 release and 09:26 UTC after it. See `evidence/660630/660630-dev-check.txt` and `evidence/660630/660630-prod-check.txt`. v1.0.12 (build 64, 23 December 2026) kept the same five application digests, and the release record matched all five with DEV. v1.0.14 (build 70) kept the same five application digests, and its release record matched all five with DEV.
+**Scheduled export image.** The owner installed `opt2-a14379b0f821` (`sha256:aa72bc4eb1a261765c7f86787140cc586ced15e5d30ce8b78d83d4449e8de136`) on 22 December outside Jenkins. This is separate from the web metrics exporter. See the [PROD export record](option2-auto-export.md#prod-result-22-dec-2026).
 
-Use the release build’s archived `deploy/kubernetes/overlays/prod/release/kustomization.yaml` for the image pins. Check them against the running image IDs. The deploy report covers the application pods and the web exporter. Read the PostgreSQL and Redis image IDs from their running pods.
+- On 22 December all eight shared digests matched. The last saved reads of PostgreSQL, Redis and the web metrics exporter were on 23 December after [build 64](http://192.168.56.10:8081/job/seatly-dev/64/). All eight matched again at `90a7e84`, with nine containers in each environment. See `evidence/660630/660630-prod-check.txt` (03:48:31 UTC) and `evidence/660630/660630-dev-check.txt` (03:48:43 UTC).
+- On 23 December [build 65](http://192.168.56.10:8081/job/seatly-dev/65/) and [build 70](http://192.168.56.10:8081/job/seatly-dev/70/) matched the five application digests against DEV. Each deployment also checked the running Alloy image against its PROD pin.
 
-Compare the five built images with the archived DEV `deploy/kubernetes/overlays/dev/release/digest-record.json` and `ci-results/prod/promotion-*.json`. For the three third-party images, compare with the DEV release component and running containers. Enter the verified DEV digest beside its PROD counterpart.
+For the freeze, read both environments independently. Compare running image IDs with the archived release manifests, DEV digest record and PROD promotion record. Check the scheduled export pin against the CronJob separately.
 
 ## Service level
 
@@ -116,7 +127,7 @@ PROD runs 09:00–18:00 Dhaka on weekdays, except 16 and 25 December. Backup run
 | Scheduled home and events probes | 2,100 |
 | Collected and successful | 1,628 |
 | Missing | 472, all counted as failures |
-| Availability | **77.52%** (1,628 / 2,100). The **99.00% objective is not proven**. |
+| Availability | **77.52%** (1,628 / 2,100). The external probes fell short of the **99.00% objective**. The dashboard measures availability while running and excludes missing samples. |
 
 See `docs/06-runbook.md`, “Service level”, for the probe definition and `docs/08-cost-report.md`, “Monthly projection worksheet”, for the PROD schedule.
 
@@ -130,7 +141,7 @@ The full rebuild target is at most 60 minutes from service loss to a fresh booki
 | Pod kill | 21 December | About 6 s | 0 | #660625. No confirmed record missing, extra or changed. |
 | Database restart | 21 December | About 13 s | 0 | #660625. No confirmed record missing, extra or changed. |
 | Node reboot | 21 December | About 89 s (upper bound) | 0 | #660625. No confirmed record missing, extra or changed. The automatic certificate check after boot is unverified (NFR-AVL-03). |
-| Full PROD rebuild | 22 December | 24 min 46 s to a fresh booking with a ticket (browse 14 min 0 s) | 0 | #660626. Within the 60-minute target. 25 confirmed bookings, payments and tickets matched before and after. PROD runs v1.0.10 on the new node. The DEV rehearsal on 21 December matched records after 55 s. |
+| Full PROD rebuild | 22 December | 24 min 46 s to a fresh booking with a ticket (browse 14 min 0 s) | 0 | #660626. Within the 60-minute target. 25 confirmed bookings, payments and tickets matched before and after. PROD ran v1.0.10 immediately after the rebuild. The DEV rehearsal on 21 December matched records after 55 s. |
 
 See `ops/recovery/README.md`, “Result on 21 December 2026”, and `docs/07-recovery.md`, “Evidence and results” and “Rebuild evidence and results”.
 
@@ -150,15 +161,27 @@ The 21 December check includes partial billing for 20 December. Second Week 4 ch
 - The public certificate is self-signed (PLT-MH7-05). The smoke probe skips trust verification. Automatic certificate verification after reboot remains unverified (NFR-AVL-03).
 - The 21 December secret scan found 0 secrets in the source and five released images. The pipeline has no secret scan (PLT-MH7-06). Deployed digests are rescanned only on a later build.
 - The private Volume grants were not rechecked. The backup bucket has no expiry rule.
-- The daily export schedule was activated on PROD on 22 December and released in `v1.0.12`. The first automatic run on 23 December succeeded. Scheduled synthetic activity is also open. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
-- The CI access key is long-lived. Its allowed SSM document can run commands as root on the PROD node.
+- The daily export schedule was activated on PROD on 22 December and released in `v1.0.12`. The first automatic run on 23 December succeeded. Report runs from 9, 18 and 21 December are retained. On 21 December the failed check triggered both emails. The same-day rerun, backfill and same-workspace rebuild passed (#660623).
 - Running pods keep their old credentials after rotation until restarted. The node CLI version is unpinned and bootstrap user data is close to the 16 KB limit.
 - The internal probe checks PROD through the Traefik Service. It cannot verify public DNS or routing and never counts towards the official SLI. The outside probe stops while the DEV VM is off.
-- Trivy 0.77.0 exited 1 on the pinned Alloy image with 3 HIGH and 0 CRITICAL. CVE-2026-150246 affects `login` and `passwd` (1:4.13+dfsg1-4ubuntu3.2, fixed in 1:4.13+dfsg1-4ubuntu3.4). CVE-2026-97044 affects `golang.org/x/net` (v0.63.0, fixed in 0.64.0). The exception in `infra/vagrant/jenkins/triage.json` (ADR 0004) is due 2027-01-31. The write token expires the same day. Jenkins scans only the five application images.
-- The owner creates the Secret and read access by hand and must recreate them after a rebuild. Adding them to Terraform and the secrets sync is a follow-up after the freeze.
+- Trivy 0.77.0 exited 1 on the pinned Alloy image with 3 HIGH and 0 CRITICAL. CVE-2026-150246 affects `login` and `passwd` (1:4.13+dfsg1-4ubuntu3.2, fixed in 1:4.13+dfsg1-4ubuntu3.4). CVE-2026-97044 affects `golang.org/x/net` (v0.63.0, fixed in 0.64.0). The exception in `infra/vagrant/jenkins/triage.json` (ADR 0004) is due 2027-01-31. The owner revokes both Grafana Cloud write tokens on 24 December 2026. Jenkins scans only the five application images.
+- After a rebuild the owner must restore the six collector keys and verify the read permissions in the monitoring overlay. Adding them to Terraform and the secrets sync is a follow-up after the freeze.
 - The PROD monitoring overlay now includes `alloy-reader.yaml`. This adds about 0.3 KB after compression to the node user data that Terraform writes. Check the rendered size at the next reviewed Terraform plan.
 - Alloy reads application logs from pods. CloudWatch remains the 7-day store of record. Grafana Cloud keeps a filtered copy for 14 days. The owner accepted this retention and the masking rules on 23 December 2026 (ADR 0005).
 - Log masking can replace `::` with `[ip]` in messages such as `Foo::bar`. This is cosmetic and exposes no data.
+
+### Follow-up
+
+The project owner is Ahnaf Anan. The 28 December review dates are proposed. The 24 December actions are due at the freeze.
+
+| Known issue | Action | Owner | Target date |
+| --- | --- | --- | --- |
+| The data guideline calls for daily synthetic activity. [data/generator](../data/generator/) contains only a README. | Plan a daily generator with independent expected totals. | Project owner | 28 Dec 2026 |
+| The [export role](../infra/terraform/prod/iam.tf) can list and read `orders/` in the raw bucket. The guideline allows only raw writes and reading the Databricks token. | Separate verification from the writer and test the narrower permissions. | Project owner | 28 Dec 2026 |
+| The CI user can run arbitrary root commands on the node through SSM Run Command (`AWS-RunShellScript`). The operator uses Session Manager separately. | Set the Jenkins release key to `Inactive` on 24 December. Restrict the command before reuse. | Project owner | 24 Dec 2026 |
+| The owner installed the PROD exporter by hand. The [tracked overlay](../deploy/kubernetes/overlays/prod-export/kustomization.yaml) stays suspended. Code alone cannot reproduce activation. | Record the image pin, source revision, host setup and activation steps for a rebuild test. | Project owner | 28 Dec 2026 |
+| No alert covers a missed daily export or upload. Job emails start only after submission. | Plan a deadline check and test failure emails before job submission. | Project owner | 28 Dec 2026 |
+| The [service health](../ops/monitoring/cloud/seatly-service-health-cloud.json) and [uptime](../ops/monitoring/cloud/seatly-uptime-cloud.json) dashboard pair comes from `897740d`, after the tagged tree. | Include that revision alongside `419c200` in the handover. | Project owner | 24 Dec 2026 |
 
 See `docs/04-technical-specification.md`, “Deviations and known gaps” and “Hardening roadmap”, and `docs/08-cost-report.md`, “Security checks” and “Reviewed risk list”. For the reboot and report evidence, see `docs/07-recovery.md`, “Evidence and results”, and `docs/06-runbook.md`, “Reporting re-run, backfill and rebuild”.
 
@@ -186,14 +209,14 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 | Versions and dates | Check the opening version and date line in each document and decision record. | To record at the final freeze |
 | Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
 | Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
-| DEV and PROD revisions | Verify both environments. Record both running revisions and compare the documents with what runs. | Done 22 December: DEV and PROD at `10d0216`; rechecked 23 December after v1.0.12: DEV and PROD at `90a7e84` |
-| Running digests | Match each running image ID to its release record and enter the DEV and PROD digests above. | Done 22 December: all eight match; rechecked 23 December after v1.0.12: all eight unchanged; rechecked 23 December after v1.0.13: build 65 matched the five application digests and the pinned Alloy digest. On 23 December, build 70 matched all five application digests with DEV and kept the same pinned Alloy digest |
-| Final tag | Place `v1.0-final` on the verified commit. Record its commit, the PROD deployment tag, commit and deploy time. Apply the folder comparison under Release identity if the commits differ. | Done 22 December: `v1.0-final` and `v1.0.11` on `10d0216`, build 62; rechecked 23 December: `v1.0-final` and `v1.0.12` on `90a7e84`, build 64; rechecked 23 December: `v1.0-final` and `v1.0.13` on `5487adf`, build 65. After build 70 on 23 December, `v1.0-final` and `v1.0.14` both point to `419c200` |
+| DEV and PROD revisions | Read both running revisions independently after builds 71 and 72. Keep the dated checks above as history. | To record at the final freeze |
+| Running digests | Verify the eight shared digests, PROD-only Alloy and the separate scheduled export pin. | To record at the final freeze |
+| Final tag | Verify `v1.0-final` and `v1.0.14` at `419c200` against build 70. Record the dashboard revision separately. | To record at the final freeze |
 | Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
 | Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
 | Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |
-| CI access key | Deactivate the key after the final release check and verify its inactive status. | To record at the final freeze |
-| Grafana Cloud write tokens | At handover, revoke the PROD metrics write token and the PROD logs write token (`logs:write` access policy). | To record at handover |
+| CI access key | On 24 December set the Jenkins release access key to `Inactive` after the final release check. Verify its status. | To record at the final freeze |
+| Grafana Cloud write tokens | On 24 December revoke both PROD write tokens (metrics and logs). Verify revocation and use local Grafana and Alertmanager. The DEV PDC credential is separate. | To record at the final freeze |
 | Redmine submission | Link documents 01–09 on the evidence page. Submit the declaration and at most eight slides on Redmine before 17:00 Dhaka on 24 December. Check the links and submission time. | To record at the final freeze |
 | No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. The [Option 2 record](option2-auto-export.md) lists the 22 Dec manual changes. Show the frozen digest and recorded change at the presentation. | To record at the final freeze |
 | Holiday shutdown | Verify shutdown before 25 December and record stop evidence on Redmine. | To record at the final freeze |

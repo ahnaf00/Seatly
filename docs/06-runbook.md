@@ -1,5 +1,7 @@
 # Seatly operations runbook
 
+**Version 0.7 · 24 December 2026** · Adds the hosted alert procedure, collector access checks and the freeze cut-off (#660631).
+
 **Version 0.6 · 22 December 2026** · Clarifies the presentation date for startup and cleanup (#660630).
 
 **Version 0.5 · 22 December 2026** · Recorded the full PROD rebuild result (#660629).
@@ -65,23 +67,9 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
 ## PROD collector (Grafana Cloud)
 
-1. **Set up on the node.** The owner does this once and again after every node rebuild, before the next release. Create the ServiceAccount and three metrics RoleBindings from `ops/monitoring/kubernetes/overlays/prod/alloy-reader.yaml`.
+1. **Set up on the node.** Before release or after a rebuild, check the ServiceAccount, three metrics bindings and separate log Role and RoleBinding against `ops/monitoring/kubernetes/overlays/prod/alloy-reader.yaml`. The PROD monitoring overlay includes them. Reconcile missing or changed objects by applying the reviewed manifest.
 
-   ```sh
-   sudo k3s kubectl create serviceaccount seatly-alloy -n seatly-prod
-   sudo k3s kubectl create rolebinding seatly-alloy-reader --role=prometheus-reader --serviceaccount=seatly-prod:seatly-alloy -n seatly-prod
-   sudo k3s kubectl create rolebinding seatly-alloy-reader --role=prometheus-reader --serviceaccount=seatly-prod:seatly-alloy -n monitoring
-   sudo k3s kubectl create rolebinding seatly-alloy-reader-traefik --role=prometheus-reader-traefik --serviceaccount=seatly-prod:seatly-alloy -n kube-system
-   ```
-
-   Create Secret `seatly-grafana-cloud` in `seatly-prod`. Enter `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN` at hidden prompts and pass the values to kubectl through standard input. Keep the token out of the command line, shell history and chat. Terraform and the secrets sync do not restore this Secret. Without it the Alloy pod cannot start and the release fails while waiting for rollout.
-
-   Before the first release with logs, create the log Role and RoleBinding on the node.
-
-   ```sh
-   sudo k3s kubectl create role seatly-alloy-logs --verb=get,list,watch --resource=pods,pods/log -n seatly-prod
-   sudo k3s kubectl create rolebinding seatly-alloy-logs --role=seatly-alloy-logs --serviceaccount=seatly-prod:seatly-alloy -n seatly-prod
-   ```
+   Check for Secret `seatly-grafana-cloud` in `seatly-prod`. Create it if missing. Enter `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN` at hidden prompts and pass the values to kubectl through standard input. Keep the token out of the command line, shell history and chat. Terraform and the secrets sync do not restore this Secret. Without it the Alloy pod cannot start and the release fails while waiting for rollout.
 
    Add `GRAFANA_CLOUD_LOKI_URL`, `GRAFANA_CLOUD_LOKI_USERNAME` and `GRAFANA_CLOUD_LOKI_WRITE_TOKEN` to the same Secret before release. Use the complete push endpoint. Enter the values at hidden prompts and pass them to kubectl through standard input. Keep the metrics keys. Alloy cannot start without all six keys.
 
@@ -89,7 +77,7 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
 2. **Check after release.** Run `sudo k3s kubectl -n seatly-prod get deployment seatly-alloy`. Expect `1/1` ready. In Grafana Cloud Explore, `up{env="prod"}` returns the `prod-kubernetes` and `prod-traefik` targets. `probe_success{job="blackbox-prod-internal"}` returns two series.
 
-   Select the Loki data source in Explore. Check that `{env="prod"}` returns lines from all six services. Check that no line contains an email address, IP address or token.
+   Use an approved booking journey to produce non-health traffic. Select Loki in Explore. Check `{env="prod"}` for each of the six services that emitted eligible JSON in the selected window. Health, readiness and metrics requests are filtered out. Check that no line contains an email address, IP address or token.
 
 3. **Stop without a release.** Run these commands on the node.
 
@@ -100,15 +88,15 @@ Sources: `infra/terraform/prod/schedule.tf`, `holidays` and `aws_cloudwatch_even
 
    The next release restores one replica. An older rollback slot without Alloy leaves it running. Scale it to zero if needed.
 
-4. **Rotate or remove the metrics-write token before 31 January 2027.** At the same time, renew or remove the Trivy exception in `infra/vagrant/jenkins/triage.json`. Otherwise every Jenkins build fails after that date.
+4. **On 24 December 2026**, revoke both PROD write tokens (metrics and logs) in Grafana Cloud. Verify both revocations in the access policies and check that fresh PROD samples and logs stop. Use local Grafana, the monitoring tunnel and Alertmanager for live checks. Keep the Alloy scan review separate. Its exceptions are due on 31 January 2027.
 
-**DEV data source.** If the DEV column is empty and you see `socks connect` errors, check `pdc-agent` with `sudo docker ps -a` in the DEV VM. If it stopped, run `sudo docker start pdc-agent` and check that its restart policy is `unless-stopped`.
+**DEV data source.** The private data source connection (PDC) has its own credential. On a fresh VM, provision the agent from the stack's PDC setup with that credential kept private. Check the connection status and query DEV Prometheus through the hosted data source. If the DEV column is empty and you see `socks connect` errors, check `pdc-agent` with `sudo docker ps -a` in the DEV VM. If it stopped, run `sudo docker start pdc-agent` and check that its restart policy is `unless-stopped`.
 
 ## Deploy a release
 
 1. **Automatic release (#660612).** Put exactly one matching `v1.0.<n>` tag on the main merge commit. Use the next free number. For a local merge, push both refs with `git push --atomic origin main <tag>`. A tag push alone starts no build. Follow the `seatly-dev` build with `PROD_MODE=off`. Tests, Trivy, DEV rollout, synthetic checkout and digest checks must pass. Passing the DEV gates is the client's standing approval. The decision runs Monday to Friday from 09:10 up to but excluding 14:30 Dhaka. No matching tag ends at DEV. Multiple matches fail the decision.
 2. **Manual release.** For a late tag or missed window, open **seatly-dev → Build with Parameters** in working hours. Select `PROD_MODE=dry-run` to rehearse, or `deploy` to release. Set `PROD_RELEASE_TAG` to the numeric release tag on the build commit (optional for dry-run). Check the release record and type its revision within 30 minutes. A dry run copies real images, checks the overlay on PROD and makes one booking on the live release.
-3. **Verify.** Jenkins checks the copied digests and runs `bash deploy/kubernetes/scripts/prod-deploy-ssm.sh`. For a deploy, open the build's `ci-results/prod/deploy-<revision>.txt`. Match the running image IDs across six application Deployments to the five promoted digests. Require Ready workloads and a successful booking. PROD reached `v1.0.10` (`afbb103`) automatically on 21 December.
+3. **Verify.** Jenkins checks the copied digests and runs `bash deploy/kubernetes/scripts/prod-deploy-ssm.sh`. For a deploy, open the build's `ci-results/prod/deploy-<revision>.txt`. Match the running image IDs across six application Deployments to the five promoted digests. Require Ready workloads and a successful booking. For the approved manual release on 23 December see [build 70](09-release-declaration.md#v1014-release-prod-application-logs-in-grafana-cloud).
 4. **On failure.** Open the first failed stage. Correct a failed gate or tag mismatch before another build. For an apply or smoke failure, check rollback below before any retry. The planned freeze is Thursday 24 December at 17:00 Dhaka. The final tag `v1.0-final` does not match the numeric rule and starts no release.
 
 Sources: `deploy/kubernetes/overlays/prod/README.md`, “Automatic release after DEV” and “Manual Jenkins fallback”, `Jenkinsfile`, “PROD release decision” through “PROD deploy over SSM”, and `docs/04-technical-specification.md`, “Build, promote and observe”.
@@ -148,7 +136,7 @@ Sources: `ops/recovery/README.md`, “Daily backup” and “Result on 21 Decemb
 1. Rotate the Jenkins CI key every 90 days. Create a second key in IAM and update the Jenkins username/password credential `seatly-aws-ci`. Enter both parts directly in Jenkins.
 2. Run the manual release `dry-run` above. Check promotion, SSM and the live smoke booking. On success deactivate and delete the old key. Deactivate the active key when no release is planned.
 3. If verification fails, keep the old key available and correct the Jenkins credential before retrying. For a suspected exposure, deactivate the affected key and escalate immediately. Its SSM access runs as root.
-4. For PROD application secret rotation, update the private inputs and increment `secrets_version`. This writes all eleven supplied values. Review the plan before apply. Follow “Verify the state and exporter” for the write-only state check. The node syncs application secrets at boot. Coordinate the consumer restart and check readiness and checkout. Stop if the check fails.
+4. For PROD application secret rotation, update the private inputs and increment `secrets_version`. Terraform writes 12 SecureStrings (11 application values and one Databricks token). Review the plan before apply. Follow “Verify the state and exporter” for the write-only state check. The node syncs only the 11 application values at boot. The host exporter reads the token separately. Coordinate the consumer restart and check readiness and checkout. Stop if the check fails.
 
 Sources: `docs/adr/0002-jenkins-ci-user.md`, “Consequences”, `infra/terraform/prod/README.md`, “Jenkins CI user (#660605)” and “Inputs and review”, and `docs/04-technical-specification.md`, “Deviations and known gaps”.
 
@@ -218,7 +206,7 @@ Record one when the report lists a gap, or when the DEV VM, the workstation or i
 | --- | --- | --- |
 | Tunnel (`prod-tunnel.sh` closed or broken) | After 3 minutes `SeatlyProdTunnelDown` fires and is emailed during the PROD alert hours. It holds back the single PROD `SeatlyTargetDown` and `SeatlyUnavailable` alerts. PROD Kubernetes metrics stop. Blackbox probes continue. | Check the tunnel window in Git Bash. Restart it with `bash ops/monitoring/prod-tunnel.sh`. If it is running, check that the PROD node is up and that the scrape token was copied again after a rebuild. The resolved email confirms recovery. |
 | Collector (DEV VM or a monitoring container down) | No probes, no scrapes and no Alertmanager email. Only the CloudWatch alarms still send email. | Start the VM with `vagrant up` in `infra/vagrant`. The containers restart by themselves. Record the gap as an instrumentation incident. |
-| Grafana Cloud collector (seatly-alloy stopped, Secret missing or token expired) | No PROD data reaches Grafana Cloud; after 3 minutes SeatlyProdTelemetryDown fires there. The DEV stack, tunnel and outside probe are not affected. | Check the Deployment and its logs on the node, recreate the Secret if missing, then check Explore as in “PROD collector (Grafana Cloud)”. |
+| Grafana Cloud collector (seatly-alloy stopped, Secret missing or token expired) | No PROD data reaches Grafana Cloud; after 3 minutes SeatlyProdTelemetryDown fires there. The DEV stack, tunnel and outside probe are not affected. | Follow `SeatlyProdTelemetryDown` below. After the planned cut-off use the local monitoring path. |
 
 To test the tunnel alert (NFR-OBS-02), during the PROD alert hours: close `prod-tunnel.sh` with Ctrl+C and note the time. Wait for the `SeatlyProdTunnelDown` firing email. Start the tunnel again and note the time. Wait for the resolved email. Check in Prometheus that `blackbox-prod` probes continued during the test.
 
@@ -236,12 +224,13 @@ On 17–18 December, 09:10–17:55 Dhaka, all 1,628 collected PROD probes succee
 
 ## Action for each alert
 
-Use the environment, service and instance labels from the alert. Run PromQL in DEV Prometheus. For host commands use the affected guest, or Session Manager for PROD. For the EC2 waiter, set `$instance` as in “Start and stop PROD”.
+Use the environment, service and instance labels from the alert. Run PromQL in DEV Prometheus unless the rule is hosted. For host commands use the affected guest, or Session Manager for PROD. For the EC2 waiter, set `$instance` as in “Start and stop PROD”.
 
 | Alert | What it means | First check | Fix | Escalate when |
 | --- | --- | --- | --- | --- |
 | SeatlyUnavailable | Home or events failed for 3 min. | Run `probe_success == 0` in Prometheus. Open the failed entry. | Restore the affected ingress or workload. For a bad release follow rollback. Check both entries. | The entry stays down or checkout fails. |
 | SeatlyTargetDown | One scrape target has been down for 3 min. | Run `up{job!~"blackbox-.*"} == 0`. Read the error in Targets. | Restore the named exporter or repair scrape access. For all PROD targets down, check the tunnel first. | The target stays down after access and workload health are restored. |
+| SeatlyProdTelemetryDown (hosted) | No healthy PROD scrape targets for 3 min. Check the external probes separately for service failure. | Check node health, Alloy readiness (1/1), outbound HTTPS, the metrics write scope and remote write errors in Alloy logs. | Before the cut-off, correct the connection or credentials and restart Alloy after a credential change. In hosted Explore confirm all expected `prod-kubernetes` and `prod-traefik` targets are up and check for the resolved email. | Escalate persistent loss or a missing resolution to the engineering lead. After planned revocation use local monitoring. |
 | SeatlyProdTunnelDown | No PROD scrape target answers for 3 min. | Run PromQL `up{env="prod", job=~"prod-kubernetes\|prod-traefik"}`. Check for all zeros or no series. | Follow “Start and check the monitoring tunnel”. Allow 2 min for the alert to clear after recovery. | The node is healthy but targets stay down after reconnect and credential checks. |
 | SeatlyPodCrashLoop | CrashLoopBackOff in the last 5 min or more than 3 restarts in 15 min. | Run `max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m])` in Prometheus. Check the named pod's restarts and previous container log. | Correct the startup error or roll back the release that introduced it. | Restarts continue or the service has no Ready pod. |
 | SeatlyHighMemory (node-memory) | Node memory available below 10% for 5 min. | Run `free -m` on the node. Check available memory and recent load. | Pause optional load and check that available memory recovers. | Pressure persists or workloads lose readiness. |
@@ -276,16 +265,16 @@ Runs for 9, 18 and 21 December are retained. On 21 December the failed check and
 Presentation day (28 or 29 December, as assigned after Checkpoint 4) · #660632. Use the declaration from the Thursday 24 December, 17:00 Dhaka freeze. Frozen revision and digests: To record at the freeze.
 
 - [ ] Start DEV first. Check the node, Jenkins and monitoring. Confirm the scheduled PROD start, or use the manual start procedure. Wait for EC2 status checks and K3s Ready, then start the monitoring tunnel.
-- [ ] Open **Seatly service health** in Grafana. Check PROD targets, Ready workloads and healthy home and events probes. Review active alerts before proceeding.
-- [ ] In the authorised PROD shell define the namespace helper from [docs/07-recovery.md, “Drill conditions and criteria”](07-recovery.md#drill-conditions-and-criteria). Run `k get pods -o json`. Compare each running container's `imageID` digest with its frozen entry in [docs/09-release-declaration.md, “Versions and digests in PROD”](09-release-declaration.md#versions-and-digests-in-prod). Include the booking relay, which uses the booking image. Stop on a missing entry or mismatch.
+- [ ] Open **Seatly service health** in local Grafana. Check PROD targets, Ready workloads and healthy home and events probes. Review active alerts before proceeding.
+- [ ] In the authorised PROD shell define the namespace helper from [docs/07-recovery.md, “Drill conditions and criteria”](07-recovery.md#drill-conditions-and-criteria). Run `k get pods -o json`. Compare each running container's `imageID` digest with its frozen entry in [docs/09-release-declaration.md, “Versions and digests in PROD”](09-release-declaration.md#versions-and-digests-in-prod). Include the booking relay, which uses the booking image, and Alloy. Check the scheduled export image in the CronJob separately. Stop on a missing entry or mismatch.
 - [ ] Make one synthetic booking in PROD. Select an event, hold a seat, pay and confirm. Open the issued ticket and match it to the booking. Record the result on #660632. If checkout fails, save the failing step and resolve it before the demonstration.
 
 ## Clean-up after the demonstration
 
 Presentation day (28 or 29 December, as assigned after Checkpoint 4) · #660634. **Teardown requires the owner's explicit approval at that time.** Stop before removing anything if approval or retention scope is unclear.
 
-- [ ] Record approval and scope on #660634. End bookings, drain writes and stop the generator. Finish the export and backup. Verify the last set and preserve required data, release records and demonstration evidence outside the resources being removed.
-- [ ] End release and reporting activity. Disable power schedules through the reviewed configuration. Close the tunnel and stop DEV after evidence collection. Deactivate the CI and alert publisher keys when their duties end.
+- [ ] Record approval and scope on #660634. End bookings and drain writes. Finish the export and backup. Verify the last set and preserve required data, release records and demonstration evidence outside the resources being removed.
+- [ ] End release and reporting activity. Disable power schedules through the reviewed configuration. Close the tunnel and stop DEV after evidence collection. Verify that the Jenkins release access key remains `Inactive` after the 24 December cut-off. Deactivate the alert publisher key when its duties end.
 - [ ] Review removal of bucket deletion protection. Empty approved application image stores and all approved raw and backup object versions and delete markers. Destroy the PROD Terraform root first. Keep the remote state backend until the PROD operation finishes.
 - [ ] Migrate the bootstrap state to protected local storage and verify it. Only then empty state bucket versions and delete markers. Destroy the bootstrap root last.
 - [ ] Check for leftover compute, volumes, snapshots, bucket versions and delete markers, images, logs, alarms, schedules and parameters. Attach the dated inventory to #660634. Record each retained item and its reason. Investigate unexpected leftovers before closure.
