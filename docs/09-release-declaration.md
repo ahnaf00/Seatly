@@ -1,5 +1,7 @@
 # Seatly release declaration
 
+**Version 1.0 · 24 December 2026** · Final freeze declaration. Records the sign-off, the freeze checks and the second Week 4 cost check (#660630, #660631).
+
 **Version 0.10 (draft) · 24 December 2026** · Records build 70, the approved manual release of v1.0.14 at `419c200`, and the handover issues (#660631).
 
 **Version 0.9 (draft) · 23 December 2026** · Records the v1.0.13 release, the hosted alert and DEV powered off tests and the final tag move (#660630).
@@ -51,7 +53,7 @@ Build 64 released `v1.0.12` on Wed 23 Dec 2026 within the 09:10-14:30 Dhaka wind
 | Final tag | `v1.0-final` pointed to `90a7e84` after build 64 on 23 December 2026. |
 | First automatic export run (Wed 23 Dec, 16:30/16:50 Dhaka) | Job `scheduled-export-29967030` completed 1/1 in 7s. 6 rows, 6 confirmed. `seatly-export.service` succeeded at 16:50:08 Dhaka (exit 0). Journal state `run_started`. `seatly_w1_smoke` succeeded in 59s. Databricks shows the API-submitted run as manual. |
 
-Freeze demonstration agreement: To record at the final freeze. Agree with the lead which checks to show live and which to replay, including the approved digest and recorded change. Keep the release key inactive.
+Freeze demonstration agreement: On 24 December 2026 at 11:32 Dhaka, Ahnaf Anan, project owner and engineering lead, agreed to use recorded evidence only. Show the frozen PROD and DEV digests, the recorded change (build 70) and the DEV gate results. Make no live change. The Jenkins release key stays `Inactive`.
 
 ### v1.0.13 release (PROD monitoring in Grafana Cloud)
 
@@ -150,9 +152,10 @@ See `ops/recovery/README.md`, “Result on 21 December 2026”, and `docs/07-rec
 | Period | Billed or projected | Planned |
 | --- | --- | --- |
 | Engagement | USD 4.1333 billed for 1–21 December | USD 14.32 for the engagement |
+| Engagement, second Week 4 check | USD 5.8348 estimated for 1–23 December 2026 | USD 14.32 for the engagement |
 | Standard month | USD 16.23 projected, including the USD 5.00 allowance | USD 19.00 |
 
-The 21 December check includes partial billing for 20 December. Second Week 4 check: To record before the final freeze (#660628). See `docs/08-cost-report.md`, “Monthly projection worksheet” and “Cost Explorer check”.
+The 21 December check includes partial billing for 20 December. At the second Week 4 check on 24 December 2026 at 10:38 Dhaka (04:38 UTC), Cost Explorer still marked all 23 days as estimated (#660628). See `docs/08-cost-report.md`, “Monthly projection worksheet” and “Cost Explorer check”.
 
 ## Known issues
 
@@ -172,7 +175,7 @@ The 21 December check includes partial billing for 20 December. Second Week 4 ch
 
 ### Follow-up
 
-The project owner is Ahnaf Anan. The 28 December review dates are proposed. The 24 December actions are due at the freeze.
+The project owner is Ahnaf Anan. The 28 December review dates are proposed. The 24 December actions are scheduled for 14:30 Dhaka and recorded on #660631.
 
 | Known issue | Action | Owner | Target date |
 | --- | --- | --- | --- |
@@ -205,21 +208,21 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 
 | Check | How | Result |
 | --- | --- | --- |
-| Document names | Open each handover link above. Match documents 01–09 to the guideline names, including numbered decision records in `docs/adr/`. | To record at the final freeze |
-| Versions and dates | Check the opening version and date line in each document and decision record. | To record at the final freeze |
-| Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | To record at the final freeze |
-| Evidence and placeholders | Review each “To record” entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | To record at the final freeze |
-| DEV and PROD revisions | Read both running revisions independently after builds 71 and 72. Keep the dated checks above as history. | To record at the final freeze |
-| Running digests | Verify the eight shared digests, PROD-only Alloy and the separate scheduled export pin. | To record at the final freeze |
-| Final tag | Verify `v1.0-final` and `v1.0.14` at `419c200` against build 70. Record the dashboard revision separately. | To record at the final freeze |
-| Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | To record at the final freeze |
-| Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | To record at the final freeze |
-| Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | To record at the final freeze |
-| CI access key | On 24 December set the Jenkins release access key to `Inactive` after the final release check. Verify its status. | To record at the final freeze |
-| Grafana Cloud write tokens | On 24 December revoke both PROD write tokens (metrics and logs). Verify revocation and use local Grafana and Alertmanager. The DEV PDC credential is separate. | To record at the final freeze |
-| Redmine submission | Link documents 01–09 on the evidence page. Submit the declaration and at most eight slides on Redmine before 17:00 Dhaka on 24 December. Check the links and submission time. | To record at the final freeze |
-| No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. The [Option 2 record](option2-auto-export.md) lists the 22 Dec manual changes. Show the frozen digest and recorded change at the presentation. | To record at the final freeze |
-| Holiday shutdown | Verify shutdown before 25 December and record stop evidence on Redmine. | To record at the final freeze |
+| Document names | Open each handover link above. Match documents 01–09 to the guideline names, including numbered decision records in `docs/adr/`. | Checked 24 December 2026. All nine handover links resolve. Documents 01–09 and records 0001–0007 are present and linked. |
+| Versions and dates | Check the opening version and date line in each document and decision record. | All nine documents, including the decision record index, and all seven decision records open with a version and date matching `docs/README.md`. |
+| Diagrams | Pair each diagram source with its rendered image. Open both and check that they match. | All 26 Mermaid sources have matching SVG files, including 10 archived pairs. The CI/CD, data pipeline and monitoring diagrams were re-rendered on 24 December 2026 (`5d52de0`). |
+| Evidence and placeholders | Review each placeholder entry. Fill every value due by the freeze from dated evidence. Record any failed or incomplete check as an issue. | Checked 24 December 2026. No placeholder entry remains in documents 01–09 or the decision records. The multi-zone extras in `04-technical-specification.md` are marked as not priced. Record the actions from 14:30 Dhaka onwards on Redmine #660631 and `CP4_Evidence`. |
+| DEV and PROD revisions | Read both running revisions independently after builds 71 and 72. Keep the dated checks above as history. | PASS on 24 December 2026. `seatly-prod` showed `419c200` at 11:00 Dhaka (05:00:14 UTC). `seatly-dev` showed `242149b` at 11:07 Dhaka (05:07:05 UTC), the documentation-only merge of PR #61. |
+| Running digests | Verify the eight shared digests, PROD-only Alloy and the separate scheduled export pin. | PASS on 24 December 2026. All 10 of 10 running containers in PROD, including the booking relay and Alloy, and 9 of 9 in DEV matched “Versions and digests in PROD”. DEV has no Alloy. The completed scheduled export pod in PROD used the pinned digest `sha256:aa72bc4eb1a261765c7f86787140cc586ced15e5d30ce8b78d83d4449e8de136`. |
+| Final tag | Verify `v1.0-final` and `v1.0.14` at `419c200` against build 70. Record the dashboard revision separately. | `v1.0.14` and `v1.0-final` both point to `419c200`. Build 70 released it manually on 23 December 2026 at 16:08 Dhaka (10:08 UTC). The dashboard pair comes from `897740d`. |
+| Checkpoint 4 evidence | Demonstrate must-haves 6–10. Link the restore, drills, report history, privacy checks, rerun and failure emails on the Redmine evidence page. | Redmine wiki page `CP4_Evidence` (Checkpoint 4 evidence), version 1, was created on 24 December 2026 at about 11:59 Dhaka with PROD, DEV and cost screenshots inline. A progress note followed on #660631 at about 12:10 Dhaka. Add the shutdown rows after 14:30 Dhaka and record the final page version on #660631. |
+| Cost review | Record the second Week 4 cost check and its billing cutoff before submission. | On 24 December 2026 at 10:38 Dhaka (04:38 UTC), Cost Explorer showed USD 5.8348 for 1–23 December 2026 against USD 14.32 planned. All 23 days were still estimated. The standard month projection remains USD 16.23 against USD 19.00 planned. |
+| Freeze decision and demonstration | Record sign-off, the decision and remaining issues. Agree which frozen digest, recorded change and DEV gate results to show. | On 24 December 2026 at 11:32 Dhaka, Ahnaf Anan, project owner and engineering lead, accepted `v1.0.14` at `419c200` with the remaining issues in “Known issues” and “Follow-up”. Show only the recorded PROD and DEV digests, build 70 and the DEV gate results. Make no live change. The Jenkins release key stays `Inactive`. |
+| CI access key | On 24 December set the Jenkins release access key to `Inactive` after the final release check. Verify its status. | Scheduled for 14:30 Dhaka on 24 December 2026, after the final release check. The status check and time are recorded on #660631. |
+| Grafana Cloud write tokens | On 24 December revoke both PROD write tokens (metrics and logs). Verify revocation and use local Grafana and Alertmanager. The DEV PDC credential is separate. | Revocation of both PROD write tokens (metrics and logs) is scheduled for 14:30 Dhaka on 24 December 2026. Record the result and time on #660631. Use local Grafana and Alertmanager for PROD afterwards. |
+| Redmine submission | Link documents 01–09 on the evidence page. Submit the declaration and at most eight slides on Redmine before 17:00 Dhaka on 24 December. Check the links and submission time. | Final note on #660631 before 17:00 Dhaka on 24 December 2026 with this declaration, documents 01–09 and the slide outline. `CP4_Evidence` links the evidence. Record the submission time on #660631. |
+| No release or manual change after the freeze | Record the cutoff and last release. Check release history and the manual change log against the cutoff. The [Option 2 record](option2-auto-export.md) lists the 22 Dec manual changes. Show the frozen digest and recorded change at the presentation. | The freeze is at 17:00 Dhaka on 24 December 2026. Build 70 (`v1.0.14` at `419c200`) was the last release. There is no later `v1.0.<n>` tag. No manual change is planned after the freeze. Later commits on `main` (`48864fc`, `a1bbabf`, `5d52de0`, `242149b`) changed documentation and dashboards only. No application image changed and none of these commits went to PROD. |
+| Holiday shutdown | Verify shutdown before 25 December and record stop evidence on Redmine. | Scheduled for 14:30 Dhaka on 24 December 2026. Take the backup, stop PROD and verify it has stopped, then halt the DEV VM. Record stop evidence on #660631 and `CP4_Evidence`. The scheduler skips 25 December and starts PROD on Monday 28 December 2026 at 09:00 Dhaka. |
 
 ## Redmine slide outline
 
@@ -236,6 +239,6 @@ Use the checks for D17-01 and D17-02 in `docs/02-wbs.md`, “W4 · Checkpoint 4 
 
 | Field | Value |
 | --- | --- |
-| Prepared by | To record at the final freeze |
-| Reviewed by | To record at the final freeze |
-| Date | To record at the final freeze |
+| Prepared by | Ahnaf Anan, project owner |
+| Reviewed by | Ahnaf Anan, engineering lead. Accepted with the remaining issues in “Known issues” and “Follow-up”. |
+| Date | 24 December 2026, 11:32 Dhaka |
