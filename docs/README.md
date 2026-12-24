@@ -1,6 +1,6 @@
 # Documentation
 
-**Version 1.1 · 24 December 2026**
+**Version 1.2 · 24 December 2026**
 
 **Purpose:** Give the client, operators and the engineering lead the plan, the design, the decisions and the procedures to run Seatly without its author.
 
@@ -10,7 +10,7 @@
 
 **Tech:** Markdown. Diagrams as Mermaid source (`.mmd`) with an exported image (`.svg`).
 
-**Status:** The PROD rebuild passed on 22 December 2026. The release declaration remains a draft until the final checks on Thursday 24 December 2026 at 17:00 Dhaka.
+**Status:** The PROD rebuild passed on 22 December 2026. The release declaration was signed off on 24 December 2026 at 11:32 Dhaka for the 17:00 Dhaka freeze.
 
 **Requirements:** PLT-MH10-01 through PLT-MH10-03.
 
@@ -21,12 +21,12 @@ Each document starts with its version and date and is updated whenever the platf
 | 1 | Business Requirements | [01-brd.md](01-brd.md) | 1.2 · 22 Dec 2026 | CP1 · Fri 4 Dec |
 | 2 | Work Breakdown Structure | [02-wbs.md](02-wbs.md) | 1.2 · 6 Dec 2026 | CP1 · Fri 4 Dec |
 | 3 | Project Plan | [03-project-plan.md](03-project-plan.md) | 1.4 · 22 Dec 2026 | CP1 · Fri 4 Dec |
-| 4 | Technical Specification | [04-technical-specification.md](04-technical-specification.md) | 1.13 · 24 Dec 2026 | v1 at CP1, final at CP4 |
+| 4 | Technical Specification | [04-technical-specification.md](04-technical-specification.md) | 1.14 · 24 Dec 2026 | v1 at CP1, final at CP4 |
 | 5 | Decision Records | [adr/](adr/) | Index 1.0 · 21 Dec 2026 | As decided, all by CP4 |
-| 6 | Operations Runbook | [06-runbook.md](06-runbook.md) | 0.7 · 24 Dec 2026 | CP4 · Thu 24 Dec |
+| 6 | Operations Runbook | [06-runbook.md](06-runbook.md) | 0.9 · 24 Dec 2026 | CP4 · Thu 24 Dec |
 | 7 | Recovery Plan and Test Report | [07-recovery.md](07-recovery.md) | 0.5 · 22 Dec 2026 | CP4 · Thu 24 Dec |
-| 8 | Cost Report | [08-cost-report.md](08-cost-report.md) | 0.3 · 22 Dec 2026 | CP4 · Thu 24 Dec |
-| 9 | Release Declaration | [09-release-declaration.md](09-release-declaration.md) | 0.10 (draft) · 24 Dec 2026 | Final freeze · Thu 24 Dec, 17:00 |
+| 8 | Cost Report | [08-cost-report.md](08-cost-report.md) | 0.4 · 24 Dec 2026 | CP4 · Thu 24 Dec |
+| 9 | Release Declaration | [09-release-declaration.md](09-release-declaration.md) | 1.0 · 24 Dec 2026 | Final freeze · Thu 24 Dec, 17:00 |
 
 ### Accepted decision records
 

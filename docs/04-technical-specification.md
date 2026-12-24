@@ -1,5 +1,7 @@
 # Seatly technical specification
 
+**Version 1.14 (v2, as built) · 24 December 2026** · Records the second Week 4 cost check and marks the multi-zone extras as unpriced (#660631).
+
 **Version 1.13 (v2, as built) · 24 December 2026** · Updates the release, Alloy scan and reporting limits (#660631).
 
 **Version 1.12 (v2, as built) · 23 December 2026** · Records the filtered PROD application logs sent to Grafana Cloud in v1.0.14 (#660630).
@@ -112,9 +114,9 @@ For comparison with the project plan, assume 20 service days × 8 hours = 160 ru
 | Public IPv4 | 3 zones × 2 addresses × 720 h × USD 0.005/h | USD 21.60 |
 | gp3 | 3 volumes × 30 GB × 720 h / 720 h per planning month × USD 0.12 per GB-month | USD 10.80 |
 | Priced subtotal | EC2, public IPv4 and gp3 | USD 61.20 |
-| ALB, ACM, NAT, RDS, ElastiCache, storage outside gp3, monitoring, messaging and transfer | Additional service and usage charges | To record when the multi-zone design is priced |
+| ALB, ACM, NAT, RDS, ElastiCache, storage outside gp3, monitoring, messaging and transfer | Additional service and usage charges | Not priced. Estimate before adopting the multi-zone design. |
 
-Actual usage and spend. The bill for 1 to 21 December was USD 4.1333 against USD 14.32 planned for the engagement. A standard month projects to USD 16.23 including the USD 5.00 allowance, against USD 19.00 planned. Second Week 4 billing result: To record at the next check before the freeze. See the [cost report, Cost Explorer check](08-cost-report.md#5-cost-explorer-check).
+Actual usage and spend. The bill for 1 to 21 December was USD 4.1333 against USD 14.32 planned for the engagement. A standard month projects to USD 16.23 including the USD 5.00 allowance, against USD 19.00 planned. The second Week 4 check on 24 December 2026 at 10:38 Dhaka showed USD 5.8348 for 1–23 December, with all 23 days still estimated. See the [cost report, Cost Explorer check](08-cost-report.md#5-cost-explorer-check).
 
 ## Hardening roadmap
 

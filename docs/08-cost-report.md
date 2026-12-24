@@ -1,5 +1,7 @@
 # Seatly cost report
 
+**Version 0.4 · 24 December 2026** · Records the second Week 4 Cost Explorer check (#660628, #660631).
+
 **Version 0.3 · 22 December 2026** · Repairs technical specification references and updates risk disclosures (#660630).
 
 **Version 0.2 · 21 December 2026** · v0.1 (18 December) added the inventory, projection worksheet and security check sheet for D15-02 (#660628). v0.2 adds the dated cost, inventory and security results of 21 December. The report is finalised for Checkpoint 4 on 24 December.
@@ -102,14 +104,27 @@ At 07:51 UTC on 21 December, the owner read daily unblended USD costs by service
 
 The rounded service amounts sum to $4.1332. The billed total is $4.1333. The owner records a dated check in Redmine at least twice each delivery week, including holiday weeks (`docs/03-project-plan.md:75`).
 
+At 04:38 UTC (10:38 Dhaka) on 24 December 2026, Cost Explorer showed daily unblended USD costs by service for 1–23 December with the Owner tag filter. All 23 days were still estimated. No cost had appeared for 24 December. The evidence is in `660631-cost-2026-12-24-daily`.
+
+| Service | Estimated (USD) |
+| --- | --- |
+| EC2 compute | 4.0628 |
+| EC2 other (gp3 and transfer) | 1.3022 |
+| VPC (public IPv4) | 0.4370 |
+| ECR | 0.0305 |
+| S3 | 0.0022 |
+| CloudWatch, SNS and Lambda | 0.0001 |
+| **Total** | **5.8348** |
+
 | Date checked | Period | Cumulative spend (USD) | Projected monthly spend (USD) | Billing lag note | Variance against worksheet (USD and cause) |
 | --- | --- | --- | --- | --- | --- |
 | 14 Dec | 1–14 Dec | 1.59 | 16.23 | 14 Dec partly billed | −2.77 against 19.00. Lower compute and disk rates, with the 5.00 allowance. |
 | 15 Dec | 1–14 Dec | 2.15 | 16.67 | Through 14 Dec | −2.33 against 19.00. An extra 0.44 for alarms, logs and SNS reduced the projected saving. |
 | 17 Dec | 1–16 Dec | 2.79 | 16.67 | 16 Dec disk partly billed | −2.33 against 19.00. The projection kept the same 0.44 upper bound. |
 | 21 Dec | 1–21 Dec | 4.13 | 16.23 with allowance, about 11.33 at measured usage | 20 Dec partly billed. No cost yet for 21 Dec. | −2.77 against 19.00. The 5.00 allowance covers alarms, logs and SNS, billed at 0.00, so the extra 0.44 was dropped. Through 20 Dec, compute, address and disk cost 5.12 at plan rates and 4.11 on the bill. Lower compute and disk rates account for the −1.01 difference. |
+| 24 Dec | 1–23 Dec | 5.83 | 16.23 with allowance | All 23 days estimated. No cost yet for 24 Dec. | −2.77 against 19.00. Spend stays within the 14.32 engagement plan. |
 
-The second Week 4 check is due before the freeze on 24 December.
+The second Week 4 check was recorded on 24 December before the freeze.
 
 ## 6. Inventory reconciliation
 
