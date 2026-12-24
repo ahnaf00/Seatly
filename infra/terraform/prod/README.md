@@ -14,7 +14,7 @@
 
 ## Week 2
 
-The commands and plan counts in this section describe the Phase 1 revision. For a deployed Phase 1 environment, use [Week 2 production node](#week-2-production-node).
+The staged plan totals below are historical. For a fresh setup check the current inputs and six ECR repositories, each with a lifecycle policy. For a deployed Phase 1 environment, use [Week 2 production node](#week-2-production-node).
 
 Phase 1 adds the VPC, internet gateway, one public subnet in `ap-southeast-1a`, its route table and association, and the application security group. The security group holds its rules inline. They allow HTTPS ingress from each approved client network, outbound HTTPS and outbound HTTP for Ubuntu apt mirrors. The trainee isolation policy denies creating tagged security-group rules, so the rules are part of the security group, which carries all five tags. The node role and instance profile support Session Manager, image pulls from the five Seatly repositories, production parameter reads and writes to the seven-day application log group. The exporter keeps its MFA trust and its orders-prefix and token permissions under the new name `trainee-30248-seatly-role-export`.
 
@@ -33,7 +33,7 @@ if (!(Test-Path infra/terraform/prod/secrets.tfvars)) {
 
 In `terraform.tfvars`, set the assigned trainee IAM user ARN and replace the sample client address with the approved IPv4 CIDRs. Keep the region at `ap-southeast-1` and start `secrets_version` at 1.
 
-In the ignored `secrets.tfvars`, fill all ten application values with fresh PROD credentials. Generate each password, API token or HMAC key separately with `openssl rand -hex 32` in a private terminal with logging off. For each Laravel app key use `openssl rand -base64 32` and prepend `base64:`. Set `databricks_token` to the existing workspace PAT from the operator's secure copy. Restrict access to this file. The eleven Standard SecureStrings use the default SSM key and write-only values. To rotate them, update the values and increment `secrets_version`. This writes all eleven supplied values.
+In the ignored `secrets.tfvars`, fill all 11 application values with fresh PROD credentials. Generate each password, API token or HMAC key separately with `openssl rand -hex 32` in a private terminal with logging off. For each Laravel app key use `openssl rand -base64 32` and prepend `base64:`. Set `databricks_token` to the existing workspace PAT from the operator's secure copy. Restrict access to this file. The 12 Standard SecureStrings (11 application values and one Databricks token) use the default SSM key and write-only values. To rotate them, update the values and increment `secrets_version`. This writes all 12 supplied values.
 
 ```powershell
 $env:AWS_PROFILE = Read-Host 'Assigned MFA-authenticated provisioning profile'
@@ -44,7 +44,7 @@ terraform -chdir=infra/terraform/prod plan '-var-file=terraform.tfvars' '-var-fi
 if ($LASTEXITCODE -ne 0) { throw 'Planning failed.' }
 ```
 
-Review the saved plan against the Week 1 state. For one distinct client CIDR expect `24 to add, 0 to change, 2 to destroy`. Additional client CIDRs extend the security group's ingress rule and do not add resources. The two replacements are `aws_iam_role.export` and `aws_iam_role_policy.export`. All four resources under `module.raw` must show no changes. Stop if any other resource changes or is destroyed.
+The historical Phase 1 plan against the Week 1 state for one distinct client CIDR showed `24 to add, 0 to change, 2 to destroy`. Additional client CIDRs extend the security group's ingress rule and do not add resources. The two replacements are `aws_iam_role.export` and `aws_iam_role_policy.export`. All four resources under `module.raw` must show no changes. Stop if any other resource changes or is destroyed.
 
 ### One-time token migration and apply
 
@@ -145,7 +145,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Planning failed.' }
 terraform -chdir=infra/terraform/prod show terraform.tfstate.phase2-plan
 ```
 
-Expect **14 to add, 0 to change, 0 to destroy**. Check for one launch template, one EC2 instance, five ECR repositories, five lifecycle policies, one pipeline role and its inline policy. The Ubuntu AMI lookup is a data read. The primary ENI and root volume belong to the instance launch. Stop if the plan includes any other changes, including changes to the raw bucket, export role or SSM parameters. On AccessDenied, check the Owner tag, prefix, instance type, storage and role boundary. Report the exact AWS error if it persists.
+The historical Phase 2 plan showed **14 to add, 0 to change, 0 to destroy**. The current configuration defines six ECR repositories (five applications and the exporter) and six lifecycle policies. Check the launch template, EC2 instance, pipeline role and inline policy too. The Ubuntu AMI lookup is a data read. The primary ENI and root volume belong to the instance launch. Stop if the plan includes any other changes, including changes to the raw bucket, export role or SSM parameters. On AccessDenied, check the Owner tag, prefix, instance type, storage and role boundary. Report the exact AWS error if it persists.
 
 After reviewing and approving that saved plan, run:
 
@@ -214,7 +214,7 @@ The script copies each Seatly image by its DEV manifest digest and names the imm
 
 The IAM user `trainee-30248-seatly-user-ci` uses the trainee permissions boundary. It can push images to the five Seatly ECR repositories. It can send `AWS-RunShellScript` only to the Seatly instance and read the result. `SendCommand` runs as root on the node. Treat the CI key like node root access.
 
-Expect **2 to add, 0 to change, 0 to destroy**. Apply only if the plan adds the user and its inline policy and shows no other changes.
+The historical CI user plan showed **2 to add, 0 to change, 0 to destroy**. Apply only if the plan adds the user and its inline policy and shows no other changes.
 
 1. After apply, create one access key for the user in the IAM console. Choose **Application running outside AWS**.
 2. Store the key only in Jenkins as the `seatly-aws-ci` username/password credential. Use the access key ID as the username and the secret access key as the password. Never save the key in a file.
@@ -236,7 +236,7 @@ To change the window, set `start_hour_dhaka` and `stop_hour_dhaka` in the local 
 
 ### Review and apply the schedule
 
-Run from the repository root in PowerShell, using the existing production input files and an MFA-authenticated provisioning profile. With Phase 2 already applied and no drift, expect **10 to add, 0 to change, 0 to destroy**. Review the role, inline policy, log group, Lambda, two rules, two targets and two invoke permissions. The archive data source packages the handler locally. Keep the same working directory and its `.terraform/power.zip` through apply.
+Run from the repository root in PowerShell, using the existing production input files and an MFA-authenticated provisioning profile. The historical Phase 3 plan after Phase 2 showed **10 to add, 0 to change, 0 to destroy**. Review the role, inline policy, log group, Lambda, two rules, two targets and two invoke permissions. The archive data source packages the handler locally. Keep the same working directory and its `.terraform/power.zip` through apply.
 
 ```powershell
 $env:AWS_PROFILE = Read-Host 'Assigned MFA provisioning profile'

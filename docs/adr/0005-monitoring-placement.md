@@ -1,5 +1,7 @@
 # 0005 — Monitoring outside PROD
 
+**Version 1.3 · 24 December 2026** · Records the 24 December cut-off for hosted PROD writes (#660631).
+
 **Version 1.2 · 23 December 2026** · Adds PROD application logs in Grafana Cloud in v1.0.14 (#660630).
 
 **Version 1.1 · 23 December 2026** · Adds the PROD collector for Grafana Cloud in v1.0.13 (#660630).
@@ -50,7 +52,7 @@ Seatly needs monitoring in both environments. A failed service probe and a loss 
 
 - **Collection:** `seatly-alloy` also reads the container logs of the six applications in `seatly-prod` through the Kubernetes API and sends them to Grafana Cloud Logs. Role `seatly-alloy-logs` lets it read pods and pod logs in `seatly-prod` only. PostgreSQL, Redis, exporter, job and Alloy logs are not sent. The Alloy memory limit rises from 250Mi to 350Mi.
 - **Privacy:** Alloy filters every line inside PROD before it leaves the node. Lines that are not JSON, and health, readiness and metrics requests, are dropped. Each line is rebuilt from a fixed list of fields. Booking IDs keep only their first 8 characters. Email addresses, IP addresses, tokens, passwords and runs of 12 or more digits are masked, and invalid correlation IDs are replaced. Stream labels are limited to `env`, `namespace`, `service`, `container`, `level` and `owner`.
-- **Retention:** CloudWatch stays the store of record for application logs, with 7 days (PLT-MH5-04, PLT-MH9-03). Grafana Cloud keeps a filtered copy for viewing. The free tier keeps logs for 14 days and this cannot be shortened. The owner accepted this on 23 December 2026 because the copy holds no customer data or secrets and is deleted automatically after 14 days. At handover the logs token is revoked with the other Grafana Cloud tokens.
+- **Retention:** CloudWatch stays the store of record for application logs, with 7 days (PLT-MH5-04, PLT-MH9-03). Grafana Cloud keeps a filtered copy for viewing. The free tier keeps logs for 14 days and this cannot be shortened. The owner accepted this on 23 December 2026 because the copy holds no customer data or secrets and is deleted automatically after 14 days. On 24 December 2026 the owner revokes both PROD write tokens (metrics and logs). Hosted panels then receive no new PROD data. Use local Grafana, the tunnel and Alertmanager. The DEV private data source connection (PDC) uses a separate credential.
 - **Credentials:** a separate token that can only write logs is stored in Secret `seatly-grafana-cloud`, which the owner creates on the node like the metrics token (`docs/06-runbook.md`, “PROD collector (Grafana Cloud)”).
 - **Alternatives:** a paid plan with shorter retention adds cost. Not sending logs keeps them out of the shared dashboard.
 

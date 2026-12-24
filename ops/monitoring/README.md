@@ -1,5 +1,7 @@
 # Monitoring
 
+**Version 1.2 · 24 December 2026** · Clarifies collector permissions, credentials and the dashboard source (#660631).
+
 **Version 1.1 · 17 December 2026** · #660615 (stack), #660616 (alerts) and #660617 (availability report).
 
 **Purpose:** Measure customer-facing availability of DEV and PROD and alert the operator by email when a probe, a target or the PROD path fails.
@@ -76,9 +78,9 @@ Jenkins releases Deployment `seatly-alloy` in `seatly-prod` with the application
 
 Every release adds the `seatly/revision` label and rolls Alloy. `prod-apply.sh` rejects an Alloy image without a digest, waits up to 3 minutes for rollout and records the pod in the deploy evidence.
 
-The owner creates the ServiceAccount, RoleBindings and Secret once on the node. `prod-apply.sh` cannot create them. In `kubernetes/overlays/prod/alloy-reader.yaml`, `seatly-alloy-reader` binds Role `prometheus-reader` in `seatly-prod` and `monitoring`. In `kube-system`, `seatly-alloy-reader-traefik` binds Role `prometheus-reader-traefik`. The bindings use existing Roles and grant no access to pods, endpoints or Secrets.
+The PROD monitoring overlay includes the ServiceAccount and read permissions. The owner supplies the Secret separately. In `kubernetes/overlays/prod/alloy-reader.yaml`, `seatly-alloy-reader` binds Role `prometheus-reader` in `seatly-prod` and `monitoring`. In `kube-system`, `seatly-alloy-reader-traefik` binds Role `prometheus-reader-traefik`. These metrics bindings use existing Roles. A separate Role and RoleBinding, `seatly-alloy-logs`, allow read access to pods and pod logs only in `seatly-prod`.
 
-Secret `seatly-grafana-cloud` in `seatly-prod` has keys `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN`. The metrics-write-only token expires on 31 January 2027.
+Secret `seatly-grafana-cloud` in `seatly-prod` has keys `GRAFANA_CLOUD_REMOTE_WRITE_URL`, `GRAFANA_CLOUD_USERNAME` and `GRAFANA_CLOUD_WRITE_TOKEN`. Logs require three more keys in the same Secret, `GRAFANA_CLOUD_LOKI_URL`, `GRAFANA_CLOUD_LOKI_USERNAME` and `GRAFANA_CLOUD_LOKI_WRITE_TOKEN`. On 24 December 2026 the owner revokes both PROD write tokens. Use local Grafana, the tunnel and Alertmanager after that.
 
 All series carry `env=prod` and `owner=trainee-30248`.
 
@@ -88,11 +90,11 @@ All series carry `env=prod` and `owner=trainee-30248`.
 
 Only the 38 metric names in `config.alloy` are sent. DEV measured about 533 series. The free tier allows 10,000 active series and keeps 14 days of data.
 
-In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Select hosted Prometheus for PROD and the VM’s Prometheus for **DEV data source**. The dashboard compares node health, workloads, traffic and alerts side by side. The DEV column requires the VM to be running and shows probes from the VM. The PROD column shows in-cluster probes, with service details, booking flow, platform health, monitoring, scheduled jobs and deployments in collapsed rows below.
+Use revision `897740d` for both hosted dashboards. In Grafana Cloud, use **Dashboards → New → Import** to import `cloud/seatly-service-health-cloud.json` into folder `Seatly PROD`. Select hosted Prometheus for PROD and the VM’s Prometheus for **DEV data source**. The dashboard compares node health, workloads, traffic and alerts side by side. The DEV column requires the VM to be running and shows probes from the VM. The PROD column shows in-cluster probes, with service details, booking flow, platform health, monitoring, scheduled jobs and deployments in collapsed rows below.
 
 **Logs (v1.0.14).** Alloy sends filtered application logs from all six PROD services to Grafana Cloud Logs. It drops non-JSON lines and health, readiness and metrics requests, then masks emails, IP addresses, tokens and long numbers before sending. On import, select the Grafana Cloud Logs data source for **PROD logs data source**. CloudWatch remains the 7-day store of record, and Grafana Cloud keeps a copy for 14 days (ADR 0005, with node steps under “PROD collector (Grafana Cloud)” in `docs/06-runbook.md`).
 
-**Uptime (v1.0.14).** The separate dashboard `cloud/seatly-uptime-cloud.json` shows DEV and PROD status, availability while running, time running, an up/down timeline and a stop and start history. It uses existing probe, node and container metrics. Grey STOPPED means no samples arrived, as during scheduled PROD stops. These gaps do not count as downtime. Stop times are estimates within about 5 minutes. On import, select the same PROD and DEV metrics data sources as the main dashboard.
+**Uptime (after v1.0.14).** The separate dashboard `cloud/seatly-uptime-cloud.json` shows DEV and PROD status, availability while running, time running, an up/down timeline and a stop and start history. It uses existing probe, node and container metrics. Grey STOPPED means no samples arrived, as during scheduled PROD stops. The running-time view excludes gaps. Check the node history before calling a gap a stop. The official external SLI counts missing scheduled probes as failures. Stop times are estimates within about 5 minutes. On import, select the same PROD and DEV metrics data sources as the main dashboard.
 
 Grafana-managed rules in `Seatly PROD` use the hosted Prometheus data source and run every 30 s.
 

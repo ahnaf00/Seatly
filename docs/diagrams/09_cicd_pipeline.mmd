@@ -36,21 +36,27 @@ flowchart TB
   gh -->|"Jenkins SCM poll"| s1["1 · Checkout<br/>detect changed services"]
   s1 --> s2{{"2 · Unit + integration tests"}}
   s2 -->|pass| s3["3 · Build once<br/>multi-stage · non-root · linux/amd64"]
-  s3 --> s4{{"4 · Trivy gate<br/>any Critical / High?"}}
+  s3 --> s4{{"4 · Trivy gate · five application images<br/>any Critical / High?"}}
   s4 -->|"none, or approved exception"| s5["5 · Push to DEV registry<br/>record digest"]
   s5 --> s6{{"6 · Deploy DEV by digest<br/>rollout + smoke checkout"}}
-  s6 -->|pass| s7["7 · Copy same image to ECR<br/>verify digest equality"]
-  s7 --> s8{{"8 · Tag v1.0.x<br/>engineering-lead approval"}}
-  s8 -->|approved| s9["9 · Deploy changed workloads to PROD<br/>by digest · via SSM tunnel"]
+  s6 -->|pass| decision{{"7 · PROD release decision"}}
+  decision -->|"SCM poll · main · one numeric v1.0.x tag<br/>weekdays from 09:10 to before 14:30 Dhaka"| auto["Automatic release<br/>standing approval after DEV passes"]
+  decision -->|"manual fallback · tagged build"| manual["Manual deploy<br/>late tag or missed window"]
+  decision -->|"no eligible release"| hold["PROD unchanged"]
+  auto --> s7["8 · Copy to ECR by digest<br/>verify against DEV"]
+  manual --> s7
+  s7 --> s8{{"Approval"}}
+  s8 -->|"automatic · standing approval"| s9["9 · Apply full PROD overlay by digest<br/>SSM Run Command"]
+  s8 -->|"manual · type revision within 30 min"| s9
   s9 --> s10{{"10 · PROD verify<br/>running image IDs + business smoke"}}
   s10 -->|pass| ok["Release recorded<br/>digest becomes last-good"]
   s10 -->|"fail: automatic"| rb["Roll back to previous good digest<br/>re-verify"]
-  rb --> rec["Alert + failed release recorded"]
-  man["Manual rollback job<br/>operator picks a recorded good digest"] -.->|"manual trigger"| rb
+  rb --> rec["Failed release recorded<br/>alert proposed"]
+  man["Manual rollback job<br/>type saved previous revision"] -.->|"manual trigger"| rb
   s2 -->|fail| stop["Pipeline stops<br/>nothing is promoted"]
-  s4 -->|"found"| tri["Stop + triage table<br/>owner · fixed version · due date"]
+  s4 -->|"unapproved"| tri["Stop + triage table<br/>owner · fixed version · due date"]
   s6 -->|fail| stop
-  s8 -->|rejected| hold["Not released<br/>PROD unchanged"]
+  s8 -->|"rejected or timed out"| hold
 
   classDef person fill:#DBEAFE,stroke:#2863A1,color:#132F3B,stroke-width:2px;
   classDef service fill:#CFF6EF,stroke:#13786B,color:#132F3B,stroke-width:2px;
@@ -66,7 +72,7 @@ flowchart TB
   class gh ext;
   class s1,s3,s9 ops;
   class s5,s7 store;
-  class s2,s4,s6,s8,s10 gate;
+  class s2,s4,s6,decision,s8,s10 gate;
   class rb,rec,stop,tri alert;
-  class hold,man ops;
+  class hold,man,manual,auto ops;
   class ok success;

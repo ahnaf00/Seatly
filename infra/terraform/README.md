@@ -6,9 +6,9 @@
 
 **Talks to:** Amazon S3 for state and AWS APIs for resource provisioning.
 
-**Tech:** Terraform >= 1.10, AWS provider 6.25.x and native S3 lockfiles.
+**Tech:** Terraform >= 1.10 for bootstrap and >= 1.11 for PROD, AWS provider 6.25.x and native S3 lockfiles.
 
-**Status:** Week 1 smoke path.
+**Status:** The S3 backend and PROD infrastructure are in use. The host exporter still needs manual activation.
 
 **Requirements:** PLT-MH2-02, PLT-MH2-03, PLT-MH2-05.
 

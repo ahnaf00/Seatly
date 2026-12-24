@@ -1,6 +1,8 @@
 # Option 2 daily booking export
 
-Automatic export is part of `v1.0.12`. It was applied to PROD and tested on 22 Dec 2026. The weekday schedule runs from 23 Dec. The [first automatic run](#prod-automatic-run-23-dec-2026) succeeded. See the [release record](09-release-declaration.md#v1012-release-automatic-export).
+**Version 1.0 · 24 December 2026**
+
+The owner installed and tested automatic export on PROD on 22 Dec 2026. Build 64 released `v1.0.12` on 23 Dec. The [first automatic run](#prod-automatic-run-23-dec-2026) succeeded that day. See the [release record](09-release-declaration.md#v1012-release-automatic-export).
 
 ## Schedule and handoff
 
@@ -52,25 +54,23 @@ This split implements the export part of PLT-MH7-07 (cloud credentials on the ho
 
 - On 22 Dec evening, with owner approval, the CronJob was patched to `suspend=false` and `seatly-export.timer` was enabled and started.
 - The staged manifest still sets `suspend: true`. Re-applying it suspends extraction. Restore the active schedule with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":false}}'`.
-- The 900-second starting deadline had expired for the missed 16:30 extraction. Enabling the timer did not trigger dispatch because `Persistent=false`. The first automatic run is due Wed 23 Dec 2026 at 16:30 Dhaka, with host dispatch at 16:50. A same-day extraction retry reports `already_extracted`.
+- The 900-second starting deadline had expired for the missed 16:30 extraction. Enabling the timer did not trigger dispatch because `Persistent=false`. A same-day extraction retry reports `already_extracted`.
 
 ## PROD automatic run (23 Dec 2026)
 
 - At 16:30 Dhaka (10:30 UTC), the `scheduled-export` CronJob created Job `scheduled-export-29967030`. It completed 1/1 in 7s. The batch for business date `2026-12-23` had 6 rows, all 6 confirmed.
 - At 16:50 Dhaka, `seatly-export.timer` started `seatly-export.service`. It finished at 16:50:08 Dhaka (10:50:08 UTC) with `Result=success` and exit status 0. The journal at `/var/lib/seatly-export/spool/2026-12-23/journal.json` shows `run_started`.
 - `seatly_w1_smoke` started at 16:50 Dhaka and succeeded in 59s. Databricks shows the trigger as manual because the node submitted the run through the API. Nobody pressed **Run now**.
-- No manual action was taken. The export needs no `v1.0.13` fix in the Thu 24 Dec fallback window.
+- The run needed no manual action.
 
 ## Release
 
-Before the planned merge, `main` and `origin/main` were at `ec96463` (docs only). Until the next PROD release, the application stays at `v1.0.11` (`10d0216`). The AWS apply, image push, host install, optional overlay and one-off test passed on 22 Dec. The standard PROD overlay still excludes the export resources. See the [PROD procedure](../infra/terraform/prod/README.md#option-2-on-prod).
+On 22 Dec the owner applied the infrastructure changes, pushed the image, installed the host service and applied the optional overlay. The one-off test passed. The standard PROD overlay excludes the export resources. See the [PROD procedure](../infra/terraform/prod/README.md#option-2-on-prod).
 
-1. On Tue 22 Dec, commit the docs, merge Option 2 into `main` with an explicit merge commit, tag it `v1.0.12` and stop PROD. At 09:10 Dhaka on Wed 23 Dec, with PROD and DEV up, push `main` and `v1.0.12` atomically. Jenkins polls `main` and runs DEV. The PROD decision must follow a DEV pass before 14:30 Dhaka. A normal deploy keeps the live export objects. `prod-apply.sh` deletes only the four named migration and seed Jobs. After a successful release, move and push `v1.0-final` to the `v1.0.12` commit. Record the build, commit, deploy time and digests in a docs-only update to the [release declaration](09-release-declaration.md#v1012-release-automatic-export).
-2. After 16:55 Dhaka on Wed 23 Dec, check the dated journal and watermark. For `run_started`, confirm the reporting run succeeded. If no bookings were eligible, record an empty day. Record the outcome in the release declaration.
-3. If the release or automatic run fails, use Thu 24 Dec from 09:10 up to but excluding 14:30 Dhaka for a `v1.0.13` fix. If a fix cannot be released in that window, follow [Rollback and limits](#rollback-and-limits) before the 17:00 Dhaka freeze.
+On 23 Dec at 09:22 Dhaka, Jenkins promoted `90a7e84` automatically after DEV passed. The five application digests stayed unchanged. The [release declaration](09-release-declaration.md#release-identity) records build 64 and the later move of `v1.0-final` to `419c200` (`v1.0.14`).
 
 ## Rollback and limits
 
-Suspend extraction with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":true}}'` and disable the host timer with `sudo bash ops/node/install-export.sh disable`. The released `v1.0.11` manual export remains available. Let active work finish. Preserve the spool, journal and watermark and reconcile any owed run before resuming manual export. The owner procedure lists the optional resources to retire and the order for restoring secrets sync.
+Suspend extraction with `kubectl -n seatly-prod patch cronjob scheduled-export --type=merge -p '{"spec":{"suspend":true}}'` and disable the host timer with `sudo bash ops/node/install-export.sh disable`. The manual export remains available. Let active work finish. Preserve the spool, journal and watermark and reconcile any owed run before resuming manual export. The owner procedure lists the optional resources to retire and the order for restoring secrets sync.
 
-The generator has no schedule. A PROD day with no eligible changes since the watermark produces no batch files and triggers no new reporting run for that window. A batch awaiting watermark commit blocks later extracts. The spool is node-local. Preserve pending batches before replacing the node. The host timer does not catch up a missed fire while the node was off.
+The daily synthetic booking generator is not implemented. A PROD day with no eligible changes since the watermark produces no batch files and triggers no new reporting run for that window. A batch awaiting watermark commit blocks later extracts. The spool is node-local. Preserve pending batches before replacing the node. The host timer does not catch up a missed fire while the node was off.

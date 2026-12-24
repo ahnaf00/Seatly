@@ -4,11 +4,11 @@
 
 **Owns:** Bronze, Silver, and Gold tables, quality checks, and the sales dashboard.
 
-**Talks to:** Reads uploaded batches from the Unity Catalog Volume and publishes to the AI/BI dashboard.
+**Talks to:** Reads uploaded batches from the Unity Catalog Volume and publishes to the sales dashboard.
 
-**Tech:** Databricks Free Edition, Asset Bundles, and Delta tables (CLI version TBD).
+**Tech:** Databricks Free Edition, Asset Bundles, the Databricks CLI and Delta tables.
 
-**Status:** Week 1 smoke path. Reporting tables and the dashboard follow in D13-01 and later tasks.
+**Status:** The host submits the reporting job through the API after upload. Five checks gate publication to Gold and the dashboard.
 
 **Requirements:** PLT-MH8-04 through PLT-MH8-07.
 
